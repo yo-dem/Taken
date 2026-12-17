@@ -1,4 +1,4 @@
-using Godot;
+﻿using Godot;
 using Taken.Cat;
 using Taken.Tools;
 
@@ -13,6 +13,8 @@ public partial class CatViewer : Node3D
     private PaperCat _cat = null!;
     private Label _label = null!;
     private int _pose;
+    private OrbitCamera _camera = null!;
+    private bool _closeUp;
 
     public override void _Ready()
     {
@@ -62,6 +64,7 @@ public partial class CatViewer : Node3D
         };
         AddChild(camera);
         camera.MakeCurrent();
+        _camera = camera;
 
         var hud = new CanvasLayer();
         _label = new Label
@@ -73,6 +76,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel" });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot" });
 
@@ -105,6 +109,15 @@ public partial class CatViewer : Node3D
     {
         if (e is InputEventKey { Pressed: true, Echo: false } key)
         {
+            if (key.Keycode == Key.H)
+            {
+                // H: close on the head, or back to the whole cat.
+                _closeUp = !_closeUp;
+                _camera.Target = _closeUp ? new Vector3(0f, 0.12f, 0.05f) : new Vector3(0f, 0.085f, 0f);
+                _camera.Distance = _closeUp ? 0.32f : 0.6f;
+                _camera.Place();
+                return;
+            }
             int n = (int)key.Keycode - (int)Key.Key1;
             if (n >= 0 && n < CatPose.All.Length)
             {

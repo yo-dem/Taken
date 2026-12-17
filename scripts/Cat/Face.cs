@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using Godot;
+
+namespace Taken.Cat;
+
+/// <summary>
+/// The numbers that shape the kitten's head, tuned by eye with the viewer's sliders and kept in
+/// <c>cat_face.json</c> at the project root. Centimetres, relative to the head's centre; the face
+/// looks along +Z.
+/// </summary>
+public sealed class Face
+{
+    public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default);
+
+    public static readonly Setting[] Settings =
+    [
+        new("headWidth", "Testa: larghezza (occhi)", 3.5f, 6.5f, 5.0f),
+        new("crownWidth", "Testa: larghezza in cima", 1.5f, 5.0f, 3.2f),
+        new("crownHeight", "Testa: altezza cranio", 2.5f, 5.5f, 4.0f),
+        new("chinDrop", "Testa: altezza mento", 2.5f, 5.5f, 3.6f),
+        new("chinWidth", "Mento: larghezza", 0.6f, 3.5f, 1.6f),
+        new("jawWidth", "Mascella: larghezza", 1.5f, 5.5f, 3.4f),
+        new("faceDepth", "Viso: sporgenza", 1.5f, 4.5f, 2.8f),
+        new("backDepth", "Nuca: profondità", 2.0f, 5.0f, 3.4f),
+        new("eyeSpacing", "Occhi: distanza", 1.0f, 3.2f, 2.0f),
+        new("eyeHeight", "Occhi: altezza", -1.5f, 1.5f, -0.2f),
+        new("eyeWidth", "Occhi: larghezza", 0.3f, 1.2f, 0.56f),
+        new("eyeTall", "Occhi: altezza ovale", 0.4f, 1.6f, 0.85f),
+        new("noseHeight", "Naso: altezza", -2.5f, 0.0f, -1.05f),
+        new("noseSize", "Naso: grandezza", 0.2f, 0.9f, 0.45f),
+        new("muzzle", "Muso: sporgenza", 0.0f, 1.5f, 0.45f),
+        new("muzzleWidth", "Muso: larghezza", 0.6f, 2.5f, 1.2f),
+        new("earSize", "Orecchie: grandezza", 2.0f, 6.0f, 3.3f),
+        new("earSpread", "Orecchie: distanza", 1.5f, 5.5f, 3.3f),
+        new("earTilt", "Orecchie: inclinazione", -0.5f, 1.0f, 0.25f),
+        new("earBase", "Orecchie: base", 1.5f, 4.5f, 3.3f),
+    ];
+
+    private readonly Dictionary<string, float> _values = [];
+
+    public float this[string key]
+    {
+        get => _values.TryGetValue(key, out var v) ? v : Default(key);
+        set => _values[key] = value;
+    }
+
+    private static float Default(string key)
+    {
+        foreach (var s in Settings) if (s.Key == key) return s.Default;
+        throw new KeyNotFoundException(key);
+    }
+
+    public static string FilePath => ProjectSettings.GlobalizePath("res://cat_face.json");
+
+    public static Face Load()
+    {
+        var face = new Face();
+        if (!System.IO.File.Exists(FilePath)) return face;
+        var saved = JsonSerializer.Deserialize<Dictionary<string, float>>(System.IO.File.ReadAllText(FilePath));
+        if (saved is null) return face;
+        foreach (var s in Settings)
+            if (saved.TryGetValue(s.Key, out var v)) face[s.Key] = v;
+        return face;
+    }
+
+    public void Save()
+    {
+        var all = new SortedDictionary<string, float>();
+        foreach (var s in Settings) all[s.Key] = MathF.Round(this[s.Key], 3);
+        System.IO.File.WriteAllText(FilePath, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    public void Reset() => _values.Clear();
+}

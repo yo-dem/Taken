@@ -28,7 +28,7 @@ public partial class OrbitCamera : Camera3D
                 _dragging = b.Pressed;
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
-                Distance = Mathf.Max(0.25f, Distance * 0.9f);
+                Distance = Mathf.Max(0.15f, Distance * 0.9f);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }:
                 Distance = Mathf.Min(3f, Distance / 0.9f);
