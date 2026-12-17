@@ -56,6 +56,19 @@ public partial class PaperCat
         _pose = pose;
     }
 
+    /// <summary>Takes up changed pose settings at once, without a blend.</summary>
+    public void RefreshPose()
+    {
+        bool settled = _blend >= 1f;
+        Apply(_pose);
+        for (int i = 0; i < _toPosition.Length; i++)
+        {
+            _toPosition[i] = _skeleton.GetBonePosePosition(i);
+            _toRotation[i] = _skeleton.GetBonePoseRotation(i);
+        }
+        if (settled) (_fromPosition, _fromRotation) = (_toPosition, _toRotation);
+    }
+
     /// <summary>A bone's place and turn in the pose being blended to, before the idle life.</summary>
     private (Vector3, Quaternion) Base(int i)
     {

@@ -38,6 +38,8 @@ public partial class CatViewer : Node3D
         AddChild(Light("Rim", new Vector3(-20f, 165f, 0f), new Color(0.85f, 0.9f, 1f), 0.9f, shadows: false));
 
         _cat = new PaperCat { Name = "Cat" };
+        foreach (var setting in Face.Settings) // <setting>=<number>: tries a value without saving it
+            if (Shot.Args.ContainsKey(setting.Key)) _cat.Face[setting.Key] = Shot.Number(setting.Key, setting.Default);
         AddChild(_cat);
         _cat.Idle = !Shot.Args.ContainsKey("still"); // still=1: the bare pose
 
@@ -80,7 +82,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel" });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot" });
 
@@ -134,6 +136,19 @@ public partial class CatViewer : Node3D
                 ShowPose();
             }
         }
+    }
+
+    /// <summary>A slider of the sitting pose moved: sit down if not sitting, else follow it at once.</summary>
+    private void EditSitting()
+    {
+        int sitting = System.Array.IndexOf(CatPose.All, CatPose.Sitting);
+        if (_pose == sitting)
+        {
+            _cat.RefreshPose();
+            return;
+        }
+        _pose = sitting;
+        ShowPose();
     }
 
     private void ShowPose()

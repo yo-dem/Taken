@@ -27,56 +27,92 @@ public sealed record CatPose(
         },
         []);
 
+    /// <summary>Sitting upright, with the pose settings at their defaults.</summary>
+    public static readonly CatPose Sitting = Sit(new Face());
+
     /// <summary>
-    /// Sitting upright: the body a pear on its rump, the front legs long and straight, the hind legs
-    /// folded under the haunches (knee forward, hock on the floor, paw pointing ahead), the tail on
-    /// the floor.
+    /// Sitting upright, shaped by the pose settings: the body a pear on its rump, the front legs bent
+    /// back at the elbow and forward again, the hind legs folded (knee forward, hock on the floor), the
+    /// tail on the floor. The paws are fixed to the floor and the legs worked out from them, so no
+    /// setting can lift or sink them.
     /// </summary>
-    public static readonly CatPose Sitting = new("Seduto",
-        new()
+    public static CatPose Sit(Face f)
+    {
+        // Side view, as (height, forward) in centimetres.
+        static Vector2 At(string bone) => new(PaperCat.Rest(bone).Y, PaperCat.Rest(bone).Z);
+
+        // The back: the pelvis steep on the floor, the chest leaning forward from it.
+        float pelvis = -56f + f["sitLean"] - f["sitCurve"] * 0.5f;
+        float bend = 6f + f["sitCurve"];
+        float chest = pelvis + bend;
+        float neck = 22f + f["sitNeck"];
+        var hips = At("hips") + new Vector2(-3.3f + f["sitHeight"], 1f);
+        var spine = hips + Turn(At("spine") - At("hips"), pelvis);
+
+        // Shoulders, slid down the chest; elbows behind the line from shoulder to paw.
+        var shoulderMove = new Vector2(-1.5f, -1.16f) + Turn(new(f["sitShoulderUp"], f["sitShoulderForward"]), -chest);
+        var shoulder = spine + Turn(At("arm.L") - At("spine") + shoulderMove, chest);
+        var paw = new Vector2(0.887f, 3.286f + f["sitPawForward"]);
+        var down = (paw - shoulder).Normalized();
+        var elbow = (shoulder + paw) * 0.5f + new Vector2(-down.Y, down.X) * f["sitElbow"];
+
+        // Hind legs: the thigh from the hip joint, the knee and the hock where the settings put them.
+        var thighMove = new Vector2(0.34f, 0.5f);
+        var hip = hips + Turn(At("thigh.L") - At("hips") + thighMove, pelvis);
+        var knee = new Vector2(3.47f + f["sitKneeUp"], 1.053f + f["sitKneeForward"]);
+        var hock = new Vector2(1.052f, -0.13f + f["sitFootForward"]);
+
+        // The tail's root at the back of the rump, at the floor.
+        var tail = Turn(new Vector2(0.93f, -4.843f + f["sitTailForward"]) - hips, -pelvis) - (At("tail.0") - At("hips"));
+
+        var offsets = new Dictionary<string, Vector3>
         {
-            // The back a curve: the pelvis steep on the floor, the chest leaning forward from it.
-            ["hips"] = new(-56f, 0f, 0f),
-            ["spine"] = new(6f, 0f, 0f),
-            ["neck"] = new(22f, 0f, 0f),
-            ["head"] = new(28f, 0f, 0f),
-        },
-        new()
-        {
-            ["hips"] = new(0f, -3.3f, 1.0f),
+            ["hips"] = new(0f, hips.X - At("hips").X, hips.Y - At("hips").Y),
             ["head"] = new(0f, -1.0f, -0.3f),
-            // The shoulders slide down the chest, so the legs reach the floor at their own length.
-            ["arm.L"] = new(0f, -1.5f, -1.16f),
-            ["arm.R"] = new(0f, -1.5f, -1.16f),
-            ["hand.L"] = new(0f, -0.12f, 0f),
-            ["hand.R"] = new(0f, -0.12f, 0f),
-            ["thigh.L"] = new(0f, 0.34f, 0.5f), // up, so the hind paws rest on the floor, not under it
-            ["thigh.R"] = new(0f, 0.34f, 0.5f),
-            ["tail.0"] = new(0f, -1.08f, -1.32f), // the root slides down to the back of the rump
-        },
-        new()
+            ["tail.0"] = new(0f, tail.X, tail.Y),
+        };
+        var level = new Dictionary<string, Vector3>();
+        foreach (var (side, sign) in new[] { ("L", 1f), ("R", -1f) })
         {
-            // Front legs bent as a real cat's: the elbow back against the belly, the forearm slanting
-            // forward again, the paw flat under the chin.
-            ["arm.L"] = new(14f, 0f, 0f),
-            ["arm.R"] = new(14f, 0f, 0f),
-            ["forearm.L"] = new(-21f, 0f, 0f),
-            ["forearm.R"] = new(-21f, 0f, 0f),
-            ["hand.L"] = new(0f, 0f, 0f),
-            ["hand.R"] = new(0f, 0f, 0f),
-            // Hind legs folded: the thigh forward, the shin back down to the floor, the paw flat.
-            ["thigh.L"] = new(-70f, 0f, -6f),
-            ["thigh.R"] = new(-70f, 0f, 6f),
-            ["shin.L"] = new(11f, 0f, 0f),
-            ["shin.R"] = new(11f, 0f, 0f),
-            ["foot.L"] = new(0f, 0f, 0f),
-            ["foot.R"] = new(0f, 0f, 0f),
-            // On the floor, out behind the rump and round its right side toward the front.
-            ["tail.0"] = new(0f, 45f, 0f),
-            ["tail.1"] = new(0f, 104f, 0f),
-            ["tail.2"] = new(0f, 137f, 0f),
-            ["tail.3"] = new(-9f, 163f, 0f),
-        });
+            offsets["arm." + side] = new(0f, shoulderMove.X, shoulderMove.Y);
+            offsets["thigh." + side] = new(0f, thighMove.X, thighMove.Y);
+            Bone("arm." + side, "forearm." + side, elbow - shoulder, f["sitArmOut"] * sign);
+            Bone("forearm." + side, "hand." + side, paw - elbow, 0f);
+            Bone("thigh." + side, "shin." + side, knee - hip, f["sitKneeOut"] * sign);
+            Bone("shin." + side, "foot." + side, hock - knee, 0f);
+            level["hand." + side] = Vector3.Zero;
+            level["foot." + side] = Vector3.Zero;
+        }
+
+        // Round the right side toward the front, the tip lifted if wished.
+        float curl = f["sitTailCurl"];
+        float[] yaw = [45f, 104f, 137f, 163f];
+        for (int i = 0; i < 4; i++)
+            level["tail." + i] = new(i == 3 ? -9f + f["sitTailTip"] : 0f, 45f + (yaw[i] - 45f) * curl, 0f);
+
+        return new("Seduto",
+            new()
+            {
+                ["hips"] = new(pelvis, 0f, 0f),
+                ["spine"] = new(bend, 0f, 0f),
+                ["neck"] = new(neck, 0f, 0f),
+                ["head"] = new(-chest - neck - f["sitHead"], 0f, 0f), // looks ahead whatever the back does
+            },
+            offsets, level);
+
+        // Turns a bone (and rolls it outward) so the next joint lands at `to` from its own, stretching it to fit.
+        void Bone(string bone, string next, Vector2 to, float roll)
+        {
+            var rest = At(next) - At(bone);
+            var rolled = new Vector2(rest.X * Mathf.Cos(Mathf.DegToRad(roll)), rest.Y);
+            float stretch = to.Length() / rolled.Length() - 1f;
+            offsets[next] = new(0f, rest.X * stretch, rest.Y * stretch);
+            level[bone] = new(Mathf.RadToDeg(rolled.AngleTo(to)), 0f, roll);
+        }
+    }
+
+    /// <summary>A side-view vector (height, forward) turned about the model's X axis.</summary>
+    private static Vector2 Turn(Vector2 v, float degrees) => v.Rotated(Mathf.DegToRad(degrees));
 
     public static readonly CatPose[] All = [Standing, Sitting];
 }

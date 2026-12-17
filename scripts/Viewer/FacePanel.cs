@@ -4,7 +4,7 @@ using Taken.Cat;
 namespace Taken.Viewer;
 
 /// <summary>
-/// Sliders for the kitten's face, body and legs, on the right of the viewer: every change rebuilds the head at once
+/// Sliders for the kitten's sitting pose, face, body and legs, on the right of the viewer: every change shows at once
 /// and is saved to cat_face.json. Tab hides or shows the panel.
 /// </summary>
 public partial class FacePanel : PanelContainer
@@ -34,16 +34,26 @@ public partial class FacePanel : PanelContainer
         var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(list);
 
-        list.AddChild(Text("Viso del gattino  (Tab nasconde, H testa/intero)", 14));
-        bool bodyTitle = false;
+        list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento", 12));
+        Section(list, "Posa seduta", s => s.Pose);
+        list.AddChild(Reset("Valori iniziali della posa", pose: true));
+        Section(list, "Viso", s => !s.Pose && !s.Body);
+        Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
+        list.AddChild(Reset("Valori iniziali di viso e corpo", pose: false));
+        list.AddChild(Text("Salvato da solo in cat_face.json", 12));
+        Refresh();
+    }
+
+    /// <summary>Called when a slider of the sitting pose moves, for the viewer to show that pose.</summary>
+    public System.Action? PoseEdited;
+
+    private void Section(VBoxContainer list, string title, System.Func<Face.Setting, bool> belongs)
+    {
+        list.AddChild(new HSeparator());
+        list.AddChild(Text(title, 15));
         foreach (var setting in Face.Settings)
         {
-            if (setting.Body && !bodyTitle)
-            {
-                bodyTitle = true;
-                list.AddChild(new HSeparator());
-                list.AddChild(Text("Corpo e zampe  (fine appena lasci il cursore)", 14));
-            }
+            if (!belongs(setting)) continue;
             var label = Text("", 13);
             var slider = new HSlider
             {
@@ -52,6 +62,7 @@ public partial class FacePanel : PanelContainer
                 Step = 0.01,
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 FocusMode = FocusModeEnum.None,
+                Scrollable = false, // the wheel scrolls the panel, never a slider passing under it
             };
             slider.ValueChanged += value =>
             {
@@ -59,7 +70,8 @@ public partial class FacePanel : PanelContainer
                 if (_loading) return;
                 _cat.Face[setting.Key] = (float)value;
                 _cat.Face.Save();
-                if (setting.Body)
+                if (setting.Pose) PoseEdited?.Invoke();
+                else if (setting.Body)
                 {
                     _cat.RequestBody(preview: true); // coarse, at once, in the background
                     _bodyDue = 0.3f;                 // the fine one when the slider rests
@@ -70,19 +82,24 @@ public partial class FacePanel : PanelContainer
             list.AddChild(slider);
             _sliders.Add((slider, setting));
         }
+    }
 
-        var reset = new Button { Text = "Valori iniziali", FocusMode = FocusModeEnum.None };
+    private Button Reset(string text, bool pose)
+    {
+        var reset = new Button { Text = text, FocusMode = FocusModeEnum.None };
         reset.Pressed += () =>
         {
-            _cat.Face.Reset();
-            _cat.RebuildHead();
-            _cat.RequestBody(preview: false);
+            _cat.Face.Reset(pose);
+            if (pose) PoseEdited?.Invoke();
+            else
+            {
+                _cat.RebuildHead();
+                _cat.RequestBody(preview: false);
+            }
             _cat.Face.Save();
             Refresh();
         };
-        list.AddChild(reset);
-        list.AddChild(Text("Salvato da solo in cat_face.json", 12));
-        Refresh();
+        return reset;
     }
 
     private float _bodyDue = -1f;

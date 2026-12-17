@@ -12,8 +12,9 @@ namespace Taken.Cat;
 /// </summary>
 public sealed class Face
 {
-    /// <summary>One slider. <c>Body</c>: it shapes the sculpted body, which takes a moment to rebuild.</summary>
-    public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default, bool Body = false);
+    /// <summary>One slider. <c>Body</c>: it shapes the sculpted body, which takes a moment to rebuild.
+    /// <c>Pose</c>: it bends the sitting pose.</summary>
+    public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default, bool Body = false, bool Pose = false);
 
     public static readonly Setting[] Settings =
     [
@@ -66,6 +67,24 @@ public sealed class Face
         new("legSpread", "Zampe dietro: distanza", -0.8f, 1f, 0f, true),
         new("footSize", "Zampette dietro: grandezza", 0.6f, 1.6f, 1f, true),
         new("footLength", "Zampette dietro: lunghezza", -0.8f, 1.5f, 0f, true),
+
+        new("sitLean", "Schiena: inclinazione in avanti", -25f, 25f, 0f, Pose: true),
+        new("sitCurve", "Schiena: curva", -25f, 35f, 0f, Pose: true),
+        new("sitHeight", "Corpo: altezza da terra", -1.5f, 2f, 0f, Pose: true),
+        new("sitNeck", "Collo: in avanti", -30f, 30f, 0f, Pose: true),
+        new("sitHead", "Testa: guarda in su", -30f, 45f, 0f, Pose: true),
+        new("sitShoulderUp", "Spalle: altezza", -2f, 2f, 0f, Pose: true),
+        new("sitShoulderForward", "Spalle: avanti", -2f, 2f, 0f, Pose: true),
+        new("sitElbow", "Gomito: piega", -0.5f, 2.5f, 0.74f, Pose: true),
+        new("sitPawForward", "Zampette davanti: avanti", -2f, 2.5f, 0f, Pose: true),
+        new("sitArmOut", "Zampe davanti: apertura", -12f, 25f, 0f, Pose: true),
+        new("sitKneeUp", "Ginocchio: altezza", -1f, 2f, 0f, Pose: true),
+        new("sitKneeForward", "Ginocchio: avanti", -2f, 2f, 0f, Pose: true),
+        new("sitKneeOut", "Zampe dietro: apertura", -15f, 35f, -6f, Pose: true),
+        new("sitFootForward", "Zampette dietro: avanti", -2f, 2.5f, 0f, Pose: true),
+        new("sitTailForward", "Coda: attacco in avanti", -1f, 2f, 0f, Pose: true),
+        new("sitTailCurl", "Coda: quanto gira intorno", 0f, 1.4f, 1f, Pose: true),
+        new("sitTailTip", "Coda: punta sollevata", 0f, 70f, 0f, Pose: true),
     ];
 
     private readonly Dictionary<string, float> _values = [];
@@ -110,5 +129,9 @@ public sealed class Face
         return copy;
     }
 
-    public void Reset() => _values.Clear();
+    /// <summary>Back to the defaults: the sitting pose only, or the head and body only.</summary>
+    public void Reset(bool pose)
+    {
+        foreach (var s in Settings) if (s.Pose == pose) _values.Remove(s.Key);
+    }
 }

@@ -54,6 +54,13 @@ public partial class PaperCat : Node3D
         ("tail.3", "tail.2", new(0f, 8.8f, -12.6f)),
     ];
 
+    /// <summary>A bone's joint at rest (cm).</summary>
+    internal static Vector3 Rest(string bone)
+    {
+        foreach (var b in Bones) if (b.Name == bone) return b.At;
+        throw new KeyNotFoundException(bone);
+    }
+
     private readonly Dictionary<string, int> _index = [];
     private Skeleton3D _skeleton = null!;
 
@@ -341,6 +348,7 @@ public partial class PaperCat : Node3D
     /// </summary>
     public void Apply(CatPose pose)
     {
+        if (ReferenceEquals(pose, CatPose.Sitting)) pose = CatPose.Sit(Face); // as the sliders have it
         _skeleton.ResetBonePoses();
         foreach (var (name, euler) in pose.Rotations)
             _skeleton.SetBonePoseRotation(B(name), Quaternion.FromEuler(euler * (Mathf.Pi / 180f)));
