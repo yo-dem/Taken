@@ -5,49 +5,50 @@ namespace Taken.Cat;
 
 /// <summary>
 /// The papercraft kitten: a skeleton whose bones each carry one rigid faceted piece.
-/// The model faces +Z, Y is up; sizes in centimetres (a kitten about 22 cm tall sitting).
+/// The model faces +Z, Y is up; sizes in centimetres. Kitten proportions, after the user's
+/// reference pictures: a head as wide as the body is long, no visible neck, big ears on the
+/// head's top corners, a short drop-shaped body (full round rump, narrowing to the chest, no
+/// waist), short thick prism legs, a short thick tail ending in a point.
 /// Bone rests are translations only, so every bone's local axes match the model's at rest:
 /// X across the body (a rotation about X lifts or lowers), Y up, Z forward.
 /// </summary>
 public partial class PaperCat : Node3D
 {
-    private static readonly Color Paper = new(0.93f, 0.915f, 0.885f);
-    private static readonly Color Ink = new(0.05f, 0.045f, 0.05f);
-    private static readonly Color Nose = new(0.16f, 0.11f, 0.11f);
-    private static readonly Color InnerEar = new(0.86f, 0.8f, 0.78f);
+    private static readonly Color Paper = new(0.93f, 0.92f, 0.9f);
+    private static readonly Color Ink = new(0.07f, 0.07f, 0.075f);
+    private static readonly Color Nose = new(0.09f, 0.08f, 0.08f);
+    private static readonly Color InnerEar = new(0.88f, 0.86f, 0.85f);
 
-    private const float FrontX = 2.4f;  // front legs' distance from the middle
-    private const float HindX = 3.0f;   // hind legs'
-    private const float HeadScale = 1.18f;
-    private static readonly Vector3 HeadCentre = new(0f, 13.6f, 7.6f); // centre of the skull
+    private const float FrontX = 1.75f; // front legs' distance from the middle
+    private const float HindX = 2.3f;   // hind legs'
+    private static readonly Vector3 HeadCentre = new(0f, 11.6f, 5.9f);
 
     // Bone: name, parent, joint position at rest (cm, standing on all fours).
     private static readonly (string Name, string? Parent, Vector3 At)[] Bones =
     [
         ("root", null, Vector3.Zero),
-        ("hips", "root", new(0f, 8.6f, -4.5f)),
-        ("spine", "hips", new(0f, 8.6f, -1f)),
-        ("neck", "spine", new(0f, 9.8f, 4.2f)),
-        ("head", "neck", new(0f, 11.8f, 6.2f)),
-        ("ear.L", "head", new(3.4f, 17.4f, 7.1f)),
-        ("ear.R", "head", new(-3.4f, 17.4f, 7.1f)),
-        ("arm.L", "spine", new(FrontX, 8.4f, 3.8f)),
-        ("forearm.L", "arm.L", new(FrontX, 4.9f, 4.0f)),
-        ("hand.L", "forearm.L", new(FrontX, 1.4f, 4.2f)),
-        ("arm.R", "spine", new(-FrontX, 8.4f, 3.8f)),
-        ("forearm.R", "arm.R", new(-FrontX, 4.9f, 4.0f)),
-        ("hand.R", "forearm.R", new(-FrontX, 1.4f, 4.2f)),
-        ("thigh.L", "hips", new(HindX, 8.2f, -4.2f)),
-        ("shin.L", "thigh.L", new(HindX, 5.0f, -3.0f)),
-        ("foot.L", "shin.L", new(HindX, 2.5f, -5.4f)),
-        ("thigh.R", "hips", new(-HindX, 8.2f, -4.2f)),
-        ("shin.R", "thigh.R", new(-HindX, 5.0f, -3.0f)),
-        ("foot.R", "shin.R", new(-HindX, 2.5f, -5.4f)),
-        ("tail.0", "hips", new(0f, 9.2f, -7.4f)),
-        ("tail.1", "tail.0", new(0f, 9.2f, -10.2f)),
-        ("tail.2", "tail.1", new(0f, 9.2f, -13.0f)),
-        ("tail.3", "tail.2", new(0f, 9.2f, -15.8f)),
-        ("tail.4", "tail.3", new(0f, 9.2f, -18.6f)),
+        ("hips", "root", new(0f, 6.8f, -3.0f)),
+        ("spine", "hips", new(0f, 6.8f, -0.8f)),
+        ("neck", "spine", new(0f, 8.0f, 3.6f)),
+        ("head", "neck", new(0f, 8.9f, 5.0f)),
+        ("ear.L", "head", HeadCentre + new Vector3(3.4f, 3.4f, -0.4f)),
+        ("ear.R", "head", HeadCentre + new Vector3(-3.4f, 3.4f, -0.4f)),
+        ("arm.L", "spine", new(FrontX, 6.0f, 3.0f)),
+        ("forearm.L", "arm.L", new(FrontX, 3.4f, 3.2f)),
+        ("hand.L", "forearm.L", new(FrontX, 0.9f, 3.3f)),
+        ("arm.R", "spine", new(-FrontX, 6.0f, 3.0f)),
+        ("forearm.R", "arm.R", new(-FrontX, 3.4f, 3.2f)),
+        ("hand.R", "forearm.R", new(-FrontX, 0.9f, 3.3f)),
+        ("thigh.L", "hips", new(HindX, 7.0f, -3.0f)),
+        ("shin.L", "thigh.L", new(HindX, 3.7f, -2.6f)),
+        ("foot.L", "shin.L", new(HindX, 1.1f, -3.3f)),
+        ("thigh.R", "hips", new(-HindX, 7.0f, -3.0f)),
+        ("shin.R", "thigh.R", new(-HindX, 3.7f, -2.6f)),
+        ("foot.R", "shin.R", new(-HindX, 1.1f, -3.3f)),
+        ("tail.0", "hips", new(0f, 8.8f, -5.4f)),
+        ("tail.1", "tail.0", new(0f, 8.8f, -6.9f)),
+        ("tail.2", "tail.1", new(0f, 8.8f, -8.4f)),
+        ("tail.3", "tail.2", new(0f, 8.8f, -9.9f)),
     ];
 
     private readonly Dictionary<string, int> _index = [];
@@ -85,85 +86,113 @@ public partial class PaperCat : Node3D
         _skeleton.AddChild(mesh);
         mesh.Skeleton = mesh.GetPathTo(_skeleton);
         GD.Print($"PaperCat: {paper.Triangles} triangles, {Bones.Length} bones.");
+        _paper = paper;
     }
+
+    private PaperMesh? _paper;
 
     private int B(string name) => _index[name];
 
+    /// <summary>
+    /// For checking a pose: each bone's lowest and highest point (cm) in the posed model, and the
+    /// whole cat's height. A paw on the floor reads 0.
+    /// </summary>
+    public string Measure()
+    {
+        if (_paper is null) return "";
+        var low = new Dictionary<int, float>();
+        var high = new Dictionary<int, float>();
+        foreach (var (position, bone) in _paper.Points())
+        {
+            var rest = _skeleton.GetBoneGlobalRest(bone);
+            var posed = _skeleton.GetBoneGlobalPose(bone) * (rest.AffineInverse() * position);
+            float y = posed.Y / PaperMesh.Cm;
+            low[bone] = low.TryGetValue(bone, out var l) ? Mathf.Min(l, y) : y;
+            high[bone] = high.TryGetValue(bone, out var h) ? Mathf.Max(h, y) : y;
+        }
+        var text = new System.Text.StringBuilder();
+        foreach (var (name, _, _) in Bones)
+            if (low.TryGetValue(B(name), out var l))
+                text.Append($"{name} {l:0.0}..{high[B(name)]:0.0}  ");
+        return text.ToString();
+    }
+
     private void BuildBody(PaperMesh p)
     {
-        // Pelvis and belly, then the chest: two rigid pieces that overlap where the back bends.
-        p.Loft(B("hips"), Paper, 8,
+        // One drop-shaped profile from the rump to the chest, cut in two rigid pieces that share the
+        // ring where the back bends: full and round behind, narrowing smoothly under the head.
+        PaperMesh.Ring[] body =
         [
-            new(new(0f, 9.0f, -7.6f), 2.0f, 2.0f),
-            new(new(0f, 8.8f, -6.4f), 3.6f, 3.4f),
-            new(new(0f, 8.5f, -4.0f), 4.1f, 3.7f),
-            new(new(0f, 8.5f, -1.2f), 3.6f, 3.4f),
-        ]);
-        p.Loft(B("spine"), Paper, 8,
-        [
-            new(new(0f, 8.5f, -2.0f), 3.5f, 3.3f),
-            new(new(0f, 8.7f, 0.8f), 3.4f, 3.5f),
-            new(new(0f, 9.2f, 3.3f), 3.3f, 3.5f),
-            new(new(0f, 10.0f, 5.0f), 2.6f, 2.7f),
-        ]);
+            new(new(0f, 6.9f, -5.9f), 2.0f, 2.0f),
+            new(new(0f, 6.8f, -4.9f), 3.3f, 3.2f),
+            new(new(0f, 6.7f, -3.1f), 3.6f, 3.45f),
+            new(new(0f, 6.7f, -0.8f), 3.4f, 3.3f),
+            new(new(0f, 6.8f, 1.4f), 3.0f, 3.1f),
+            new(new(0f, 7.0f, 3.3f), 2.55f, 2.8f),
+            new(new(0f, 7.3f, 4.8f), 1.9f, 2.2f),
+        ];
+        p.Loft(B("hips"), Paper, 8, body[..4], capBulge: 0.45f);
+        p.Loft(B("spine"), Paper, 8, body[3..], capBulge: 0.3f);
         p.Loft(B("neck"), Paper, 8,
         [
-            new(new(0f, 9.8f, 4.0f), 2.5f, 2.5f),
-            new(new(0f, 11.6f, 6.0f), 2.4f, 2.4f),
+            new(new(0f, 7.6f, 3.4f), 2.1f, 2.1f),
+            new(new(0f, 9.4f, 5.0f), 2.0f, 2.0f),
         ]);
 
         foreach (var (s, side) in new[] { ("L", 1f), ("R", -1f) })
         {
+            // Front legs: straight thick prisms from inside the chest, a small wedge of a paw.
             float x = FrontX * side;
             p.Loft(B("arm." + s), Paper, 6,
             [
-                new(new(x, 8.8f, 3.7f), 1.8f, 2.0f),
-                new(new(x, 6.6f, 3.9f), 1.55f, 1.65f),
-                new(new(x, 4.7f, 4.0f), 1.35f, 1.4f),
+                new(new(x, 7.0f, 2.9f), 1.45f, 1.6f),
+                new(new(x, 5.0f, 3.1f), 1.35f, 1.45f),
+                new(new(x, 3.2f, 3.2f), 1.25f, 1.35f),
             ]);
             p.Loft(B("forearm." + s), Paper, 6,
             [
-                new(new(x, 5.2f, 4.0f), 1.35f, 1.35f),
-                new(new(x, 1.3f, 4.2f), 1.2f, 1.2f),
+                new(new(x, 3.6f, 3.2f), 1.25f, 1.3f),
+                new(new(x, 0.9f, 3.3f), 1.15f, 1.2f),
             ]);
             p.Loft(B("hand." + s), Paper, 6,
             [
-                new(new(x, 0.75f, 3.5f), 1.1f, 0.75f),
-                new(new(x, 0.8f, 4.6f), 1.35f, 0.9f),
-                new(new(x, 0.7f, 5.6f), 1.1f, 0.65f),
-            ], capBulge: 0.5f);
+                new(new(x, 0.6f, 2.4f), 1.15f, 0.6f),
+                new(new(x, 0.6f, 3.4f), 1.3f, 0.62f),
+                new(new(x, 0.5f, 4.3f), 1.0f, 0.45f),
+            ], capBulge: 0.6f);
 
+            // Hind legs: a big haunch that bulges out of the rump, a short shin, a flat foot.
             float hx = HindX * side;
             p.Loft(B("thigh." + s), Paper, 6,
             [
-                new(new(hx, 8.8f, -4.4f), 2.8f, 3.3f),
-                new(new(hx, 6.6f, -3.7f), 2.4f, 2.7f),
-                new(new(hx, 4.8f, -3.0f), 1.5f, 1.6f),
-            ]);
+                new(new(hx, 8.2f, -3.4f), 1.7f, 2.3f),
+                new(new(hx, 6.2f, -3.0f), 2.1f, 2.7f),
+                new(new(hx, 3.8f, -2.6f), 1.35f, 1.5f),
+            ], capBulge: 0.5f);
             p.Loft(B("shin." + s), Paper, 6,
             [
-                new(new(hx, 5.2f, -2.9f), 1.35f, 1.4f),
-                new(new(hx, 2.4f, -5.3f), 1.1f, 1.15f),
+                new(new(hx, 4.0f, -2.6f), 1.3f, 1.35f),
+                new(new(hx, 1.0f, -3.3f), 1.15f, 1.2f),
             ]);
             p.Loft(B("foot." + s), Paper, 6,
             [
-                new(new(hx, 2.7f, -5.6f), 1.1f, 1.1f),
-                new(new(hx, 0.8f, -5.0f), 1.15f, 0.85f),
-                new(new(hx, 0.75f, -3.8f), 1.35f, 0.9f),
-                new(new(hx, 0.7f, -2.9f), 1.1f, 0.65f),
-            ], capBulge: 0.5f);
+                new(new(hx, 0.6f, -4.1f), 1.15f, 0.6f),
+                new(new(hx, 0.6f, -3.1f), 1.3f, 0.62f),
+                new(new(hx, 0.5f, -2.2f), 1.0f, 0.45f),
+            ], capBulge: 0.6f);
         }
 
-        // The tail: five pieces that thin toward a rounded tip.
-        float[] radius = [1.2f, 1.1f, 1.0f, 0.9f, 0.8f];
-        for (int i = 0; i < 5; i++)
+        // The tail: short and thick at the root, four pieces narrowing to a point.
+        float[] radius = [1.0f, 0.85f, 0.68f, 0.5f];
+        for (int i = 0; i < radius.Length; i++)
         {
-            float z = -7.4f - 2.8f * i;
+            float z = -5.4f - 1.5f * i;
+            bool tip = i == radius.Length - 1;
             p.Loft(B("tail." + i), Paper, 6,
             [
-                new(new(0f, 9.2f, z + 0.4f), radius[i], radius[i]),
-                new(new(0f, 9.2f, z - 3.1f), radius[i] * 0.92f, radius[i] * 0.92f),
-            ], capBulge: i == 4 ? 0.9f : 0.2f);
+                new(new(0f, 8.8f, z + 0.3f), radius[i], radius[i]),
+                new(new(0f, 8.8f, z - 1.6f), radius[i] * 0.86f, radius[i] * 0.86f),
+            ], capBulge: tip ? 2.6f : 0.2f);
         }
     }
 
@@ -171,61 +200,55 @@ public partial class PaperCat : Node3D
     {
         int head = B("head");
         var c = HeadCentre;
-        const float s = HeadScale;
 
-        // A broad, slightly flattened head, wider at the cheeks than at the crown: rings from back to face.
-        p.Loft(head, Paper, 8,
+        // A big round head, widest at the cheeks, the crown a little narrower, the face sloping to a
+        // blunt point at the nose: rings from the back of the skull to the face.
+        int first = p.Triangles;
+        p.Loft(head, Paper, 10,
         [
-            new(c + s * new Vector3(0f, 0.3f, -4.0f), 2.6f * s, 2.4f * s),
-            new(c + s * new Vector3(0f, 0.1f, -2.6f), 4.3f * s, 3.8f * s),
-            new(c + s * new Vector3(0f, -0.1f, -0.6f), 4.9f * s, 4.1f * s),
-            new(c + s * new Vector3(0f, -0.4f, 1.4f), 4.8f * s, 3.8f * s),
-            new(c + s * new Vector3(0f, -0.5f, 2.9f), 4.0f * s, 3.0f * s),
-        ], capBulge: 0.12f);
+            new(c + new Vector3(0f, 0.4f, -4.1f), 2.6f, 2.8f),
+            new(c + new Vector3(0f, 0.3f, -2.8f), 4.3f, 4.3f),
+            new(c + new Vector3(0f, 0.1f, -0.8f), 5.0f, 4.8f),
+            new(c + new Vector3(0f, -0.3f, 1.4f), 5.1f, 4.5f),
+            new(c + new Vector3(0f, -0.6f, 3.0f), 4.5f, 3.9f),
+            new(c + new Vector3(0f, -0.9f, 3.9f), 3.1f, 2.7f),
+        ], capBulge: 0.45f);
+        int last = p.Triangles;
 
-        // Muzzle: a small block under the eyes.
-        p.Loft(head, Paper, 6,
-        [
-            new(c + s * new Vector3(0f, -1.7f, 2.8f), 1.6f * s, 1.0f * s),
-            new(c + s * new Vector3(0f, -1.8f, 3.75f), 1.25f * s, 0.8f * s),
-        ], capBulge: 0.15f);
-
-        // Eyes: big black ovals on the face, turned a little outward; a small dark nose.
+        // Eyes: tall black ovals laid on the face where rays from the front meet it; a nose under them.
         foreach (float side in new[] { 1f, -1f })
         {
-            var eye = c + s * new Vector3(1.95f * side, -0.2f, 3.2f);
-            var normal = new Vector3(0.28f * side, 0.05f, 1f);
-            p.Disc(head, Ink, eye, normal, Vector3.Up, 0.7f * s, 0.9f * s, 10, lift: 0.08f);
+            var from = c + new Vector3(2.05f * side, -0.5f, 12f);
+            if (p.Project(from, new Vector3(-0.12f * side, 0f, -1f), first, last, out var at, out var normal))
+                p.Disc(head, Ink, at, normal, Vector3.Up, 0.55f, 0.85f, 10, lift: 0.05f);
         }
-        p.Disc(head, Nose, c + s * new Vector3(0f, -1.15f, 3.85f), new Vector3(0f, 0.35f, 1f), Vector3.Up,
-            0.42f * s, 0.3f * s, 3, lift: 0.05f);
+        if (p.Project(c + new Vector3(0f, -2.3f, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
+            p.Disc(head, Nose, nose, noseNormal, Vector3.Down, 0.42f, 0.36f, 3, lift: 0.05f);
 
-        // Ears: three-sided pyramids leaning out, their front face a shade darker.
+        // Ears: big three-sided pyramids on the head's top corners, the base running from the crown
+        // down the side, the tip just over the crown; the front face a shade darker.
         foreach (var (e, side) in new[] { ("L", 1f), ("R", -1f) })
         {
-            var apex = c + s * new Vector3(3.9f * side, 7.0f, 0f);
+            var apex = c + new Vector3(4.9f * side, 7.0f, 0.0f);
             Vector3[] baseRing =
             [
-                c + s * new Vector3(4.4f * side, 3.0f, 0.6f),  // front, outer
-                c + s * new Vector3(1.3f * side, 4.0f, 0.3f),  // front, inner
-                c + s * new Vector3(2.9f * side, 3.8f, -2.1f), // back
+                c + new Vector3(5.2f * side, 1.0f, 0.9f),  // front, outer (down the side)
+                c + new Vector3(1.2f * side, 4.9f, 0.7f),  // front, inner (on the crown)
+                c + new Vector3(3.8f * side, 3.6f, -2.4f), // back
             ];
             p.Pyramid(B("ear." + e), Paper, apex, baseRing, InnerEar, frontFace: 0);
         }
     }
 
     /// <summary>
-    /// Sets the skeleton to a pose: each bone's rotation (degrees about its X, Y, Z) and,
-    /// optionally, a joint's position offset (cm) from its rest place. Bones not named rest.
+    /// Sets the skeleton to a pose: each bone's rotation (degrees about its X, Y, Z), joint position
+    /// offsets (cm) from their rest places, and bones turned against the model's own axes.
     /// </summary>
     public void Apply(CatPose pose)
     {
         _skeleton.ResetBonePoses();
         foreach (var (name, euler) in pose.Rotations)
-        {
-            var radians = new Vector3(Mathf.DegToRad(euler.X), Mathf.DegToRad(euler.Y), Mathf.DegToRad(euler.Z));
-            _skeleton.SetBonePoseRotation(B(name), Quaternion.FromEuler(radians));
-        }
+            _skeleton.SetBonePoseRotation(B(name), Quaternion.FromEuler(euler * (Mathf.Pi / 180f)));
         foreach (var (name, offset) in pose.Offsets)
         {
             int i = B(name);

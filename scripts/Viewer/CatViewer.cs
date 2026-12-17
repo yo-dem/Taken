@@ -21,8 +21,8 @@ public partial class CatViewer : Node3D
             BackgroundMode = Godot.Environment.BGMode.Color,
             BackgroundColor = Colors.Black,
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.55f, 0.58f, 0.66f),
-            AmbientLightEnergy = 0.2f,
+            AmbientLightColor = new Color(0.62f, 0.63f, 0.68f),
+            AmbientLightEnergy = 0.4f,
             TonemapMode = Godot.Environment.ToneMapper.Filmic,
         };
         AddChild(new WorldEnvironment { Environment = environment });
@@ -30,18 +30,26 @@ public partial class CatViewer : Node3D
         // Key: soft and warm, from above, front left. It alone casts shadows (the cat on itself).
         AddChild(Light("Key", new Vector3(-48f, -35f, 0f), new Color(1f, 0.96f, 0.9f), 0.95f, shadows: true));
         // Fill: faint and cool, from the right.
-        AddChild(Light("Fill", new Vector3(-10f, 70f, 0f), new Color(0.75f, 0.82f, 1f), 0.2f, shadows: false));
+        AddChild(Light("Fill", new Vector3(-10f, 70f, 0f), new Color(0.75f, 0.82f, 1f), 0.3f, shadows: false));
         // Rim: from behind, draws the outline of the facets against the black.
         AddChild(Light("Rim", new Vector3(-20f, 165f, 0f), new Color(0.85f, 0.9f, 1f), 0.9f, shadows: false));
 
         _cat = new PaperCat { Name = "Cat" };
         AddChild(_cat);
 
+        // floor=1: a dark plane at the paws, to check what touches the ground (checks only).
+        if (Shot.Args.ContainsKey("floor"))
+            AddChild(new MeshInstance3D
+            {
+                Mesh = new PlaneMesh { Size = new Vector2(0.6f, 0.6f) },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.12f, 0.14f) },
+            });
+
         var camera = new OrbitCamera
         {
             Yaw = Mathf.DegToRad(Shot.Number("yaw", 35f)),
             Pitch = Mathf.DegToRad(Shot.Number("pitch", 12f)),
-            Distance = Shot.Number("dist", 0.75f),
+            Distance = Shot.Number("dist", 0.6f),
         };
         AddChild(camera);
         camera.MakeCurrent();
@@ -100,6 +108,7 @@ public partial class CatViewer : Node3D
     private void ShowPose()
     {
         _cat.Apply(CatPose.All[_pose]);
+        if (Shot.Args.ContainsKey("measure")) GD.Print(_cat.Measure());
         var keys = new System.Text.StringBuilder();
         for (int i = 0; i < CatPose.All.Length; i++)
         {

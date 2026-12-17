@@ -15,35 +15,48 @@ public sealed record CatPose(
     Dictionary<string, Vector3> Offsets,
     Dictionary<string, Vector3>? Level = null)
 {
-    public static readonly CatPose Standing = new("In piedi", [], []);
+    /// <summary>On all fours, the head a little turned, the tail up with a bend near the tip.</summary>
+    public static readonly CatPose Standing = new("In piedi",
+        new()
+        {
+            ["head"] = new(-4f, 0f, 0f),
+            ["tail.0"] = new(62f, 0f, 0f),
+            ["tail.1"] = new(18f, 0f, 0f),
+            ["tail.2"] = new(-6f, 0f, 0f),
+            ["tail.3"] = new(-14f, 0f, 0f),
+        },
+        []);
 
+    /// <summary>Sitting upright: the body a pear on its rump, front legs straight, tail on the floor.</summary>
     public static readonly CatPose Sitting = new("Seduto",
         new()
         {
-            ["hips"] = new(-52f, 0f, 0f),
-            ["spine"] = new(-12f, 0f, 0f),
-            ["neck"] = new(34f, 0f, 0f),
-            ["head"] = new(26f, 0f, 0f),
-            ["arm.L"] = new(64f, 0f, 0f),
-            ["arm.R"] = new(64f, 0f, 0f),
-            ["thigh.L"] = new(-12f, 0f, -8f),
-            ["thigh.R"] = new(-12f, 0f, 8f),
-            ["shin.L"] = new(95f, 0f, 0f),
-            ["shin.R"] = new(95f, 0f, 0f),
-            ["foot.L"] = new(-30f, 0f, 0f),
-            ["foot.R"] = new(-30f, 0f, 0f),
-            ["tail.1"] = new(0f, -45f, 0f),
-            ["tail.2"] = new(0f, -45f, 0f),
-            ["tail.3"] = new(0f, -40f, 0f),
-            ["tail.4"] = new(0f, -30f, 0f),
+            ["hips"] = new(-32f, 0f, 0f),
+            ["spine"] = new(-6f, 0f, 0f),
+            ["neck"] = new(16f, 0f, 0f),
+            ["head"] = new(22f, 0f, 0f),
+            ["arm.L"] = new(38f, 0f, 0f),
+            ["arm.R"] = new(38f, 0f, 0f),
+            ["thigh.L"] = new(-14f, 0f, -6f),
+            ["thigh.R"] = new(-14f, 0f, 6f),
+            ["shin.L"] = new(100f, 0f, 0f),
+            ["shin.R"] = new(100f, 0f, 0f),
+            ["foot.L"] = new(-28f, 0f, 0f),
+            ["foot.R"] = new(-28f, 0f, 0f),
         },
         new()
         {
-            ["hips"] = new(0f, -4.8f, 2f),
+            ["hips"] = new(0f, -3.3f, 1.0f),
+            ["head"] = new(0f, -1.0f, -0.3f),
+            ["tail.0"] = new(0f, -2.5f, 0.6f), // the root slides down the rump
         },
         new()
         {
-            ["tail.0"] = new(8f, -45f, 0f), // on the floor, turning toward the right paws
+            // On the floor, curving round toward the right front paw.
+            ["tail.0"] = new(-38f, -90f, 0f),
+            ["tail.1"] = new(-4f, -115f, 0f),
+            ["tail.2"] = new(0f, -135f, 0f),
+            ["tail.3"] = new(2f, -150f, 0f),
         });
 
     public static readonly CatPose[] All = [Standing, Sitting];

@@ -21,10 +21,14 @@ public sealed class PaperMesh
     private readonly List<Color> _colors = [];
     private readonly List<int> _bones = [];
     private readonly List<float> _weights = [];
-    private int _faces;
+    private readonly List<(Vector3 A, Vector3 B, Vector3 C)> _shapes = []; // every triangle, in cm
+    private int _faces, _lofts;
 
     /// <summary>How much each face's shade varies, so the paper reads as facets rather than plastic.</summary>
     public float Jitter = 0.035f;
+
+    /// <summary>How far (a fraction of the radius) each loft point strays from its regular place.</summary>
+    public float Wobble = 0.06f;
 
     /// <summary>
     /// A tube through the rings, capped at both ends. <paramref name="sides"/> facets around;
@@ -34,6 +38,7 @@ public sealed class PaperMesh
     public void Loft(int bone, Color color, int sides, Ring[] rings, float capBulge = 0.25f, Vector3? side = null)
     {
         var lateral = side ?? Vector3.Right;
+        int seed = _lofts++;
         var points = new Vector3[rings.Length][];
         var axes = new Vector3[rings.Length];
         for (int i = 0; i < rings.Length; i++)
@@ -48,7 +53,14 @@ public sealed class PaperMesh
             for (int k = 0; k < sides; k++)
             {
                 float t = Mathf.Tau * (k + 0.5f) / sides; // half a step: flat top and bottom
-                points[i][k] = rings[i].Centre + x * (rings[i].Rx * Mathf.Cos(t)) + y * (rings[i].Ry * Mathf.Sin(t));
+                // Irregular facets, as cut paper: each point a little in or out (and along the
+                // tube), the same for a point and its mirror image so the cat stays symmetric.
+                int mirror = ((sides / 2 - 1 - k) % sides + sides) % sides;
+                int key = Math.Min(k, mirror) + 97 * i + 7919 * SymmetricSeed(rings, seed);
+                float r = 1f + (Hash(key) - 0.5f) * 2f * Wobble;
+                float along = (Hash(key + 31337) - 0.5f) * Wobble * 2f * Mathf.Min(rings[i].Rx, rings[i].Ry);
+                points[i][k] = rings[i].Centre + forward * along
+                    + x * (rings[i].Rx * r * Mathf.Cos(t)) + y * (rings[i].Ry * r * Mathf.Sin(t));
             }
         }
 
@@ -64,6 +76,45 @@ public sealed class PaperMesh
 
         Cap(bone, color, points[0], rings[0], -axes[0], capBulge);
         Cap(bone, color, points[^1], rings[^1], axes[^1], capBulge);
+    }
+
+    /// <summary>The same number for a loft and its mirror image (left and right legs), from its first ring.</summary>
+    private static int SymmetricSeed(Ring[] rings, int fallback)
+    {
+        var c = rings[0].Centre;
+        return Mathf.RoundToInt(Mathf.Abs(c.X) * 10f) * 73856093 ^ Mathf.RoundToInt(c.Y * 10f) * 19349663
+            ^ Mathf.RoundToInt(c.Z * 10f) * 83492791 ^ rings.Length;
+    }
+
+    /// <summary>
+    /// The nearest point where a ray (centimetres) meets the triangles from <paramref name="first"/>
+    /// to <paramref name="last"/> (as counted by <see cref="Triangles"/>), with that face's normal.
+    /// </summary>
+    public bool Project(Vector3 origin, Vector3 direction, int first, int last, out Vector3 point, out Vector3 normal)
+    {
+        point = normal = Vector3.Zero;
+        float best = float.MaxValue;
+        direction = direction.Normalized();
+        for (int f = first; f < last; f++)
+        {
+            var (a, b, c) = _shapes[f];
+            Vector3 e1 = b - a, e2 = c - a, pv = direction.Cross(e2);
+            float det = e1.Dot(pv);
+            if (Mathf.Abs(det) < 1e-8f) continue;
+            float inv = 1f / det;
+            var tv = origin - a;
+            float u = tv.Dot(pv) * inv;
+            if (u < 0f || u > 1f) continue;
+            var qv = tv.Cross(e1);
+            float v = direction.Dot(qv) * inv;
+            if (v < 0f || u + v > 1f) continue;
+            float t = e2.Dot(qv) * inv;
+            if (t <= 0f || t >= best) continue;
+            best = t;
+            point = origin + direction * t;
+            normal = _normals[f * 3];
+        }
+        return best < float.MaxValue;
     }
 
     private void Cap(int bone, Color color, Vector3[] ring, Ring r, Vector3 outward, float bulge)
@@ -140,6 +191,7 @@ public sealed class PaperMesh
         }
         _faces++;
 
+        _shapes.Add((a, b, c));
         foreach (var p in new[] { a, b, c })
         {
             _vertices.Add(p * Cm);
@@ -168,6 +220,12 @@ public sealed class PaperMesh
     }
 
     public int Triangles => _faces;
+
+    /// <summary>Every vertex (metres, rest pose) with its bone: for measuring a pose.</summary>
+    public IEnumerable<(Vector3 Position, int Bone)> Points()
+    {
+        for (int i = 0; i < _vertices.Count; i++) yield return (_vertices[i], _bones[i * 4]);
+    }
 
     private static float Hash(int n)
     {

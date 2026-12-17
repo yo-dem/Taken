@@ -5,7 +5,7 @@ namespace Taken.Viewer;
 /// <summary>A camera that circles a target: drag with the left button to turn, wheel to zoom.</summary>
 public partial class OrbitCamera : Camera3D
 {
-    public Vector3 Target = new(0f, 0.12f, 0f);
+    public Vector3 Target = new(0f, 0.085f, 0f);
     public float Yaw = Mathf.DegToRad(35f);   // around Y, 0 = in front of the cat (on +Z)
     public float Pitch = Mathf.DegToRad(12f); // above the horizon
     public float Distance = 0.75f;
