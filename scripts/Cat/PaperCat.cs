@@ -142,16 +142,16 @@ public partial class PaperCat : Node3D
         s.Add(E("spine", new(0f, 6.4f, 2.4f), new(3.1f, 3.6f, 2.8f)), 2.5f);
         s.Add(E("neck", new(0f, 8.8f, 4.2f), new(2.6f, 2.6f, 2.4f)), 2.0f);
 
-        // Legs: thick out of the body, tapering to slim ankles, pointed paws.
+        // Legs: thick out of the body, tapering to slim ankles, small round paws.
         foreach (var (side, sign) in new[] { ("L", 1f), ("R", -1f) })
         {
             float x = FrontX * sign, hx = HindX * sign;
             s.Add(R("arm." + side, new(x, 6.4f, 2.8f), new(x, 3.4f, 3.2f), 1.75f, 1.25f), 1.5f);
             s.Add(R("forearm." + side, new(x, 3.4f, 3.2f), new(x, 0.9f, 3.3f), 1.25f, 0.8f), 0.6f);
-            s.Add(R("hand." + side, new(x, 0.65f, 2.9f), new(x, 0.35f, 4.6f), 0.75f, 0.35f), 0.6f);
+            s.Add(R("hand." + side, new(x, 0.7f, 2.9f), new(x, 0.6f, 4.1f), 0.8f, 0.68f), 0.6f);
             s.Add(E("thigh." + side, new(hx, 6.0f, -3.2f), new(2.0f, 2.9f, 2.6f)), 1.5f);
             s.Add(R("shin." + side, new(hx, 4.0f, -2.7f), new(hx, 0.9f, -3.3f), 1.3f, 0.8f), 1.0f);
-            s.Add(R("foot." + side, new(hx, 0.65f, -3.7f), new(hx, 0.35f, -1.9f), 0.75f, 0.35f), 0.6f);
+            s.Add(R("foot." + side, new(hx, 0.7f, -3.7f), new(hx, 0.6f, -2.4f), 0.8f, 0.68f), 0.6f);
         }
 
         // Tail: short and thick, narrowing to a point.
