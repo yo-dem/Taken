@@ -188,9 +188,14 @@ public partial class PaperCat
     private void HoldPaws(float share)
     {
         for (int i = 0; i < 4; i++)
+            PlacePaw(i, _fromPaws[i].At.Lerp(_toPaws[i].At, share), _fromPaws[i].Turn.Slerp(_toPaws[i].Turn, share));
+    }
+
+    /// <summary>Moves a paw to a place and turn (model axes), its leg bending the way it bends now.</summary>
+    private void PlacePaw(int i, Vector3 target, Quaternion turn)
+    {
         {
             var (upper, lower, paw) = Legs[i];
-            var target = _fromPaws[i].At.Lerp(_toPaws[i].At, share);
             var top = _skeleton.GetBoneGlobalPose(B(upper));
             var middle = _skeleton.GetBoneGlobalPose(B(lower));
             var end = _skeleton.GetBoneGlobalPose(B(paw)).Origin;
@@ -210,7 +215,7 @@ public partial class PaperCat
             if (stretch > 1f)
                 foreach (var bone in new[] { B(lower), B(paw) })
                     _skeleton.SetBonePosePosition(bone, _skeleton.GetBonePosePosition(bone) * stretch);
-            Level(paw, _fromPaws[i].Turn.Slerp(_toPaws[i].Turn, share));
+            Level(paw, turn);
         }
     }
 

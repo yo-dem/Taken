@@ -14,6 +14,9 @@ public partial class PaperCat
     public bool Idle = true;
 
     private CatPose _pose = CatPose.Standing;
+
+    /// <summary>The pose the cat is in, or going to.</summary>
+    public CatPose CurrentPose => _pose;
     private Vector3[] _fromPosition = [], _toPosition = [];
     private Quaternion[] _fromRotation = [], _toRotation = [];
     private float _blend = 1f, _blendSeconds = 0.6f;
@@ -36,8 +39,11 @@ public partial class PaperCat
     /// </summary>
     public void Transition(CatPose pose, Gait? gait = null, float seconds = 0.6f)
     {
+        // A gesture under way is let go, from wherever it has got to.
+        bool fromGesture = _gesture is not null;
+        (_gesture, _waiting) = (null, null);
         bool onLegs = pose == CatPose.Standing;
-        if (onLegs && _pose == pose && _toPosition.Length > 0)
+        if (onLegs && _pose == pose && _toPosition.Length > 0 && !fromGesture)
         {
             (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, gait ?? Gait.Still, 0f, seconds);
             return;
@@ -51,7 +57,9 @@ public partial class PaperCat
         var fromRotation = new Quaternion[n];
         if (!first)
             for (int i = 0; i < n; i++)
-                (fromPosition[i], fromRotation[i]) = Base(i);
+                (fromPosition[i], fromRotation[i]) = fromGesture
+                    ? (_skeleton.GetBonePosePosition(i), _skeleton.GetBonePoseRotation(i))
+                    : Base(i);
 
         if (!first)
         {
@@ -131,6 +139,7 @@ public partial class PaperCat
             Ears(extra);
             blink = Blink();
         }
+        blink = Mathf.Max(blink, _gestureShut);
 
         for (int i = 0; i < n; i++)
         {
@@ -140,6 +149,7 @@ public partial class PaperCat
         }
         // Only on the way from one pose to another; a pose that has been reached is left exactly as it is.
         if (_blend < 1f) HoldPaws(Mathf.SmoothStep(0f, 1f, _blend));
+        StepGesture(dt);
 
         // The breath and the glances move the chest and the head, never the legs: the front legs hang
         // from the chest, so they are put back exactly where they were.
@@ -187,7 +197,7 @@ public partial class PaperCat
             _nextLook = _time + _rng.RandfRange(2f, 6f);
         }
         _look += (_lookTarget - _look) * (1f - Mathf.Exp(-dt * 5f));
-        var look = _look * (1f - 0.65f * _gait.Going); // on the move it watches the way
+        var look = _look * (1f - 0.65f * _gait.Going) * (1f - GestureShare); // on the move it watches the way
         Add(extra, "neck", Euler(look.Y * 0.35f, look.X * 0.35f, 0f));
         Add(extra, "head", Euler(look.Y * 0.65f, look.X * 0.65f, -look.X * 0.12f));
     }

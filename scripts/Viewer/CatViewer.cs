@@ -13,14 +13,18 @@ public partial class CatViewer : Node3D
 {
     private PaperCat _cat = null!;
     private Label _label = null!;
-    // What the number keys show: a pose, or the cat going on its legs.
-    private static readonly (string Name, CatPose Pose, Gait? Gait)[] Actions =
+    // What the number keys show: a pose, the cat going on its legs, or a gesture.
+    private static readonly (string Name, CatPose Pose, Gait? Gait, Gesture? Gesture)[] Actions =
     [
-        ("In piedi", CatPose.Standing, null),
-        ("Seduto", CatPose.Sitting, null),
-        ("Cammina", CatPose.Standing, Gait.Walk),
-        ("Trotta", CatPose.Standing, Gait.Trot),
-        ("Corre", CatPose.Standing, Gait.Run),
+        ("In piedi", CatPose.Standing, null, null),
+        ("Seduto", CatPose.Sitting, null, null),
+        ("Cammina", CatPose.Standing, Gait.Walk, null),
+        ("Trotta", CatPose.Standing, Gait.Trot, null),
+        ("Corre", CatPose.Standing, Gait.Run, null),
+        ("Si stiracchia", CatPose.Standing, null, Gesture.Stretch),
+        ("Si lecca", CatPose.Sitting, null, Gesture.Lick),
+        ("Salta", CatPose.Standing, null, Gesture.Jump),
+        ("Si guarda intorno", CatPose.Standing, null, Gesture.LookAround),
     ];
 
     private int _pose;
@@ -111,7 +115,7 @@ public partial class CatViewer : Node3D
         hud.AddChild(_label);
         if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting });
         AddChild(hud);
-        AddChild(new Shot { Name = "Shot", Moment = at => _cat.HoldPhase = at });
+        AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
 
         _pose = Mathf.Clamp((int)Shot.Number("pose", 1f) - 1, 0, Actions.Length - 1);
@@ -166,7 +170,7 @@ public partial class CatViewer : Node3D
                 return;
             }
             int n = (int)key.Keycode - (int)Key.Key1;
-            if (n >= 0 && n < Actions.Length)
+            if (n >= 0 && n < Actions.Length && !(Actions[n].Gesture is not null && _cat.Gesturing))
             {
                 _pose = n;
                 ShowPose();
@@ -189,14 +193,31 @@ public partial class CatViewer : Node3D
 
     private void ShowPose()
     {
-        _cat.Transition(Actions[_pose].Pose, Actions[_pose].Gait);
+        if (Actions[_pose].Gesture is { } gesture)
+        {
+            _cat.Play(gesture);
+            _playing = true;
+        }
+        else _cat.Transition(Actions[_pose].Pose, Actions[_pose].Gait);
         if (Shot.Args.ContainsKey("measure")) GD.Print(_cat.Measure());
         if (Shot.Args.ContainsKey("gaits")) GD.Print(_cat.CheckGaits());
+        if (Shot.Args.ContainsKey("gestures")) GD.Print(_cat.CheckGestures());
         ShowKeys();
     }
 
-    public override void _Process(double delta) =>
+    public override void _Process(double delta)
+    {
         _tiles.SetShaderParameter("travelled", _cat.Travelled * 0.01f % 0.08f);
+        if (_playing && !_cat.Gesturing)
+        {
+            // The gesture is over: the key of the pose it ended in lights up again.
+            _playing = false;
+            _pose = System.Array.FindIndex(Actions, a => a.Pose == _cat.CurrentPose && a.Gait is null && a.Gesture is null);
+            ShowKeys();
+        }
+    }
+
+    private bool _playing;
 
     private void ShowKeys()
     {
