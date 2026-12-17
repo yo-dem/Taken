@@ -35,21 +35,23 @@ public sealed record CatPose(
     public static readonly CatPose Sitting = new("Seduto",
         new()
         {
-            ["hips"] = new(-44f, 0f, 0f),
-            ["spine"] = new(-8f, 0f, 0f),
-            ["neck"] = new(22f, 0f, 0f),
-            ["head"] = new(28f, 0f, 0f),
-            ["arm.L"] = new(52f, 0f, 0f),
-            ["arm.R"] = new(52f, 0f, 0f),
+            ["hips"] = new(-40f, 0f, 0f),
+            ["spine"] = new(-6f, 0f, 0f),
+            ["neck"] = new(24f, 0f, 0f),
+            ["head"] = new(22f, 0f, 0f),
+            ["arm.L"] = new(42f, 0f, 0f),
+            ["arm.R"] = new(42f, 0f, 0f),
         },
         new()
         {
             ["hips"] = new(0f, -3.3f, 1.0f),
             ["head"] = new(0f, -1.0f, -0.3f),
+            ["arm.L"] = new(0f, 0f, 1.3f), // the front legs out in front of the chest, carrying it
+            ["arm.R"] = new(0f, 0f, 1.3f),
             ["forearm.L"] = new(0f, -1.2f, 0f), // the front legs stretched long and straight
             ["forearm.R"] = new(0f, -1.2f, 0f),
-            ["hand.L"] = new(0f, -0.35f, 0f),
-            ["hand.R"] = new(0f, -0.35f, 0f),
+            ["hand.L"] = new(0f, -0.85f, 0f),
+            ["hand.R"] = new(0f, -0.85f, 0f),
             ["tail.0"] = new(0f, -1.83f, -1.54f), // the root slides down to the back of the rump
         },
         new()
