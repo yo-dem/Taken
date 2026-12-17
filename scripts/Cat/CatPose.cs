@@ -65,8 +65,12 @@ public sealed record CatPose(
         // The tail's root at the back of the rump, at the floor.
         var tail = Turn(new Vector2(0.93f, -4.843f + f["sitTailForward"]) - hips, -pelvis) - (At("tail.0") - At("hips"));
 
+        // The belly drawn in: hanging from the raised chest it would poke out between the front legs.
+        var belly = Turn(new Vector2(0.15f, -1f) * f["sitBelly"], -chest);
+
         var offsets = new Dictionary<string, Vector3>
         {
+            ["belly"] = new(0f, belly.X, belly.Y),
             ["hips"] = new(0f, hips.X - At("hips").X, hips.Y - At("hips").Y),
             ["head"] = new(0f, -1.0f, -0.3f),
             ["tail.0"] = new(0f, tail.X, tail.Y),

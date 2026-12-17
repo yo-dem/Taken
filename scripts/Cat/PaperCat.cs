@@ -30,6 +30,7 @@ public partial class PaperCat : Node3D
         ("root", null, Vector3.Zero),
         ("hips", "root", new(0f, 6.8f, -3.0f)),
         ("spine", "hips", new(0f, 6.8f, -0.8f)),
+        ("belly", "spine", new(0f, 3.0f, 0f)), // the belly's underside, drawn in when the cat sits
         ("neck", "spine", new(0f, 8.0f, 3.6f)),
         ("head", "neck", new(0f, 8.9f, 5.0f)),
         ("ear.L", "head", HeadCentre + new Vector3(3.4f, 3.4f, -0.4f)),
@@ -169,9 +170,32 @@ public partial class PaperCat : Node3D
         var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -16.8f), new Vector3(8f, 20f, 12f), step);
         var surface = Remesh.Simplify(fine, facets);
         var weights = new List<(int, float)[]>();
-        foreach (var v in surface.Vertices) weights.Add(s.Weights(v, 1.2f));
+        foreach (var v in surface.Vertices) weights.Add(Underside(v, s.Weights(v, 1.2f)));
         p.Skinned(surface.Vertices, surface.Triangles, weights, _ => Paper);
         if (step <= 0.25f) GD.Print($"PaperCat: surface {fine.Triangles.Count / 3} -> {surface.Triangles.Count / 3} triangles.");
+    }
+
+    /// <summary>Hands the spine's hold on the belly's underside over to the belly bone, more the lower the point.</summary>
+    private (int Bone, float Weight)[] Underside(Vector3 v, (int Bone, float Weight)[] weights)
+    {
+        float share = 1f - Mathf.SmoothStep(2.8f, 4.8f, v.Y);
+        if (share <= 0f) return weights;
+        int spine = B("spine");
+        var all = new List<(int Bone, float Weight)>();
+        foreach (var (bone, weight) in weights)
+        {
+            if (bone != spine) all.Add((bone, weight));
+            else
+            {
+                all.Add((B("belly"), weight * share));
+                if (share < 1f) all.Add((spine, weight * (1f - share)));
+            }
+        }
+        all.Sort((a, b) => b.Weight.CompareTo(a.Weight));
+        if (all.Count > 4) all.RemoveRange(4, all.Count - 4); // a corner follows at most four bones
+        float sum = 0f;
+        foreach (var (_, weight) in all) sum += weight;
+        return all.ConvertAll(w => (w.Bone, w.Weight / sum)).ToArray();
     }
 
     /// <summary>
