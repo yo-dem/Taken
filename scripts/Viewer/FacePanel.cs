@@ -4,7 +4,7 @@ using Taken.Cat;
 namespace Taken.Viewer;
 
 /// <summary>
-/// Sliders for the kitten's face, on the right of the viewer: every change rebuilds the head at once
+/// Sliders for the kitten's face, body and legs, on the right of the viewer: every change rebuilds the head at once
 /// and is saved to cat_face.json. Tab hides or shows the panel.
 /// </summary>
 public partial class FacePanel : PanelContainer
@@ -35,8 +35,15 @@ public partial class FacePanel : PanelContainer
         scroll.AddChild(list);
 
         list.AddChild(Text("Viso del gattino  (Tab nasconde, H testa/intero)", 14));
+        bool bodyTitle = false;
         foreach (var setting in Face.Settings)
         {
+            if (setting.Body && !bodyTitle)
+            {
+                bodyTitle = true;
+                list.AddChild(new HSeparator());
+                list.AddChild(Text("Corpo e zampe  (si aggiorna appena lasci il cursore)", 14));
+            }
             var label = Text("", 13);
             var slider = new HSlider
             {
@@ -51,8 +58,9 @@ public partial class FacePanel : PanelContainer
                 label.Text = $"{setting.Label}: {value:0.00}";
                 if (_loading) return;
                 _cat.Face[setting.Key] = (float)value;
-                _cat.RebuildHead();
                 _cat.Face.Save();
+                if (setting.Body) _bodyDue = 0.3f; // the body takes a moment: wait for a pause
+                else _cat.RebuildHead();
             };
             list.AddChild(label);
             list.AddChild(slider);
@@ -64,12 +72,22 @@ public partial class FacePanel : PanelContainer
         {
             _cat.Face.Reset();
             _cat.RebuildHead();
+            _cat.RebuildBody();
             _cat.Face.Save();
             Refresh();
         };
         list.AddChild(reset);
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
+    }
+
+    private float _bodyDue = -1f;
+
+    public override void _Process(double delta)
+    {
+        if (_bodyDue < 0f) return;
+        _bodyDue -= (float)delta;
+        if (_bodyDue < 0f) _cat.RebuildBody();
     }
 
     private void Refresh()

@@ -12,7 +12,8 @@ namespace Taken.Cat;
 /// </summary>
 public sealed class Face
 {
-    public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default);
+    /// <summary>One slider. <c>Body</c>: it shapes the sculpted body, which takes a moment to rebuild.</summary>
+    public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default, bool Body = false);
 
     public static readonly Setting[] Settings =
     [
@@ -48,6 +49,23 @@ public sealed class Face
         new("earSinkIn", "Orecchie: affondamento verso dentro", -1f, 2f, 0.25f),
         new("earRim", "Orecchie: bordo della cavità", 0.05f, 0.45f, 0.22f),
         new("earHollow", "Orecchie: profondità della cavità", 0.1f, 0.9f, 0.55f),
+        new("rumpSize", "Sedere: grandezza", 0.7f, 1.4f, 1f, true),
+        new("bellyWidth", "Pancino: larghezza", 0.7f, 1.5f, 1f, true),
+        new("bellyHeight", "Pancino: altezza", 0.7f, 1.4f, 1f, true),
+        new("bellyLength", "Pancino: lunghezza", 0.7f, 1.4f, 1f, true),
+        new("bellyDrop", "Pancino: quanto scende", -1.5f, 2f, 0f, true),
+        new("chestWidth", "Petto: larghezza", 0.7f, 1.5f, 1f, true),
+        new("chestDrop", "Petto: quanto scende", -1.5f, 2f, 0f, true),
+        new("armThick", "Zampe davanti: spessore in alto", 0.6f, 1.5f, 1f, true),
+        new("armAnkle", "Zampe davanti: spessore caviglia", 0.6f, 1.6f, 1f, true),
+        new("armSpread", "Zampe davanti: distanza", -0.8f, 1f, 0f, true),
+        new("handSize", "Zampette davanti: grandezza", 0.6f, 1.6f, 1f, true),
+        new("handLength", "Zampette davanti: lunghezza", -0.8f, 1.5f, 0f, true),
+        new("thighSize", "Cosce: grandezza", 0.7f, 1.5f, 1f, true),
+        new("shinThick", "Zampe dietro: spessore", 0.6f, 1.5f, 1f, true),
+        new("legSpread", "Zampe dietro: distanza", -0.8f, 1f, 0f, true),
+        new("footSize", "Zampette dietro: grandezza", 0.6f, 1.6f, 1f, true),
+        new("footLength", "Zampette dietro: lunghezza", -0.8f, 1.5f, 0f, true),
     ];
 
     private readonly Dictionary<string, float> _values = [];

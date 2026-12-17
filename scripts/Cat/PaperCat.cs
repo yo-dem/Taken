@@ -75,8 +75,6 @@ public partial class PaperCat : Node3D
         }
         _skeleton.ResetBonePoses();
 
-        var paper = new PaperMesh();
-        Sculpt(paper);
         _skin = skin;
         var material = _material = new StandardMaterial3D
         {
@@ -85,11 +83,7 @@ public partial class PaperCat : Node3D
             Roughness = 0.9f,
             Metallic = 0f,
         };
-        var mesh = new MeshInstance3D { Name = "Body", Mesh = paper.Build(material), Skin = skin };
-        _skeleton.AddChild(mesh);
-        mesh.Skeleton = mesh.GetPathTo(_skeleton);
-        GD.Print($"PaperCat: {paper.Triangles} triangles, {Bones.Length} bones.");
-        _paper = paper;
+        RebuildBody();
         RebuildHead();
     }
 
@@ -132,29 +126,31 @@ public partial class PaperCat : Node3D
     /// hundred large facets that follow the bones: the head, body, legs and tail flow into one another
     /// like a single sheet of paper, not parts stuck together.
     /// </summary>
-    private void Sculpt(PaperMesh p)
+    private void Sculpt(PaperMesh p, Face f)
     {
-        var c = HeadCentre;
         var s = new Sculpture { Floor = 0f };
         Sculpture.Shape E(string bone, Vector3 centre, Vector3 radii) => new Sculpture.Ellipsoid(B(bone), centre, radii);
         Sculpture.Shape R(string bone, Vector3 a, Vector3 b, float ra, float rb) => new Sculpture.RoundCone(B(bone), a, b, ra, rb);
 
         // Body: a drop, the full round rump narrowing to the chest, the belly low.
-        s.Add(E("hips", new(0f, 6.7f, -3.2f), new(3.8f, 3.8f, 3.3f)), 0f);
-        s.Add(E("spine", new(0f, 6.3f, -0.4f), new(3.6f, 3.8f, 3.2f)), 2.5f);
-        s.Add(E("spine", new(0f, 6.4f, 2.4f), new(3.1f, 3.6f, 2.8f)), 2.5f);
+        s.Add(E("hips", new(0f, 6.7f, -3.2f), new Vector3(3.8f, 3.8f, 3.3f) * f["rumpSize"]), 0f);
+        s.Add(E("spine", new(0f, 6.3f - f["bellyDrop"], -0.4f),
+            new(3.6f * f["bellyWidth"], 3.8f * f["bellyHeight"], 3.2f * f["bellyLength"])), 2.5f);
+        s.Add(E("spine", new(0f, 6.4f - f["chestDrop"], 2.4f), new(3.1f * f["chestWidth"], 3.6f, 2.8f)), 2.5f);
         s.Add(E("neck", new(0f, 8.8f, 4.2f), new(2.6f, 2.6f, 2.4f)), 2.0f);
 
         // Legs: thick out of the body, tapering to slim ankles, small round paws.
+        float arm = f["armThick"], ankle = f["armAnkle"], hand = f["handSize"], handLong = f["handLength"];
+        float thigh = f["thighSize"], shin = f["shinThick"], foot = f["footSize"], footLong = f["footLength"];
         foreach (var (side, sign) in new[] { ("L", 1f), ("R", -1f) })
         {
-            float x = FrontX * sign, hx = HindX * sign;
-            s.Add(R("arm." + side, new(x, 6.4f, 2.8f), new(x, 3.4f, 3.2f), 1.75f, 1.25f), 1.5f);
-            s.Add(R("forearm." + side, new(x, 3.4f, 3.2f), new(x, 0.9f, 3.3f), 1.25f, 0.8f), 0.6f);
-            s.Add(R("hand." + side, new(x, 0.7f, 2.9f), new(x, 0.6f, 4.1f), 0.8f, 0.68f), 0.6f);
-            s.Add(E("thigh." + side, new(hx, 6.0f, -3.2f), new(2.0f, 2.9f, 2.6f)), 1.5f);
-            s.Add(R("shin." + side, new(hx, 4.0f, -2.7f), new(hx, 0.9f, -3.3f), 1.3f, 0.8f), 1.0f);
-            s.Add(R("foot." + side, new(hx, 0.7f, -3.7f), new(hx, 0.6f, -2.4f), 0.8f, 0.68f), 0.6f);
+            float x = (FrontX + f["armSpread"]) * sign, hx = (HindX + f["legSpread"]) * sign;
+            s.Add(R("arm." + side, new(x, 6.4f, 2.8f), new(x, 3.4f, 3.2f), 1.75f * arm, 1.25f * Mathf.Lerp(arm, ankle, 0.5f)), 1.5f);
+            s.Add(R("forearm." + side, new(x, 3.4f, 3.2f), new(x, 0.9f, 3.3f), 1.25f * Mathf.Lerp(arm, ankle, 0.5f), 0.8f * ankle), 0.6f);
+            s.Add(R("hand." + side, new(x, 0.7f * hand, 2.9f), new(x, 0.6f * hand, 4.1f + handLong), 0.8f * hand, 0.68f * hand), 0.6f);
+            s.Add(E("thigh." + side, new(hx, 6.0f, -3.2f), new Vector3(2.0f, 2.9f, 2.6f) * thigh), 1.5f);
+            s.Add(R("shin." + side, new(hx, 4.0f, -2.7f), new(hx, 0.9f, -3.3f), 1.3f * shin, 0.8f * shin), 1.0f);
+            s.Add(R("foot." + side, new(hx, 0.7f * foot, -3.7f), new(hx, 0.6f * foot, -2.4f + footLong), 0.8f * foot, 0.68f * foot), 0.6f);
         }
 
         // Tail: short and thick, narrowing to a point.
@@ -271,6 +267,20 @@ public partial class PaperCat : Node3D
     private MeshInstance3D? _head;
     private Skin _skin = null!;
     private StandardMaterial3D _material = null!;
+
+    /// <summary>Sculpts the body again from the current settings (about a second).</summary>
+    public void RebuildBody()
+    {
+        var paper = new PaperMesh();
+        Sculpt(paper, Face);
+        _body?.QueueFree();
+        _body = new MeshInstance3D { Name = "Body", Mesh = paper.Build(_material), Skin = _skin };
+        _skeleton.AddChild(_body);
+        _body.Skeleton = _body.GetPathTo(_skeleton);
+        _paper = paper;
+    }
+
+    private MeshInstance3D? _body;
 
     /// <summary>Rebuilds the head (and ears) from the current face settings.</summary>
     public void RebuildHead()
