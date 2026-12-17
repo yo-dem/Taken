@@ -22,6 +22,7 @@ public partial class PaperCat : Node3D
     private const float FrontX = 1.75f; // front legs' distance from the middle
     private const float HindX = 2.3f;   // hind legs'
     private static readonly Vector3 HeadCentre = new(0f, 11.6f, 5.9f);
+    private static readonly Vector3 HeadRest = new(0f, 8.9f, 5.0f); // the head bone's joint
 
     // Bone: name, parent, joint position at rest (cm, standing on all fours).
     private static readonly (string Name, string? Parent, Vector3 At)[] Bones =
@@ -33,6 +34,8 @@ public partial class PaperCat : Node3D
         ("head", "neck", new(0f, 8.9f, 5.0f)),
         ("ear.L", "head", HeadCentre + new Vector3(3.4f, 3.4f, -0.4f)),
         ("ear.R", "head", HeadCentre + new Vector3(-3.4f, 3.4f, -0.4f)),
+        ("eye.L", "head", HeadCentre + new Vector3(2f, 0f, 4f)), // placed on the face by RebuildHead
+        ("eye.R", "head", HeadCentre + new Vector3(-2f, 0f, 4f)),
         ("arm.L", "spine", new(FrontX, 6.0f, 3.0f)),
         ("forearm.L", "arm.L", new(FrontX, 3.4f, 3.2f)),
         ("hand.L", "forearm.L", new(FrontX, 0.9f, 3.3f)),
@@ -216,11 +219,17 @@ public partial class PaperCat : Node3D
         int last = p.Triangles;
 
         // Eyes: upright black ovals where rays from the front meet the face; the nose under them.
-        foreach (float sign in new[] { 1f, -1f })
+        // Each eye on its own bone, set at the eye's centre, so a blink can squash it.
+        foreach (var (side, sign) in new[] { ("L", 1f), ("R", -1f) })
         {
             var from = c + new Vector3(f["eyeSpacing"] * sign, f["eyeHeight"], 12f);
-            if (p.Project(from, Vector3.Forward, first, last, out var at, out var normal))
-                p.Disc(head, Ink, at, normal, Vector3.Up, f["eyeWidth"], f["eyeTall"], 12, lift: 0.04f);
+            if (!p.Project(from, Vector3.Forward, first, last, out var at, out var normal)) continue;
+            int eye = B("eye." + side);
+            var local = (at - HeadRest) * PaperMesh.Cm;
+            _skeleton.SetBoneRest(eye, new Transform3D(Basis.Identity, local));
+            _skeleton.SetBonePosePosition(eye, local);
+            _skin.SetBindPose(eye, new Transform3D(Basis.Identity, -at * PaperMesh.Cm));
+            p.Disc(eye, Ink, at, normal, Vector3.Up, f["eyeWidth"], f["eyeTall"], 12, lift: 0.04f);
         }
         if (p.Project(c + new Vector3(0f, ny, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
             p.Disc(head, Nose, nose, noseNormal, Vector3.Down, f["noseSize"], f["noseSize"] * 0.8f, 3, lift: 0.04f);

@@ -38,6 +38,7 @@ public partial class CatViewer : Node3D
 
         _cat = new PaperCat { Name = "Cat" };
         AddChild(_cat);
+        _cat.Idle = !Shot.Args.ContainsKey("still"); // still=1: the bare pose
 
         // ref=<3MF object file>: a reference model, beside the cat or (refonly=1) instead of it.
         if (Shot.Args.TryGetValue("ref", out var reference))
@@ -129,7 +130,7 @@ public partial class CatViewer : Node3D
 
     private void ShowPose()
     {
-        _cat.Apply(CatPose.All[_pose]);
+        _cat.Transition(CatPose.All[_pose]);
         if (Shot.Args.ContainsKey("measure")) GD.Print(_cat.Measure());
         var keys = new System.Text.StringBuilder();
         for (int i = 0; i < CatPose.All.Length; i++)

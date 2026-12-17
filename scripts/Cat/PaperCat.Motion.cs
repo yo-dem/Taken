@@ -1,0 +1,195 @@
+using Godot;
+
+namespace Taken.Cat;
+
+/// <summary>
+/// The kitten alive while it stands or sits still: a smooth change from one pose to the next, and on
+/// top of the pose a little life drawn from code every frame: breathing, the tail swaying (or only
+/// its tip, on the floor), the head glancing about, an ear flicking now and then, blinks (sometimes a
+/// slow, trusting one).
+/// </summary>
+public partial class PaperCat
+{
+    /// <summary>Turns the idle life on or off (off: the bare pose, for checking it).</summary>
+    public bool Idle = true;
+
+    private CatPose _pose = CatPose.Standing;
+    private Vector3[] _fromPosition = [], _toPosition = [];
+    private Quaternion[] _fromRotation = [], _toRotation = [];
+    private float _blend = 1f, _blendSeconds = 0.6f;
+    private float _time;
+    private readonly RandomNumberGenerator _rng = new() { Seed = 20261217 };
+
+    // Glances: where the head is turning to, and where it is.
+    private Vector2 _look, _lookTarget;
+    private float _nextLook = 1.5f;
+
+    // Events that come and go: when each started (or -1) and when the next one is due.
+    private float _blinkStart = -10f, _nextBlink = 2f, _blinkClose = 0.07f, _blinkHold = 0.04f, _blinkOpen = 0.1f;
+    private bool _doubleBlink;
+    private readonly float[] _earStart = [-10f, -10f], _nextEar = [3f, 5.5f], _earTurn = [0f, 0f];
+    private float _flickStart = -10f, _nextFlick = 4f;
+
+    /// <summary>Moves to a pose over <paramref name="seconds"/> (at once the first time).</summary>
+    public void Transition(CatPose pose, float seconds = 0.6f)
+    {
+        int n = Bones.Length;
+        bool first = _toPosition.Length == 0;
+        var fromPosition = new Vector3[n];
+        var fromRotation = new Quaternion[n];
+        if (!first)
+            for (int i = 0; i < n; i++)
+                (fromPosition[i], fromRotation[i]) = Base(i);
+
+        Apply(pose);
+        _toPosition = new Vector3[n];
+        _toRotation = new Quaternion[n];
+        for (int i = 0; i < n; i++)
+        {
+            _toPosition[i] = _skeleton.GetBonePosePosition(i);
+            _toRotation[i] = _skeleton.GetBonePoseRotation(i);
+        }
+        _fromPosition = first ? _toPosition : fromPosition;
+        _fromRotation = first ? _toRotation : fromRotation;
+        _blend = first ? 1f : 0f;
+        _blendSeconds = Mathf.Max(seconds, 0.01f);
+        _pose = pose;
+    }
+
+    /// <summary>A bone's place and turn in the pose being blended to, before the idle life.</summary>
+    private (Vector3, Quaternion) Base(int i)
+    {
+        float s = Mathf.SmoothStep(0f, 1f, _blend);
+        return (_fromPosition[i].Lerp(_toPosition[i], s), _fromRotation[i].Slerp(_toRotation[i], s));
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_toPosition.Length == 0) return;
+        float dt = (float)delta;
+        _time += dt;
+        _blend = Mathf.Min(1f, _blend + dt / _blendSeconds);
+
+        int n = Bones.Length;
+        var extra = new Quaternion[n];
+        for (int i = 0; i < n; i++) extra[i] = Quaternion.Identity;
+        float blink = 0f;
+        if (Idle)
+        {
+            Breathe(extra);
+            Glance(extra, dt);
+            Tail(extra);
+            Ears(extra);
+            blink = Blink();
+        }
+
+        for (int i = 0; i < n; i++)
+        {
+            var (position, rotation) = Base(i);
+            _skeleton.SetBonePosePosition(i, position);
+            _skeleton.SetBonePoseRotation(i, (rotation * extra[i]).Normalized());
+        }
+        foreach (var eye in new[] { B("eye.L"), B("eye.R") })
+        {
+            _skeleton.SetBonePosePosition(eye, _skeleton.GetBoneRest(eye).Origin);
+            _skeleton.SetBonePoseScale(eye, new Vector3(1f, Mathf.Max(0.06f, 1f - blink), 1f));
+        }
+    }
+
+    private static Quaternion Euler(float x, float y, float z) =>
+        Quaternion.FromEuler(new Vector3(x, y, z) * (Mathf.Pi / 180f));
+
+    private void Add(Quaternion[] extra, string bone, Quaternion turn) => extra[B(bone)] *= turn;
+
+    /// <summary>A slow breath: the chest rises and falls a little, the head stays where it looks.</summary>
+    private void Breathe(Quaternion[] extra)
+    {
+        float b = Mathf.Sin(_time * Mathf.Tau * 0.42f);
+        Add(extra, "spine", Euler(-0.9f * b, 0f, 0f));
+        Add(extra, "neck", Euler(0.9f * b, 0f, 0f));
+    }
+
+    /// <summary>Every few seconds the head turns to look somewhere else, quickly, then holds.</summary>
+    private void Glance(Quaternion[] extra, float dt)
+    {
+        if (_time >= _nextLook)
+        {
+            _lookTarget = _rng.Randf() < 0.3f
+                ? Vector2.Zero
+                : new Vector2(_rng.RandfRange(-20f, 20f), _rng.RandfRange(-9f, 6f));
+            _nextLook = _time + _rng.RandfRange(2f, 6f);
+        }
+        _look += (_lookTarget - _look) * (1f - Mathf.Exp(-dt * 5f));
+        Add(extra, "neck", Euler(_look.Y * 0.35f, _look.X * 0.35f, 0f));
+        Add(extra, "head", Euler(_look.Y * 0.65f, _look.X * 0.65f, -_look.X * 0.12f));
+    }
+
+    /// <summary>
+    /// Standing, a slow wave runs up the raised tail. Sitting, the tail lies still and only its tip
+    /// sways, with a sudden flick now and then.
+    /// </summary>
+    private void Tail(Quaternion[] extra)
+    {
+        bool sitting = _pose == CatPose.Sitting;
+        float[] sway = sitting ? [0f, 0f, 2.5f, 5f] : [2.5f, 4.5f, 6.5f, 9f];
+        float speed = sitting ? 0.22f : 0.33f;
+        if (_time >= _nextFlick)
+        {
+            _flickStart = _time;
+            _nextFlick = _time + _rng.RandfRange(3f, 9f);
+        }
+        float flick = Envelope(_time - _flickStart, 0.12f, 0.05f, 0.45f);
+        for (int k = 0; k < 4; k++)
+        {
+            float angle = sway[k] * Mathf.Sin(_time * Mathf.Tau * speed - k * 0.8f);
+            if (k >= 2) angle += flick * (sitting ? 14f : 10f) * (k - 1);
+            Add(extra, "tail." + k, Euler(0f, angle, 0f));
+        }
+    }
+
+    /// <summary>Each ear swivels out and back on its own now and then, sometimes twice.</summary>
+    private void Ears(Quaternion[] extra)
+    {
+        for (int e = 0; e < 2; e++)
+        {
+            if (_time >= _nextEar[e])
+            {
+                _earStart[e] = _time;
+                _earTurn[e] = _rng.RandfRange(18f, 32f);
+                _nextEar[e] = _time + (_rng.Randf() < 0.25f ? 0.45f : _rng.RandfRange(2.5f, 8f));
+            }
+            float sign = e == 0 ? 1f : -1f;
+            float turn = Envelope(_time - _earStart[e], 0.07f, 0.12f, 0.35f) * _earTurn[e];
+            Add(extra, e == 0 ? "ear.L" : "ear.R", Euler(-turn * 0.25f, turn * sign, turn * sign * 0.3f));
+        }
+    }
+
+    /// <summary>How shut the eyes are, 0 to 1. Mostly quick blinks; now and then a double one, or slow.</summary>
+    private float Blink()
+    {
+        if (_time >= _nextBlink)
+        {
+            _blinkStart = _time;
+            float kind = _rng.Randf();
+            bool slow = kind < 0.15f;
+            _doubleBlink = !slow && kind < 0.35f;
+            (_blinkClose, _blinkHold, _blinkOpen) = slow ? (0.35f, 0.5f, 0.45f) : (0.06f, 0.04f, 0.1f);
+            _nextBlink = _time + _rng.RandfRange(2.2f, 6f);
+        }
+        float t = _time - _blinkStart;
+        float shut = Envelope(t, _blinkClose, _blinkHold, _blinkOpen);
+        if (_doubleBlink) shut = Mathf.Max(shut, Envelope(t - 0.28f, _blinkClose, _blinkHold, _blinkOpen));
+        return shut;
+    }
+
+    /// <summary>0 before, rising to 1 over <paramref name="rise"/>, held, falling back over <paramref name="fall"/>.</summary>
+    private static float Envelope(float t, float rise, float hold, float fall)
+    {
+        if (t <= 0f) return 0f;
+        if (t < rise) return Mathf.SmoothStep(0f, 1f, t / rise);
+        t -= rise;
+        if (t < hold) return 1f;
+        t -= hold;
+        return t < fall ? 1f - Mathf.SmoothStep(0f, 1f, t / fall) : 0f;
+    }
+}
