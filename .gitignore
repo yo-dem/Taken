@@ -11,3 +11,6 @@ obj/
 
 # IDE
 .idea/
+
+# Reference models by others (not ours to ship)
+ref/

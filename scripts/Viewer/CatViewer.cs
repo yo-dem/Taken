@@ -37,6 +37,15 @@ public partial class CatViewer : Node3D
         _cat = new PaperCat { Name = "Cat" };
         AddChild(_cat);
 
+        // ref=<3MF object file>: a reference model, beside the cat or (refonly=1) instead of it.
+        if (Shot.Args.TryGetValue("ref", out var reference))
+        {
+            var model = ReferenceModel.Load(reference, Shot.Number("refh", 0.17f), Shot.Number("refturn", 0f));
+            AddChild(model);
+            if (Shot.Args.ContainsKey("refonly")) _cat.Visible = false;
+            else model.Position = new Vector3(-0.2f, 0f, 0f);
+        }
+
         // floor=1: a dark plane at the paws, to check what touches the ground (checks only).
         if (Shot.Args.ContainsKey("floor"))
             AddChild(new MeshInstance3D
