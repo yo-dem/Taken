@@ -94,6 +94,9 @@ public partial class PaperCat
             _skeleton.SetBonePosePosition(eye, _skeleton.GetBoneRest(eye).Origin);
             _skeleton.SetBonePoseScale(eye, new Vector3(1f, Mathf.Max(0.06f, 1f - blink), 1f));
         }
+        // Eyes and ears are placed by the face settings, which can change while the cat moves.
+        foreach (var ear in new[] { B("ear.L"), B("ear.R") })
+            _skeleton.SetBonePosePosition(ear, _skeleton.GetBoneRest(ear).Origin);
     }
 
     private static Quaternion Euler(float x, float y, float z) =>

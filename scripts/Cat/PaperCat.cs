@@ -242,7 +242,19 @@ public partial class PaperCat : Node3D
             var outer = c + new Vector3((spread + width * 0.5f) * sign, ch - width * 0.6f, 0.7f);
             var back = c + new Vector3((spread + 0.1f) * sign, ch - 0.3f, -1.6f);
             var apex = (inner + outer) * 0.5f + new Vector3(tilt * size * 0.6f * sign, size, -0.2f);
-            p.Ear(B("ear." + side), Paper, InnerEar, apex, [outer, inner, back]);
+
+            // The ear turns about the middle of its base, on the skull, so it never lifts off it.
+            int ear = B("ear." + side);
+            var pivot = (inner + outer + back) / 3f;
+            var local = (pivot - HeadRest) * PaperMesh.Cm;
+            _skeleton.SetBoneRest(ear, new Transform3D(Basis.Identity, local));
+            _skeleton.SetBonePosePosition(ear, local);
+            _skin.SetBindPose(ear, new Transform3D(Basis.Identity, -pivot * PaperMesh.Cm));
+
+            // The base sinks well into the head, like a tab glued inside: no edge shows, even turned.
+            // Straight down (a little inward), so the ear keeps its width where it meets the skull.
+            Vector3 Sink(Vector3 at) => at + new Vector3(-0.25f * sign, -1.3f, 0f);
+            p.Ear(ear, Paper, InnerEar, apex, [Sink(outer), Sink(inner), Sink(back)]);
         }
     }
 
