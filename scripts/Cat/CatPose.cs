@@ -79,9 +79,9 @@ public sealed record CatPose(
             Bone("arm." + side, "forearm." + side, elbow - shoulder, f["sitArmOut"] * sign);
             Bone("forearm." + side, "hand." + side, paw - elbow, 0f);
             Bone("thigh." + side, "shin." + side, knee - hip, f["sitKneeOut"] * sign);
-            Bone("shin." + side, "foot." + side, hock - knee, 0f);
+            Bone("shin." + side, "foot." + side, hock - knee, f["sitFootOut"] * sign);
             level["hand." + side] = Vector3.Zero;
-            level["foot." + side] = Vector3.Zero;
+            level["foot." + side] = new(0f, f["sitToesOut"] * sign, 0f);
         }
 
         // Round the right side toward the front, the tip lifted if wished.
