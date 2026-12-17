@@ -140,8 +140,19 @@ public partial class PaperCat
         }
         // Only on the way from one pose to another; a pose that has been reached is left exactly as it is.
         if (_blend < 1f) HoldPaws(Mathf.SmoothStep(0f, 1f, _blend));
+
+        // The breath and the glances move the chest and the head, never the legs: the front legs hang
+        // from the chest, so they are put back exactly where they were.
+        var arms = new[] { B("arm.L"), B("arm.R") };
+        var armsAt = System.Array.ConvertAll(arms, _skeleton.GetBoneGlobalPose);
         for (int i = 0; i < n; i++)
             _skeleton.SetBonePoseRotation(i, (_skeleton.GetBonePoseRotation(i) * extra[i]).Normalized());
+        for (int k = 0; k < arms.Length; k++)
+        {
+            var local = _skeleton.GetBoneGlobalPose(_skeleton.GetBoneParent(arms[k])).AffineInverse() * armsAt[k];
+            _skeleton.SetBonePosePosition(arms[k], local.Origin);
+            _skeleton.SetBonePoseRotation(arms[k], local.Basis.GetRotationQuaternion());
+        }
         foreach (var eye in new[] { B("eye.L"), B("eye.R") })
         {
             _skeleton.SetBonePosePosition(eye, _skeleton.GetBoneRest(eye).Origin);
@@ -157,7 +168,7 @@ public partial class PaperCat
 
     private void Add(Quaternion[] extra, string bone, Quaternion turn) => extra[B(bone)] *= turn;
 
-    /// <summary>A slow breath: the chest rises and falls a little, the head stays where it looks.</summary>
+    /// <summary>A slow breath: the chest rises and falls a little, the head with it; the legs stay put.</summary>
     private void Breathe(Quaternion[] extra)
     {
         float b = Mathf.Sin(_time * Mathf.Tau * 0.42f) * (1f - _gait.Going);
