@@ -1,0 +1,28 @@
+# Taken
+
+A 3D exploration and puzzle adventure: a white low-poly papercraft kitten explores mysterious,
+melancholic ruins built on a 1 m block grid. No combat, no digging or building: the cat jumps,
+climbs, balances, squeezes through gaps, pushes and drops existing objects, opens doors, solves
+puzzles. Wordless environmental storytelling. PC only (keyboard/mouse and gamepad).
+
+Godot 4.8 .NET, C# (.NET 10). No Blender: level pieces come from Godot primitives, CSG and
+GridMap or small C# generators; the cat is generated in C# as rigid papercraft segments on a
+code-driven skeleton with procedural animation. The user is a software engineer learning Godot
+(plan in `docs/FASE-0.md`). Reply in Italian; code, comments and this file in English.
+
+## Layout
+
+`project.godot`, `Taken.csproj` / `Taken.sln`; scenes in `scenes/`, C# in `scripts/` (namespace
+`Taken`), docs in Italian in `docs/`. Main scene: `scenes/main.tscn`.
+
+## Commands
+
+Godot has no `godot` alias on this machine (winget had no admin rights). The console executable:
+`%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe`
+(the editor is the same name without `_console`).
+
+```
+dotnet build                                        # compile the C#
+<godot_console> --headless --path . --quit-after 10 # run a few frames without a window
+<godot_console> --path . -e                         # open the editor
+```
