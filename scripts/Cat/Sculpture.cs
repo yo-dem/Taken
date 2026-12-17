@@ -81,21 +81,43 @@ public sealed class Sculpture
         }
     }
 
-    private readonly List<(Shape Shape, float Blend, bool Carve)> _parts = [];
+    /// <summary>A half-space: everything behind a plane (a flat cut when intersected).</summary>
+    public sealed record Plane(int Bone, Vector3 Point, Vector3 Normal) : Shape(Bone)
+    {
+        private readonly Vector3 _n = Normal.Normalized();
+        public override float Distance(Vector3 p) => _n.Dot(p - Point);
+    }
+
+    /// <summary>A whole sculpture used as one shape (a head built and trimmed on its own).</summary>
+    public sealed record Group(int Bone, Sculpture Inner) : Shape(Bone)
+    {
+        public override float Distance(Vector3 p) => Inner.Distance(p);
+    }
+
+    private readonly List<(Shape Shape, float Blend, Mode How)> _parts = [];
 
     /// <summary>Adds a shape, melting into what is there over <paramref name="blend"/> cm.</summary>
     public Sculpture Add(Shape shape, float blend)
     {
-        _parts.Add((shape, blend, false));
+        _parts.Add((shape, blend, Mode.Add));
         return this;
     }
 
     /// <summary>Carves a shape away, its edge softened over <paramref name="blend"/> cm.</summary>
     public Sculpture Carve(Shape shape, float blend)
     {
-        _parts.Add((shape, blend, true));
+        _parts.Add((shape, blend, Mode.Carve));
         return this;
     }
+
+    /// <summary>Keeps only what is also inside a shape (a flat cut with a plane), the edge softened over <paramref name="blend"/> cm.</summary>
+    public Sculpture Trim(Shape shape, float blend)
+    {
+        _parts.Add((shape, blend, Mode.Trim));
+        return this;
+    }
+
+    private enum Mode { Add, Carve, Trim }
 
     /// <summary>Everything below this height is cut off flat (paws resting on the floor).</summary>
     public float Floor = float.NegativeInfinity;
@@ -103,10 +125,15 @@ public sealed class Sculpture
     public float Distance(Vector3 p)
     {
         float d = float.MaxValue;
-        foreach (var (shape, blend, carve) in _parts)
+        foreach (var (shape, blend, how) in _parts)
         {
             float s = shape.Distance(p);
-            d = carve ? -SmoothMin(-d, s, blend) : SmoothMin(d, s, blend);
+            d = how switch
+            {
+                Mode.Carve => -SmoothMin(-d, s, blend),
+                Mode.Trim => -SmoothMin(-d, -s, blend),
+                _ => SmoothMin(d, s, blend),
+            };
         }
         return Mathf.Max(d, Floor - p.Y);
     }
@@ -126,11 +153,11 @@ public sealed class Sculpture
         for (int i = 0; i < _parts.Count; i++)
         {
             distances[i] = _parts[i].Shape.Distance(p);
-            if (!_parts[i].Carve) nearest = Mathf.Min(nearest, distances[i]);
+            if (_parts[i].How == Mode.Add) nearest = Mathf.Min(nearest, distances[i]);
         }
         for (int i = 0; i < _parts.Count; i++)
         {
-            if (_parts[i].Carve) continue;
+            if (_parts[i].How != Mode.Add) continue;
             float t = 1f - (distances[i] - nearest) / falloff;
             if (t <= 0f) continue;
             int bone = _parts[i].Shape.Bone;

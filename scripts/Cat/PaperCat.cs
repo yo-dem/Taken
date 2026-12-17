@@ -152,12 +152,33 @@ public partial class PaperCat : Node3D
             s.Add(R("tail." + i, new(0f, 8.8f, -5.4f - 1.9f * i), new(0f, 8.8f, -7.3f - 1.9f * i), radius[i], radius[i + 1]),
                 i == 0 ? 1.0f : 0.4f);
 
-        // Head: a broad round skull, full cheeks under the eyes, a small muzzle and chin.
-        s.Add(E("head", c + new Vector3(0f, 0.6f, -0.6f), new(4.6f, 4.1f, 4.0f)), 1.2f);
+        // Head: a round skull and full cheeks, trimmed by flat planes like folded card: a flat crown
+        // with bevelled corners, flat sides, a face folded down the middle, jaws slanting to the chin.
+        int headBone = B("head");
+        var skull = new Sculpture();
+        skull.Add(E("head", c + new Vector3(0f, 0.6f, -0.6f), new(4.8f, 4.4f, 4.3f)), 0f);
         foreach (float sign in new[] { 1f, -1f })
-            s.Add(E("head", c + new Vector3(2.5f * sign, -1.3f, 0.8f), new(2.9f, 2.6f, 3.0f)), 1.5f);
-        s.Add(E("head", c + new Vector3(0f, -1.9f, 3.6f), new(1.7f, 1.25f, 1.5f)), 0.8f);
-        s.Add(E("head", c + new Vector3(0f, -3.0f, 2.4f), new(1.6f, 1.2f, 1.6f)), 1.0f);
+            skull.Add(E("head", c + new Vector3(2.5f * sign, -1.3f, 0.8f), new(2.9f, 2.6f, 3.0f)), 1.5f);
+        skull.Add(E("head", c + new Vector3(0f, -3.0f, 2.2f), new(1.8f, 1.3f, 1.6f)), 1.0f);
+        Sculpture.Shape Cut(Vector3 at, Vector3 normal) => new Sculpture.Plane(headBone, c + at, normal);
+        skull.Trim(Cut(new(0f, 4.3f, 0f), Vector3.Up), 0.25f);
+        skull.Trim(Cut(new(0f, -3.9f, 0f), new(0f, -1f, 0.15f)), 0.25f);
+        skull.Trim(Cut(new(0f, 0f, -4.4f), Vector3.Forward), 0.25f);
+        skull.Trim(Cut(new(0f, 3.0f, -3.0f), new(0f, 0.7f, -0.7f)), 0.25f);
+        foreach (float sign in new[] { 1f, -1f })
+        {
+            skull.Trim(Cut(new(0f, 0f, 3.7f), new(0.35f * sign, 0f, 1f)), 0.25f);
+            skull.Trim(Cut(new(5.3f * sign, 0f, 0f), new(sign, 0f, 0f)), 0.25f);
+            skull.Trim(Cut(new(4.0f * sign, 3.0f, 0f), new(0.7f * sign, 0.7f, 0f)), 0.25f);
+            skull.Trim(Cut(new(3.6f * sign, -2.6f, 1.5f), new(0.55f * sign, -0.75f, 0.35f)), 0.25f);
+        }
+        s.Add(new Sculpture.Group(headBone, skull), 1.2f);
+
+        // The muzzle standing out of the flat face: a ridge down the nose, two whisker pads, a small chin.
+        s.Add(R("head", c + new Vector3(0f, -0.3f, 3.5f), c + new Vector3(0f, -1.45f, 4.35f), 0.55f, 0.5f), 0.5f);
+        foreach (float sign in new[] { 1f, -1f })
+            s.Add(E("head", c + new Vector3(0.8f * sign, -2.0f, 3.7f), new(1.05f, 0.85f, 0.9f)), 0.4f);
+        s.Add(E("head", c + new Vector3(0f, -3.0f, 3.3f), new(0.8f, 0.55f, 0.7f)), 0.4f);
 
         // Ears: big pointed pyramids on the skull's top corners, hollowed out in front.
         var hollows = new List<Sculpture.Shape>();
