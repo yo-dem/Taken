@@ -204,6 +204,32 @@ public sealed class PaperMesh
     }
 
     /// <summary>
+    /// A hollow ear: a three-sided pyramid whose front face (base[0], base[1], apex) is open, with a thin
+    /// paper rim round a cavity that sinks <paramref name="depth"/> of the way toward base[2] (the back).
+    /// </summary>
+    public void Ear(int bone, Color color, Color cavity, Vector3 apex, Vector3[] baseRing, float rim = 0.22f, float depth = 0.55f)
+    {
+        var centre = (apex + baseRing[0] + baseRing[1] + baseRing[2]) / 4f;
+        // The closed back: two side faces and the bottom against the head.
+        Tri(bone, color, baseRing[1], baseRing[2], apex, centre);
+        Tri(bone, color, baseRing[2], baseRing[0], apex, centre);
+        Tri(bone, color, baseRing[0], baseRing[1], baseRing[2], centre);
+
+        Vector3[] front = [baseRing[0], baseRing[1], apex];
+        var middle = (front[0] + front[1] + front[2]) / 3f;
+        var hollow = middle.Lerp(baseRing[2], depth);
+        var behind = hollow + (hollow - middle).Normalized() * 3f;
+        var inner = new Vector3[3];
+        for (int k = 0; k < 3; k++) inner[k] = front[k].Lerp(middle, rim * 1.6f);
+        for (int k = 0; k < 3; k++)
+        {
+            int n = (k + 1) % 3;
+            Quad(bone, color, front[k], front[n], inner[n], inner[k], centre);
+            Tri(bone, cavity, inner[k], inner[n], hollow, behind);
+        }
+    }
+
+    /// <summary>
     /// One triangle (in centimetres), facing away from <paramref name="inside"/>. Godot's front faces
     /// wind clockwise seen from outside.
     /// </summary>

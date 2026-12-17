@@ -17,7 +17,7 @@ public partial class PaperCat : Node3D
     private static readonly Color Paper = new(0.93f, 0.92f, 0.9f);
     private static readonly Color Ink = new(0.07f, 0.07f, 0.075f);
     private static readonly Color Nose = new(0.09f, 0.08f, 0.08f);
-    private static readonly Color InnerEar = new(0.88f, 0.86f, 0.85f);
+    private static readonly Color InnerEar = new(0.86f, 0.8f, 0.8f);
 
     private const float FrontX = 1.75f; // front legs' distance from the middle
     private const float HindX = 2.3f;   // hind legs'
@@ -123,13 +123,13 @@ public partial class PaperCat : Node3D
         // ring where the back bends: full and round behind, narrowing smoothly under the head.
         PaperMesh.Ring[] body =
         [
-            new(new(0f, 6.9f, -5.9f), 2.0f, 2.0f),
-            new(new(0f, 6.8f, -4.9f), 3.3f, 3.2f),
-            new(new(0f, 6.7f, -3.1f), 3.6f, 3.45f),
-            new(new(0f, 6.7f, -0.8f), 3.4f, 3.3f),
-            new(new(0f, 6.8f, 1.4f), 3.0f, 3.1f),
-            new(new(0f, 7.0f, 3.3f), 2.55f, 2.8f),
-            new(new(0f, 7.3f, 4.8f), 1.9f, 2.2f),
+            new(new(0f, 6.9f, -5.9f), 2.1f, 2.2f),
+            new(new(0f, 6.7f, -4.9f), 3.5f, 3.6f),
+            new(new(0f, 6.5f, -3.1f), 3.9f, 3.95f),
+            new(new(0f, 6.4f, -0.8f), 3.8f, 3.95f),
+            new(new(0f, 6.3f, 1.4f), 3.7f, 3.9f),
+            new(new(0f, 6.3f, 3.3f), 3.3f, 3.7f),
+            new(new(0f, 7.0f, 4.8f), 2.4f, 2.8f),
         ];
         p.Loft(B("hips"), Paper, 8, body[..4], capBulge: 0.45f);
         p.Loft(B("spine"), Paper, 8, body[3..], capBulge: 0.3f);
@@ -141,45 +141,49 @@ public partial class PaperCat : Node3D
 
         foreach (var (s, side) in new[] { ("L", 1f), ("R", -1f) })
         {
-            // Front legs: straight thick prisms from inside the chest, a small wedge of a paw.
+            // Front legs: thick where they leave the chest, tapering to a slim ankle, so only a short
+            // stub shows under the deep body; a small pointed paw, the toe forward.
             float x = FrontX * side;
             p.Loft(B("arm." + s), Paper, 6,
             [
-                new(new(x, 7.0f, 2.9f), 1.45f, 1.6f),
-                new(new(x, 5.0f, 3.1f), 1.35f, 1.45f),
-                new(new(x, 3.2f, 3.2f), 1.25f, 1.35f),
+                new(new(x, 6.6f, 2.8f), 1.9f, 2.2f),
+                new(new(x, 4.2f, 3.0f), 1.65f, 1.75f),
+                new(new(x, 3.2f, 3.2f), 1.3f, 1.35f),
             ]);
             p.Loft(B("forearm." + s), Paper, 6,
             [
-                new(new(x, 3.6f, 3.2f), 1.25f, 1.3f),
-                new(new(x, 0.9f, 3.3f), 1.15f, 1.2f),
+                new(new(x, 3.6f, 3.2f), 1.28f, 1.3f),
+                new(new(x, 1.0f, 3.3f), 0.8f, 0.85f),
             ]);
             p.Loft(B("hand." + s), Paper, 6,
             [
-                new(new(x, 0.6f, 2.4f), 1.15f, 0.6f),
-                new(new(x, 0.6f, 3.4f), 1.3f, 0.62f),
-                new(new(x, 0.5f, 4.3f), 1.0f, 0.45f),
-            ], capBulge: 0.6f);
+                new(new(x, 0.7f, 2.8f), 0.8f, 0.7f),
+                new(new(x, 0.55f, 3.5f), 1.0f, 0.55f),
+                new(new(x, 0.4f, 4.2f), 0.75f, 0.4f),
+                new(new(x, 0.25f, 4.8f), 0.25f, 0.2f),
+            ], capBulge: 0.5f);
 
-            // Hind legs: a big haunch that bulges out of the rump, a short shin, a flat foot.
+            // Hind legs: a big haunch that bulges out of the rump, a short shin tapering to a slim
+            // ankle, a pointed foot.
             float hx = HindX * side;
             p.Loft(B("thigh." + s), Paper, 6,
             [
-                new(new(hx, 8.2f, -3.4f), 1.7f, 2.3f),
-                new(new(hx, 6.2f, -3.0f), 2.1f, 2.7f),
-                new(new(hx, 3.8f, -2.6f), 1.35f, 1.5f),
+                new(new(hx, 8.4f, -3.4f), 2.0f, 2.5f),
+                new(new(hx, 6.0f, -3.0f), 2.5f, 2.9f),
+                new(new(hx, 3.8f, -2.6f), 1.3f, 1.4f),
             ], capBulge: 0.5f);
             p.Loft(B("shin." + s), Paper, 6,
             [
-                new(new(hx, 4.0f, -2.6f), 1.3f, 1.35f),
-                new(new(hx, 1.0f, -3.3f), 1.15f, 1.2f),
+                new(new(hx, 4.0f, -2.6f), 1.35f, 1.4f),
+                new(new(hx, 1.0f, -3.3f), 0.8f, 0.85f),
             ]);
             p.Loft(B("foot." + s), Paper, 6,
             [
-                new(new(hx, 0.6f, -4.1f), 1.15f, 0.6f),
-                new(new(hx, 0.6f, -3.1f), 1.3f, 0.62f),
-                new(new(hx, 0.5f, -2.2f), 1.0f, 0.45f),
-            ], capBulge: 0.6f);
+                new(new(hx, 0.7f, -3.8f), 0.8f, 0.7f),
+                new(new(hx, 0.55f, -3.1f), 1.0f, 0.55f),
+                new(new(hx, 0.4f, -2.4f), 0.75f, 0.4f),
+                new(new(hx, 0.25f, -1.8f), 0.25f, 0.2f),
+            ], capBulge: 0.5f);
         }
 
         // The tail: short and thick at the root, four pieces narrowing to a point.
@@ -220,6 +224,19 @@ public partial class PaperCat : Node3D
         ], backBulge: 0.6f, tip: c + new Vector3(0f, -1.9f, 4.55f));
         int last = p.Triangles;
 
+        // The muzzle: a small faceted block standing out of the lower face, whisker pads either side,
+        // the nose on its upper front edge, its underside running back into the chin.
+        static Vector2[] Snout(float top, float padX, float padY, float lowX, float lowY, float bottom) =>
+            [new(0f, top), new(padX * 0.55f, top - 0.1f), new(padX, padY), new(lowX, lowY), new(0f, bottom)];
+        int muzzleFirst = p.Triangles;
+        p.Sections(head, Paper,
+        [
+            (c + new Vector3(0f, -2.1f, 3.0f), Snout(0.9f, 1.75f, -0.1f, 1.3f, -0.85f, -1.0f)),
+            (c + new Vector3(0f, -2.1f, 4.5f), Snout(0.75f, 1.6f, -0.15f, 1.15f, -0.75f, -0.85f)),
+            (c + new Vector3(0f, -2.1f, 5.35f), Snout(0.45f, 1.05f, -0.1f, 0.75f, -0.5f, -0.6f)),
+        ], backBulge: 0f, tip: c + new Vector3(0f, -1.95f, 5.6f));
+        int muzzleLast = p.Triangles;
+
         // Eyes: tall black ovals laid on the face where rays from the front meet it; a nose under them.
         foreach (float side in new[] { 1f, -1f })
         {
@@ -227,8 +244,8 @@ public partial class PaperCat : Node3D
             if (p.Project(from, new Vector3(-0.1f * side, 0f, -1f), first, last, out var at, out var normal))
                 p.Disc(head, Ink, at, normal, Vector3.Up, 0.62f, 1.0f, 12, lift: 0.05f);
         }
-        if (p.Project(c + new Vector3(0f, -2.05f, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
-            p.Disc(head, Nose, nose, noseNormal, Vector3.Down, 0.52f, 0.42f, 3, lift: 0.05f);
+        if (p.Project(c + new Vector3(0f, -1.75f, 12f), Vector3.Forward, muzzleFirst, muzzleLast, out var nose, out var noseNormal))
+            p.Disc(head, Nose, nose, noseNormal, Vector3.Down, 0.55f, 0.42f, 3, lift: 0.05f);
 
         // Ears: big three-sided pyramids on the head's top corners, the base running from the crown
         // down the side, the tip just over the crown; the front face a shade darker.
@@ -241,7 +258,7 @@ public partial class PaperCat : Node3D
                 c + new Vector3(1.4f * side, 4.6f, 0.8f),  // front, inner (on the crown)
                 c + new Vector3(3.9f * side, 3.4f, -2.8f), // back
             ];
-            p.Pyramid(B("ear." + e), Paper, apex, baseRing, InnerEar, frontFace: 0);
+            p.Ear(B("ear." + e), Paper, InnerEar, apex, baseRing);
         }
     }
 
