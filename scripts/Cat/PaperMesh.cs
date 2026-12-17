@@ -262,6 +262,46 @@ public sealed class PaperMesh
         }
     }
 
+    /// <summary>
+    /// A whole surface (centimetres, counter-clockwise from outside) whose corners follow several bones:
+    /// each triangle stays one flat facet with its own shade.
+    /// </summary>
+    public void Skinned(IReadOnlyList<Vector3> vertices, IReadOnlyList<int> triangles,
+        IReadOnlyList<(int Bone, float Weight)[]> weights, Func<Vector3, Color> color)
+    {
+        for (int f = 0; f + 2 < triangles.Count; f += 3)
+        {
+            // Godot's front faces wind clockwise: a, c, b.
+            int[] corner = [triangles[f], triangles[f + 2], triangles[f + 1]];
+            var a = vertices[corner[0]];
+            var b = vertices[corner[1]];
+            var c = vertices[corner[2]];
+            var cross = (b - a).Cross(c - a);
+            if (cross.LengthSquared() < 1e-10f) continue;
+            var normal = -cross.Normalized();
+            var shade = color((a + b + c) / 3f);
+            float h = Hash(_faces) - 0.5f, w = Hash(_faces + 7919) - 0.5f;
+            shade = new Color(
+                Mathf.Clamp(shade.R + h * Jitter + w * Jitter * 0.3f, 0f, 1f),
+                Mathf.Clamp(shade.G + h * Jitter, 0f, 1f),
+                Mathf.Clamp(shade.B + h * Jitter - w * Jitter * 0.3f, 0f, 1f));
+            _faces++;
+            _shapes.Add((a, b, c));
+            foreach (int i in corner)
+            {
+                _vertices.Add(vertices[i] * Cm);
+                _normals.Add(normal);
+                _colors.Add(shade);
+                var bw = weights[i];
+                for (int k = 0; k < 4; k++)
+                {
+                    _bones.Add(k < bw.Length ? bw[k].Bone : 0);
+                    _weights.Add(k < bw.Length ? bw[k].Weight : 0f);
+                }
+            }
+        }
+    }
+
     public ArrayMesh Build(Material material)
     {
         var arrays = new Godot.Collections.Array();

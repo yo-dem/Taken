@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Godot;
 
 namespace Taken.Cat;
@@ -46,9 +46,9 @@ public partial class PaperCat : Node3D
         ("shin.R", "thigh.R", new(-HindX, 3.7f, -2.6f)),
         ("foot.R", "shin.R", new(-HindX, 1.1f, -3.3f)),
         ("tail.0", "hips", new(0f, 8.8f, -5.4f)),
-        ("tail.1", "tail.0", new(0f, 8.8f, -6.9f)),
-        ("tail.2", "tail.1", new(0f, 8.8f, -8.4f)),
-        ("tail.3", "tail.2", new(0f, 8.8f, -9.9f)),
+        ("tail.1", "tail.0", new(0f, 8.8f, -7.3f)),
+        ("tail.2", "tail.1", new(0f, 8.8f, -9.2f)),
+        ("tail.3", "tail.2", new(0f, 8.8f, -11.1f)),
     ];
 
     private readonly Dictionary<string, int> _index = [];
@@ -73,8 +73,7 @@ public partial class PaperCat : Node3D
         _skeleton.ResetBonePoses();
 
         var paper = new PaperMesh();
-        BuildBody(paper);
-        BuildHead(paper);
+        Sculpt(paper);
         var material = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
@@ -117,150 +116,99 @@ public partial class PaperCat : Node3D
         return text.ToString();
     }
 
-    private void BuildBody(PaperMesh p)
+    /// <summary>
+    /// The kitten sculpted as one soft volume (standing, at rest), its surface folded down to a few
+    /// hundred large facets that follow the bones: the head, body, legs and tail flow into one another
+    /// like a single sheet of paper, not parts stuck together.
+    /// </summary>
+    private void Sculpt(PaperMesh p)
     {
-        // One drop-shaped profile from the rump to the chest, cut in two rigid pieces that share the
-        // ring where the back bends: full and round behind, narrowing smoothly under the head.
-        PaperMesh.Ring[] body =
-        [
-            new(new(0f, 6.9f, -5.9f), 2.1f, 2.2f),
-            new(new(0f, 6.7f, -4.9f), 3.5f, 3.6f),
-            new(new(0f, 6.5f, -3.1f), 3.9f, 3.95f),
-            new(new(0f, 6.4f, -0.8f), 3.8f, 3.95f),
-            new(new(0f, 6.3f, 1.4f), 3.7f, 3.9f),
-            new(new(0f, 6.3f, 3.3f), 3.3f, 3.7f),
-            new(new(0f, 7.0f, 4.8f), 2.4f, 2.8f),
-        ];
-        p.Loft(B("hips"), Paper, 8, body[..4], capBulge: 0.45f);
-        p.Loft(B("spine"), Paper, 8, body[3..], capBulge: 0.3f);
-        p.Loft(B("neck"), Paper, 8,
-        [
-            new(new(0f, 7.6f, 3.4f), 2.1f, 2.1f),
-            new(new(0f, 9.4f, 5.0f), 2.0f, 2.0f),
-        ]);
-
-        foreach (var (s, side) in new[] { ("L", 1f), ("R", -1f) })
-        {
-            // Front legs: thick where they leave the chest, tapering to a slim ankle, so only a short
-            // stub shows under the deep body; a small pointed paw, the toe forward.
-            float x = FrontX * side;
-            p.Loft(B("arm." + s), Paper, 6,
-            [
-                new(new(x, 6.6f, 2.8f), 1.9f, 2.2f),
-                new(new(x, 4.2f, 3.0f), 1.65f, 1.75f),
-                new(new(x, 3.2f, 3.2f), 1.3f, 1.35f),
-            ]);
-            p.Loft(B("forearm." + s), Paper, 6,
-            [
-                new(new(x, 3.6f, 3.2f), 1.28f, 1.3f),
-                new(new(x, 1.0f, 3.3f), 0.8f, 0.85f),
-            ]);
-            p.Loft(B("hand." + s), Paper, 6,
-            [
-                new(new(x, 0.7f, 2.8f), 0.8f, 0.7f),
-                new(new(x, 0.55f, 3.5f), 1.0f, 0.55f),
-                new(new(x, 0.4f, 4.2f), 0.75f, 0.4f),
-                new(new(x, 0.25f, 4.8f), 0.25f, 0.2f),
-            ], capBulge: 0.5f);
-
-            // Hind legs: a big haunch that bulges out of the rump, a short shin tapering to a slim
-            // ankle, a pointed foot.
-            float hx = HindX * side;
-            p.Loft(B("thigh." + s), Paper, 6,
-            [
-                new(new(hx, 8.4f, -3.4f), 2.0f, 2.5f),
-                new(new(hx, 6.0f, -3.0f), 2.5f, 2.9f),
-                new(new(hx, 3.8f, -2.6f), 1.3f, 1.4f),
-            ], capBulge: 0.5f);
-            p.Loft(B("shin." + s), Paper, 6,
-            [
-                new(new(hx, 4.0f, -2.6f), 1.35f, 1.4f),
-                new(new(hx, 1.0f, -3.3f), 0.8f, 0.85f),
-            ]);
-            p.Loft(B("foot." + s), Paper, 6,
-            [
-                new(new(hx, 0.7f, -3.8f), 0.8f, 0.7f),
-                new(new(hx, 0.55f, -3.1f), 1.0f, 0.55f),
-                new(new(hx, 0.4f, -2.4f), 0.75f, 0.4f),
-                new(new(hx, 0.25f, -1.8f), 0.25f, 0.2f),
-            ], capBulge: 0.5f);
-        }
-
-        // The tail: short and thick at the root, four pieces narrowing to a point.
-        float[] radius = [1.0f, 0.85f, 0.68f, 0.5f];
-        for (int i = 0; i < radius.Length; i++)
-        {
-            float z = -5.4f - 1.5f * i;
-            bool tip = i == radius.Length - 1;
-            p.Loft(B("tail." + i), Paper, 6,
-            [
-                new(new(0f, 8.8f, z + 0.3f), radius[i], radius[i]),
-                new(new(0f, 8.8f, z - 1.6f), radius[i] * 0.86f, radius[i] * 0.86f),
-            ], capBulge: tip ? 2.6f : 0.2f);
-        }
-    }
-
-    private void BuildHead(PaperMesh p)
-    {
-        int head = B("head");
         var c = HeadCentre;
+        var s = new Sculpture { Floor = 0f };
+        Sculpture.Shape E(string bone, Vector3 centre, Vector3 radii) => new Sculpture.Ellipsoid(B(bone), centre, radii);
+        Sculpture.Shape R(string bone, Vector3 a, Vector3 b, float ra, float rb) => new Sculpture.RoundCone(B(bone), a, b, ra, rb);
 
-        // The head from the back of the skull to the face, section by section, each drawn as its right
-        // half from the crown down to the chin: crown, crown corner, temple, cheek (the widest, under the
-        // eyes), jaw, chin. A broad flat crown, full cheeks, a jaw narrowing to a small chin, and a
-        // nearly flat face that rises to a small muzzle under the nose.
-        static Vector2[] Half(float crown, float cornerX, float cornerY, float templeX, float templeY,
-            float cheekX, float cheekY, float jawX, float jawY, float chin) =>
-            [new(0f, crown), new(cornerX, cornerY), new(templeX, templeY), new(cheekX, cheekY), new(jawX, jawY), new(0f, chin)];
-        int first = p.Triangles;
-        p.Sections(head, Paper,
-        [
-            (c + new Vector3(0f, 0.4f, -4.0f), Half(2.7f, 1.9f, 2.4f, 2.8f, 0.9f, 2.8f, -0.9f, 1.7f, -2.2f, -2.5f)),
-            (c + new Vector3(0f, 0.2f, -2.5f), Half(4.2f, 3.1f, 3.8f, 4.5f, 1.5f, 4.7f, -1.2f, 3.1f, -3.5f, -3.9f)),
-            (c + new Vector3(0f, 0.0f, -0.5f), Half(4.7f, 3.5f, 4.3f, 5.0f, 1.5f, 5.3f, -1.4f, 3.6f, -4.0f, -4.5f)),
-            (c + new Vector3(0f, -0.1f, 1.6f), Half(4.4f, 3.3f, 4.0f, 4.8f, 1.3f, 5.2f, -1.5f, 3.5f, -3.8f, -4.3f)),
-            (c + new Vector3(0f, -0.2f, 3.1f), Half(3.4f, 2.6f, 3.0f, 4.0f, 0.9f, 4.4f, -1.5f, 2.8f, -3.1f, -3.5f)),
-            (c + new Vector3(0f, -0.3f, 3.9f), Half(2.3f, 1.6f, 2.0f, 2.7f, 0.5f, 2.9f, -1.5f, 1.7f, -2.5f, -2.8f)),
-        ], backBulge: 0.6f, tip: c + new Vector3(0f, -1.9f, 4.55f));
-        int last = p.Triangles;
+        // Body: a drop, the full round rump narrowing to the chest, the belly low.
+        s.Add(E("hips", new(0f, 6.7f, -3.2f), new(3.8f, 3.8f, 3.3f)), 0f);
+        s.Add(E("spine", new(0f, 6.3f, -0.4f), new(3.6f, 3.8f, 3.2f)), 2.5f);
+        s.Add(E("spine", new(0f, 6.4f, 2.4f), new(3.1f, 3.6f, 2.8f)), 2.5f);
+        s.Add(E("neck", new(0f, 8.8f, 4.2f), new(2.6f, 2.6f, 2.4f)), 2.0f);
 
-        // The muzzle: a small faceted block standing out of the lower face, whisker pads either side,
-        // the nose on its upper front edge, its underside running back into the chin.
-        static Vector2[] Snout(float top, float padX, float padY, float lowX, float lowY, float bottom) =>
-            [new(0f, top), new(padX * 0.55f, top - 0.1f), new(padX, padY), new(lowX, lowY), new(0f, bottom)];
-        int muzzleFirst = p.Triangles;
-        p.Sections(head, Paper,
-        [
-            (c + new Vector3(0f, -2.1f, 3.0f), Snout(0.9f, 1.75f, -0.1f, 1.3f, -0.85f, -1.0f)),
-            (c + new Vector3(0f, -2.1f, 4.5f), Snout(0.75f, 1.6f, -0.15f, 1.15f, -0.75f, -0.85f)),
-            (c + new Vector3(0f, -2.1f, 5.35f), Snout(0.45f, 1.05f, -0.1f, 0.75f, -0.5f, -0.6f)),
-        ], backBulge: 0f, tip: c + new Vector3(0f, -1.95f, 5.6f));
-        int muzzleLast = p.Triangles;
-
-        // Eyes: tall black ovals laid on the face where rays from the front meet it; a nose under them.
-        foreach (float side in new[] { 1f, -1f })
+        // Legs: thick out of the body, tapering to slim ankles, pointed paws.
+        foreach (var (side, sign) in new[] { ("L", 1f), ("R", -1f) })
         {
-            var from = c + new Vector3(2.1f * side, -0.3f, 12f);
-            if (p.Project(from, new Vector3(-0.1f * side, 0f, -1f), first, last, out var at, out var normal))
-                p.Disc(head, Ink, at, normal, Vector3.Up, 0.62f, 1.0f, 12, lift: 0.05f);
+            float x = FrontX * sign, hx = HindX * sign;
+            s.Add(R("arm." + side, new(x, 6.4f, 2.8f), new(x, 3.4f, 3.2f), 1.75f, 1.25f), 1.5f);
+            s.Add(R("forearm." + side, new(x, 3.4f, 3.2f), new(x, 0.9f, 3.3f), 1.25f, 0.8f), 0.6f);
+            s.Add(R("hand." + side, new(x, 0.65f, 2.9f), new(x, 0.35f, 4.6f), 0.75f, 0.35f), 0.6f);
+            s.Add(E("thigh." + side, new(hx, 6.0f, -3.2f), new(2.0f, 2.9f, 2.6f)), 1.5f);
+            s.Add(R("shin." + side, new(hx, 4.0f, -2.7f), new(hx, 0.9f, -3.3f), 1.3f, 0.8f), 1.0f);
+            s.Add(R("foot." + side, new(hx, 0.65f, -3.7f), new(hx, 0.35f, -1.9f), 0.75f, 0.35f), 0.6f);
         }
-        if (p.Project(c + new Vector3(0f, -1.75f, 12f), Vector3.Forward, muzzleFirst, muzzleLast, out var nose, out var noseNormal))
-            p.Disc(head, Nose, nose, noseNormal, Vector3.Down, 0.55f, 0.42f, 3, lift: 0.05f);
 
-        // Ears: big three-sided pyramids on the head's top corners, the base running from the crown
-        // down the side, the tip just over the crown; the front face a shade darker.
-        foreach (var (e, side) in new[] { ("L", 1f), ("R", -1f) })
+        // Tail: short and thick, narrowing to a point.
+        float[] radius = [1.15f, 1.0f, 0.85f, 0.65f, 0.25f];
+        for (int i = 0; i < 4; i++)
+            s.Add(R("tail." + i, new(0f, 8.8f, -5.4f - 1.9f * i), new(0f, 8.8f, -7.3f - 1.9f * i), radius[i], radius[i + 1]),
+                i == 0 ? 1.0f : 0.4f);
+
+        // Head: a broad round skull, full cheeks under the eyes, a small muzzle and chin.
+        s.Add(E("head", c + new Vector3(0f, 0.6f, -0.6f), new(4.6f, 4.1f, 4.0f)), 1.2f);
+        foreach (float sign in new[] { 1f, -1f })
+            s.Add(E("head", c + new Vector3(2.5f * sign, -1.3f, 0.8f), new(2.9f, 2.6f, 3.0f)), 1.5f);
+        s.Add(E("head", c + new Vector3(0f, -1.9f, 3.6f), new(1.7f, 1.25f, 1.5f)), 0.8f);
+        s.Add(E("head", c + new Vector3(0f, -3.0f, 2.4f), new(1.6f, 1.2f, 1.6f)), 1.0f);
+
+        // Ears: big pointed pyramids on the skull's top corners, hollowed out in front.
+        var hollows = new List<Sculpture.Shape>();
+        foreach (var (side, sign) in new[] { ("L", 1f), ("R", -1f) })
         {
-            var apex = c + new Vector3(4.8f * side, 7.2f, 0.3f);
-            Vector3[] baseRing =
+            var apex = c + new Vector3(4.8f * sign, 7.2f, 0.3f);
+            var outer = c + new Vector3(5.0f * sign, 1.2f, 1.0f);
+            var inner = c + new Vector3(1.4f * sign, 4.6f, 0.8f);
+            var back = c + new Vector3(3.9f * sign, 3.4f, -2.8f);
+            s.Add(new Sculpture.Tetra(B("ear." + side), [apex, outer, inner, back]), 0.5f);
+            var middle = (apex + outer + inner) / 3f;
+            var forward = (middle - back).Normalized();
+            var hollow = new Sculpture.Tetra(B("ear." + side),
             [
-                c + new Vector3(5.0f * side, 1.2f, 1.0f),  // front, outer (down the side)
-                c + new Vector3(1.4f * side, 4.6f, 0.8f),  // front, inner (on the crown)
-                c + new Vector3(3.9f * side, 3.4f, -2.8f), // back
-            ];
-            p.Ear(B("ear." + e), Paper, InnerEar, apex, baseRing);
+                apex.Lerp(middle, 0.3f) + forward * 1.5f,
+                outer.Lerp(middle, 0.3f) + forward * 1.5f,
+                inner.Lerp(middle, 0.3f) + forward * 1.5f,
+                middle.Lerp(back, 0.5f),
+            ]);
+            s.Carve(hollow, 0.2f);
+            hollows.Add(hollow);
         }
+
+        var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -14.5f), new Vector3(8f, 20f, 12f), 0.25f);
+        var surface = Remesh.Simplify(fine, Facets);
+        var weights = new List<(int, float)[]>();
+        foreach (var v in surface.Vertices) weights.Add(s.Weights(v, 1.2f));
+        int first = p.Triangles;
+        p.Skinned(surface.Vertices, surface.Triangles, weights, at =>
+        {
+            foreach (var h in hollows)
+                if (h.Distance(at) < 0.25f) return InnerEar;
+            return Paper;
+        });
+        int last = p.Triangles;
+        GD.Print($"PaperCat: surface {fine.Triangles.Count / 3} -> {surface.Triangles.Count / 3} triangles.");
+
+        // Eyes: tall black ovals laid on the face where rays from the front meet it; the nose on the muzzle.
+        int head = B("head");
+        foreach (float sign in new[] { 1f, -1f })
+        {
+            var from = c + new Vector3(2.1f * sign, -0.2f, 12f);
+            if (p.Project(from, new Vector3(-0.1f * sign, 0f, -1f), first, last, out var at, out var normal))
+                p.Disc(head, Ink, at, normal, Vector3.Up, 0.62f, 1.0f, 12, lift: 0.06f);
+        }
+        if (p.Project(c + new Vector3(0f, -1.3f, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
+            p.Disc(head, Nose, nose, noseNormal, Vector3.Down, 0.55f, 0.42f, 3, lift: 0.06f);
     }
+
+    /// <summary>How many facets the whole cat is folded into.</summary>
+    private const int Facets = 560;
 
     /// <summary>
     /// Sets the skeleton to a pose: each bone's rotation (degrees about its X, Y, Z), joint position

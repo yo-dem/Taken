@@ -48,15 +48,15 @@ public sealed record CatPose(
         {
             ["hips"] = new(0f, -3.3f, 1.0f),
             ["head"] = new(0f, -1.0f, -0.3f),
-            ["tail.0"] = new(0f, -2.5f, 0.6f), // the root slides down the rump
+            ["tail.0"] = new(0f, -1.5f, 0.2f), // the root slides down the rump
         },
         new()
         {
             // On the floor, curving round toward the right front paw.
-            ["tail.0"] = new(-38f, -90f, 0f),
-            ["tail.1"] = new(-4f, -115f, 0f),
-            ["tail.2"] = new(0f, -135f, 0f),
-            ["tail.3"] = new(2f, -150f, 0f),
+            ["tail.0"] = new(-28f, -60f, 0f),
+            ["tail.1"] = new(-6f, -95f, 0f),
+            ["tail.2"] = new(0f, -125f, 0f),
+            ["tail.3"] = new(2f, -155f, 0f),
         });
 
     public static readonly CatPose[] All = [Standing, Sitting];
