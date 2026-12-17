@@ -35,27 +35,32 @@ public sealed record CatPose(
     public static readonly CatPose Sitting = new("Seduto",
         new()
         {
-            ["hips"] = new(-40f, 0f, 0f),
-            ["spine"] = new(-6f, 0f, 0f),
-            ["neck"] = new(24f, 0f, 0f),
-            ["head"] = new(22f, 0f, 0f),
-            ["arm.L"] = new(42f, 0f, 0f),
-            ["arm.R"] = new(42f, 0f, 0f),
+            // The back a curve: the pelvis steep on the floor, the chest leaning forward from it.
+            ["hips"] = new(-56f, 0f, 0f),
+            ["spine"] = new(6f, 0f, 0f),
+            ["neck"] = new(22f, 0f, 0f),
+            ["head"] = new(28f, 0f, 0f),
         },
         new()
         {
             ["hips"] = new(0f, -3.3f, 1.0f),
             ["head"] = new(0f, -1.0f, -0.3f),
-            ["arm.L"] = new(0f, 0f, 1.3f), // the front legs out in front of the chest, carrying it
-            ["arm.R"] = new(0f, 0f, 1.3f),
-            ["forearm.L"] = new(0f, -1.2f, 0f), // the front legs stretched long and straight
+            ["forearm.L"] = new(0f, -1.2f, 0f), // the front legs stretched long
             ["forearm.R"] = new(0f, -1.2f, 0f),
-            ["hand.L"] = new(0f, -0.85f, 0f),
-            ["hand.R"] = new(0f, -0.85f, 0f),
-            ["tail.0"] = new(0f, -1.83f, -1.54f), // the root slides down to the back of the rump
+            ["hand.L"] = new(0f, -0.92f, 0f),
+            ["hand.R"] = new(0f, -0.92f, 0f),
+            ["tail.0"] = new(0f, -1.08f, -1.32f), // the root slides down to the back of the rump
         },
         new()
         {
+            // Front legs bent as a real cat's: the elbow back against the belly, the forearm slanting
+            // forward again, the paw flat under the chin.
+            ["arm.L"] = new(14f, 0f, 0f),
+            ["arm.R"] = new(14f, 0f, 0f),
+            ["forearm.L"] = new(-21f, 0f, 0f),
+            ["forearm.R"] = new(-21f, 0f, 0f),
+            ["hand.L"] = new(0f, 0f, 0f),
+            ["hand.R"] = new(0f, 0f, 0f),
             // Hind legs folded: the thigh forward, the shin back down to the floor, the paw flat.
             ["thigh.L"] = new(-70f, 0f, -6f),
             ["thigh.R"] = new(-70f, 0f, 6f),
