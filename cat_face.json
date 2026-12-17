@@ -4,10 +4,10 @@
   "chinWidth": 1.46,
   "crownHeight": 4,
   "crownWidth": 3.7,
-  "earBase": 2.34,
-  "earSize": 3,
-  "earSpread": 2.59,
-  "earTilt": 1,
+  "earBase": 3.51,
+  "earSize": 3.03,
+  "earSpread": 2.89,
+  "earTilt": 0.36,
   "eyeHeight": -0.39,
   "eyeSpacing": 1.9,
   "eyeTall": 0.76,
@@ -17,6 +17,6 @@
   "jawWidth": 3.4,
   "muzzle": 0.45,
   "muzzleWidth": 1.2,
-  "noseHeight": -1.05,
+  "noseHeight": -1.06,
   "noseSize": 0.68
 }

@@ -234,14 +234,22 @@ public partial class PaperCat : Node3D
         if (p.Project(c + new Vector3(0f, ny, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
             p.Disc(head, Nose, nose, noseNormal, Vector3.Down, f["noseSize"], f["noseSize"] * 0.8f, 3, lift: 0.04f);
 
-        // Ears: hollow pyramids on the crown's corners, the tips leaning out.
+        // Ears: hollow pyramids on the crown's corners, every corner of them set by the face settings.
         float spread = f["earSpread"], size = f["earSize"], width = f["earBase"], tilt = f["earTilt"];
+        float slope = f["earSlope"], front = f["earForward"];
         foreach (var (side, sign) in new[] { ("L", 1f), ("R", -1f) })
         {
-            var inner = c + new Vector3((spread - width * 0.5f) * sign, ch * 0.98f, 0.7f);
-            var outer = c + new Vector3((spread + width * 0.5f) * sign, ch - width * 0.6f, 0.7f);
-            var back = c + new Vector3((spread + 0.1f) * sign, ch - 0.3f, -1.6f);
-            var apex = (inner + outer) * 0.5f + new Vector3(tilt * size * 0.6f * sign, size, -0.2f);
+            // The base: a front edge sloping from the crown down the side, and a point behind it.
+            var mid = c + new Vector3(spread * sign, ch * 0.99f - width * slope * 0.5f + f["earHeight"], front);
+            var inner = mid + new Vector3(-width * 0.5f * sign, width * slope * 0.5f, 0f);
+            var outer = mid + new Vector3(width * 0.5f * sign, -width * slope * 0.5f, 0f);
+            var back = c + new Vector3((spread + f["earBackOut"]) * sign, ch - 0.3f + f["earBackHeight"], front - f["earDepth"]);
+            var apex = mid + new Vector3(tilt * size * 0.6f * sign, size, -0.2f + f["earLean"]);
+
+            // Turned outward about the upright through the base's middle.
+            var twist = new Basis(Vector3.Up, Mathf.DegToRad(f["earTwist"] * sign));
+            Vector3 Turn(Vector3 at) => mid + twist * (at - mid);
+            (inner, outer, back, apex) = (Turn(inner), Turn(outer), Turn(back), Turn(apex));
 
             // The ear turns about the middle of its base, on the skull, so it never lifts off it.
             int ear = B("ear." + side);
@@ -251,10 +259,9 @@ public partial class PaperCat : Node3D
             _skeleton.SetBonePosePosition(ear, local);
             _skin.SetBindPose(ear, new Transform3D(Basis.Identity, -pivot * PaperMesh.Cm));
 
-            // The base sinks well into the head, like a tab glued inside: no edge shows, even turned.
-            // Straight down (a little inward), so the ear keeps its width where it meets the skull.
-            Vector3 Sink(Vector3 at) => at + new Vector3(-0.25f * sign, -1.3f, 0f);
-            p.Ear(ear, Paper, InnerEar, apex, [Sink(outer), Sink(inner), Sink(back)]);
+            // The base sinks into the head, like a tab glued inside: down, and a little inward.
+            var sink = new Vector3(-f["earSinkIn"] * sign, -f["earSink"], 0f);
+            p.Ear(ear, Paper, InnerEar, apex, [outer + sink, inner + sink, back + sink], f["earRim"], f["earHollow"]);
         }
     }
 

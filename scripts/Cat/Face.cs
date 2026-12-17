@@ -36,6 +36,18 @@ public sealed class Face
         new("earSpread", "Orecchie: distanza", 1.5f, 5.5f, 3.3f),
         new("earTilt", "Orecchie: inclinazione", -0.5f, 1.0f, 0.25f),
         new("earBase", "Orecchie: base", 1.5f, 4.5f, 3.3f),
+        new("earHeight", "Orecchie: altezza della base", -2.5f, 2.5f, 0f),
+        new("earForward", "Orecchie: avanti / indietro", -2.5f, 3f, 0.7f),
+        new("earSlope", "Orecchie: pendenza della base", 0f, 1.5f, 0.6f),
+        new("earDepth", "Orecchie: spessore (davanti-dietro)", 0.8f, 4f, 2.3f),
+        new("earBackHeight", "Orecchie: altezza del retro", -2.5f, 2.5f, 0f),
+        new("earBackOut", "Orecchie: retro in fuori", -1.5f, 1.5f, 0.1f),
+        new("earLean", "Orecchie: punta avanti / indietro", -2.5f, 2.5f, 0f),
+        new("earTwist", "Orecchie: rotazione verso l'esterno", -45f, 45f, 0f),
+        new("earSink", "Orecchie: affondamento in giù", 0f, 3f, 1.3f),
+        new("earSinkIn", "Orecchie: affondamento verso dentro", -1f, 2f, 0.25f),
+        new("earRim", "Orecchie: bordo della cavità", 0.05f, 0.45f, 0.22f),
+        new("earHollow", "Orecchie: profondità della cavità", 0.1f, 0.9f, 0.55f),
     ];
 
     private readonly Dictionary<string, float> _values = [];
