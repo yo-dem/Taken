@@ -1,0 +1,22 @@
+{
+  "backDepth": 3.63,
+  "chinDrop": 3.39,
+  "chinWidth": 1.46,
+  "crownHeight": 4,
+  "crownWidth": 3.7,
+  "earBase": 2.34,
+  "earSize": 3,
+  "earSpread": 2.59,
+  "earTilt": 1,
+  "eyeHeight": -0.39,
+  "eyeSpacing": 1.9,
+  "eyeTall": 0.76,
+  "eyeWidth": 0.62,
+  "faceDepth": 4,
+  "headWidth": 4.46,
+  "jawWidth": 3.4,
+  "muzzle": 0.45,
+  "muzzleWidth": 1.2,
+  "noseHeight": -1.05,
+  "noseSize": 0.68
+}
