@@ -102,5 +102,13 @@ public sealed class Face
         System.IO.File.WriteAllText(FilePath, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
     }
 
+    /// <summary>A snapshot, safe to read on another thread while the sliders keep changing this one.</summary>
+    public Face Copy()
+    {
+        var copy = new Face();
+        foreach (var (key, value) in _values) copy._values[key] = value;
+        return copy;
+    }
+
     public void Reset() => _values.Clear();
 }

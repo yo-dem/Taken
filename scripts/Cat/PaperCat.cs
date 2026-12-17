@@ -126,7 +126,7 @@ public partial class PaperCat : Node3D
     /// hundred large facets that follow the bones: the head, body, legs and tail flow into one another
     /// like a single sheet of paper, not parts stuck together.
     /// </summary>
-    private void Sculpt(PaperMesh p, Face f)
+    private void Sculpt(PaperMesh p, Face f, float step = 0.25f, int facets = Facets)
     {
         var s = new Sculpture { Floor = 0f };
         Sculpture.Shape E(string bone, Vector3 centre, Vector3 radii) => new Sculpture.Ellipsoid(B(bone), centre, radii);
@@ -159,12 +159,12 @@ public partial class PaperCat : Node3D
             s.Add(R("tail." + i, new(0f, 8.8f, -5.4f - 2.4f * i), new(0f, 8.8f, -7.8f - 2.4f * i), radius[i], radius[i + 1]),
                 i == 0 ? 1.0f : 0.4f);
 
-        var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -16.8f), new Vector3(8f, 20f, 12f), 0.25f);
-        var surface = Remesh.Simplify(fine, Facets);
+        var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -16.8f), new Vector3(8f, 20f, 12f), step);
+        var surface = Remesh.Simplify(fine, facets);
         var weights = new List<(int, float)[]>();
         foreach (var v in surface.Vertices) weights.Add(s.Weights(v, 1.2f));
         p.Skinned(surface.Vertices, surface.Triangles, weights, _ => Paper);
-        GD.Print($"PaperCat: surface {fine.Triangles.Count / 3} -> {surface.Triangles.Count / 3} triangles.");
+        if (step <= 0.25f) GD.Print($"PaperCat: surface {fine.Triangles.Count / 3} -> {surface.Triangles.Count / 3} triangles.");
     }
 
     /// <summary>
@@ -268,11 +268,50 @@ public partial class PaperCat : Node3D
     private Skin _skin = null!;
     private StandardMaterial3D _material = null!;
 
-    /// <summary>Sculpts the body again from the current settings (about a second).</summary>
-    public void RebuildBody()
+    /// <summary>Sculpts the body again from the current settings, now (about a second).</summary>
+    public void RebuildBody() => ShowBody(SculptBody(Face, preview: false));
+
+    /// <summary>
+    /// Sculpts the body again on another thread, so the viewer stays smooth. A preview is coarser
+    /// and quick, for while a slider is being dragged. Requests made while one is running wait, and
+    /// only the latest is done.
+    /// </summary>
+    public void RequestBody(bool preview)
+    {
+        _wanted = (Face.Copy(), preview);
+        if (_sculpting is null) StartBody();
+    }
+
+    private (Face Face, bool Preview)? _wanted;
+    private System.Threading.Tasks.Task<PaperMesh>? _sculpting;
+
+    private void StartBody()
+    {
+        if (_wanted is not { } want) return;
+        _wanted = null;
+        _sculpting = System.Threading.Tasks.Task.Run(() => SculptBody(want.Face, want.Preview));
+    }
+
+    /// <summary>Called every frame: shows a body sculpted in the background, and starts the next.</summary>
+    private void PollBody()
+    {
+        if (_sculpting is not { IsCompleted: true } done) return;
+        _sculpting = null;
+        if (done.IsCompletedSuccessfully) ShowBody(done.Result);
+        else GD.PushError($"PaperCat: sculpting failed: {done.Exception}");
+        StartBody();
+    }
+
+    private PaperMesh SculptBody(Face face, bool preview)
     {
         var paper = new PaperMesh();
-        Sculpt(paper, Face);
+        if (preview) Sculpt(paper, face, step: 0.5f, facets: 400);
+        else Sculpt(paper, face);
+        return paper;
+    }
+
+    private void ShowBody(PaperMesh paper)
+    {
         _body?.QueueFree();
         _body = new MeshInstance3D { Name = "Body", Mesh = paper.Build(_material), Skin = _skin };
         _skeleton.AddChild(_body);

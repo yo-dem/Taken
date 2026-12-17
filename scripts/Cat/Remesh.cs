@@ -26,10 +26,13 @@ public static class Remesh
         int nz = (int)Mathf.Ceil((max.Z - min.Z) / step) + 1;
         var f = new float[nx, ny, nz];
         Vector3 At(int i, int j, int k) => min + new Vector3(i, j, k) * step;
-        for (int i = 0; i < nx; i++)
+        // Sampling the volume is most of the work: one slice per core.
+        System.Threading.Tasks.Parallel.For(0, nx, i =>
+        {
             for (int j = 0; j < ny; j++)
                 for (int k = 0; k < nz; k++)
                     f[i, j, k] = distance(At(i, j, k));
+        });
 
         var surface = new Surface();
         var cell = new int[nx, ny, nz];

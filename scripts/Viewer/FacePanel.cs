@@ -42,7 +42,7 @@ public partial class FacePanel : PanelContainer
             {
                 bodyTitle = true;
                 list.AddChild(new HSeparator());
-                list.AddChild(Text("Corpo e zampe  (si aggiorna appena lasci il cursore)", 14));
+                list.AddChild(Text("Corpo e zampe  (fine appena lasci il cursore)", 14));
             }
             var label = Text("", 13);
             var slider = new HSlider
@@ -59,7 +59,11 @@ public partial class FacePanel : PanelContainer
                 if (_loading) return;
                 _cat.Face[setting.Key] = (float)value;
                 _cat.Face.Save();
-                if (setting.Body) _bodyDue = 0.3f; // the body takes a moment: wait for a pause
+                if (setting.Body)
+                {
+                    _cat.RequestBody(preview: true); // coarse, at once, in the background
+                    _bodyDue = 0.3f;                 // the fine one when the slider rests
+                }
                 else _cat.RebuildHead();
             };
             list.AddChild(label);
@@ -72,7 +76,7 @@ public partial class FacePanel : PanelContainer
         {
             _cat.Face.Reset();
             _cat.RebuildHead();
-            _cat.RebuildBody();
+            _cat.RequestBody(preview: false);
             _cat.Face.Save();
             Refresh();
         };
@@ -87,7 +91,7 @@ public partial class FacePanel : PanelContainer
     {
         if (_bodyDue < 0f) return;
         _bodyDue -= (float)delta;
-        if (_bodyDue < 0f) _cat.RebuildBody();
+        if (_bodyDue < 0f) _cat.RequestBody(preview: false);
     }
 
     private void Refresh()
