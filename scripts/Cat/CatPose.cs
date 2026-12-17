@@ -27,37 +27,42 @@ public sealed record CatPose(
         },
         []);
 
-    /// <summary>Sitting upright: the body a pear on its rump, front legs straight, tail on the floor.</summary>
+    /// <summary>
+    /// Sitting upright: the body a pear on its rump, the front legs long and straight, the hind legs
+    /// folded under the haunches (knee forward, hock on the floor, paw pointing ahead), the tail on
+    /// the floor.
+    /// </summary>
     public static readonly CatPose Sitting = new("Seduto",
         new()
         {
-            ["hips"] = new(-40f, 0f, 0f),
-            ["spine"] = new(-6f, 0f, 0f),
-            ["neck"] = new(20f, 0f, 0f),
-            ["head"] = new(26f, 0f, 0f),
-            ["arm.L"] = new(46f, 0f, 0f),
-            ["arm.R"] = new(46f, 0f, 0f),
-            ["thigh.L"] = new(-6f, 0f, -6f),
-            ["thigh.R"] = new(-6f, 0f, 6f),
-            ["shin.L"] = new(100f, 0f, 0f),
-            ["shin.R"] = new(100f, 0f, 0f),
-            ["foot.L"] = new(-28f, 0f, 0f),
-            ["foot.R"] = new(-28f, 0f, 0f),
+            ["hips"] = new(-44f, 0f, 0f),
+            ["spine"] = new(-8f, 0f, 0f),
+            ["neck"] = new(22f, 0f, 0f),
+            ["head"] = new(28f, 0f, 0f),
+            ["arm.L"] = new(52f, 0f, 0f),
+            ["arm.R"] = new(52f, 0f, 0f),
         },
         new()
         {
             ["hips"] = new(0f, -3.3f, 1.0f),
             ["head"] = new(0f, -1.0f, -0.3f),
-            ["forearm.L"] = new(0f, -0.6f, 0f), // the front legs stretched straight
-            ["forearm.R"] = new(0f, -0.6f, 0f),
-            ["hand.L"] = new(0f, -0.5f, 0f),
-            ["hand.R"] = new(0f, -0.5f, 0f),
+            ["forearm.L"] = new(0f, -1.2f, 0f), // the front legs stretched long and straight
+            ["forearm.R"] = new(0f, -1.2f, 0f),
+            ["hand.L"] = new(0f, -0.35f, 0f),
+            ["hand.R"] = new(0f, -0.35f, 0f),
             ["tail.0"] = new(0f, -1.83f, -1.54f), // the root slides down to the back of the rump
         },
         new()
         {
+            // Hind legs folded: the thigh forward, the shin back down to the floor, the paw flat.
+            ["thigh.L"] = new(-70f, 0f, -6f),
+            ["thigh.R"] = new(-70f, 0f, 6f),
+            ["shin.L"] = new(11f, 0f, 0f),
+            ["shin.R"] = new(11f, 0f, 0f),
+            ["foot.L"] = new(0f, 0f, 0f),
+            ["foot.R"] = new(0f, 0f, 0f),
             // On the floor, out behind the rump and round its right side toward the front.
-            ["tail.0"] = new(-4f, 45f, 0f),
+            ["tail.0"] = new(0f, 45f, 0f),
             ["tail.1"] = new(0f, 104f, 0f),
             ["tail.2"] = new(0f, 137f, 0f),
             ["tail.3"] = new(-9f, 163f, 0f),
