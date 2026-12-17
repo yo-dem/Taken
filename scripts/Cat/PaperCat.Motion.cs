@@ -136,9 +136,12 @@ public partial class PaperCat
         {
             var (position, rotation) = Base(i);
             _skeleton.SetBonePosePosition(i, position);
-            _skeleton.SetBonePoseRotation(i, (rotation * extra[i]).Normalized());
+            _skeleton.SetBonePoseRotation(i, rotation);
         }
-        HoldPaws(_blend >= 1f ? 1f : Mathf.SmoothStep(0f, 1f, _blend));
+        // Only on the way from one pose to another; a pose that has been reached is left exactly as it is.
+        if (_blend < 1f) HoldPaws(Mathf.SmoothStep(0f, 1f, _blend));
+        for (int i = 0; i < n; i++)
+            _skeleton.SetBonePoseRotation(i, (_skeleton.GetBonePoseRotation(i) * extra[i]).Normalized());
         foreach (var eye in new[] { B("eye.L"), B("eye.R") })
         {
             _skeleton.SetBonePosePosition(eye, _skeleton.GetBoneRest(eye).Origin);

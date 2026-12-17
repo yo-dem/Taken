@@ -32,6 +32,7 @@ public partial class PaperCat
     private void PoseGait(in Gait g, float phase)
     {
         Apply(CatPose.Standing);
+        if (g.Going <= 0f) return; // standing still is the standing pose itself, untouched
 
         // Once a cycle, highest at `at`.
         float Wave(float at) => Mathf.Cos((phase - at) * Mathf.Tau);
@@ -121,6 +122,15 @@ public partial class PaperCat
         Aim(lower, second, target - middle);
         Move(paw, second * (stretch - 1f));
         Level(paw, Euler(pitch, 0f, 0f));
+
+        // Coming to a stop, the last of the step melts into the standing pose's own legs.
+        float own = 1f - Mathf.SmoothStep(0f, 0.15f, g.Going);
+        if (own <= 0f) return;
+        foreach (var bone in new[] { upper, lower, paw })
+        {
+            int i = B(bone);
+            _skeleton.SetBonePoseRotation(i, _skeleton.GetBonePoseRotation(i).Slerp(Quaternion.Identity, own));
+        }
     }
 
     /// <summary>
@@ -171,7 +181,7 @@ public partial class PaperCat
     }
 
     /// <summary>
-    /// Puts the paws back where they belong once the body has been blended and has breathed: straight
+    /// Puts the paws back where they belong while the cat changes pose (never in a pose at rest): straight
     /// from their place in one pose to their place in the other, the legs bending to suit. Without it,
     /// turning every joint halfway would push the paws through the floor.
     /// </summary>
