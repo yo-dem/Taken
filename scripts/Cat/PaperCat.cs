@@ -201,40 +201,45 @@ public partial class PaperCat : Node3D
         int head = B("head");
         var c = HeadCentre;
 
-        // A big round head, widest at the cheeks, the crown a little narrower, the face sloping to a
-        // blunt point at the nose: rings from the back of the skull to the face.
+        // The head from the back of the skull to the face, section by section, each drawn as its right
+        // half from the crown down to the chin: crown, crown corner, temple, cheek (the widest, under the
+        // eyes), jaw, chin. A broad flat crown, full cheeks, a jaw narrowing to a small chin, and a
+        // nearly flat face that rises to a small muzzle under the nose.
+        static Vector2[] Half(float crown, float cornerX, float cornerY, float templeX, float templeY,
+            float cheekX, float cheekY, float jawX, float jawY, float chin) =>
+            [new(0f, crown), new(cornerX, cornerY), new(templeX, templeY), new(cheekX, cheekY), new(jawX, jawY), new(0f, chin)];
         int first = p.Triangles;
-        p.Loft(head, Paper, 10,
+        p.Sections(head, Paper,
         [
-            new(c + new Vector3(0f, 0.4f, -4.1f), 2.6f, 2.8f),
-            new(c + new Vector3(0f, 0.3f, -2.8f), 4.3f, 4.3f),
-            new(c + new Vector3(0f, 0.1f, -0.8f), 5.0f, 4.8f),
-            new(c + new Vector3(0f, -0.3f, 1.4f), 5.1f, 4.5f),
-            new(c + new Vector3(0f, -0.6f, 3.0f), 4.5f, 3.9f),
-            new(c + new Vector3(0f, -0.9f, 3.9f), 3.1f, 2.7f),
-        ], capBulge: 0.45f);
+            (c + new Vector3(0f, 0.4f, -4.0f), Half(2.7f, 1.9f, 2.4f, 2.8f, 0.9f, 2.8f, -0.9f, 1.7f, -2.2f, -2.5f)),
+            (c + new Vector3(0f, 0.2f, -2.5f), Half(4.2f, 3.1f, 3.8f, 4.5f, 1.5f, 4.7f, -1.2f, 3.1f, -3.5f, -3.9f)),
+            (c + new Vector3(0f, 0.0f, -0.5f), Half(4.7f, 3.5f, 4.3f, 5.0f, 1.5f, 5.3f, -1.4f, 3.6f, -4.0f, -4.5f)),
+            (c + new Vector3(0f, -0.1f, 1.6f), Half(4.4f, 3.3f, 4.0f, 4.8f, 1.3f, 5.2f, -1.5f, 3.5f, -3.8f, -4.3f)),
+            (c + new Vector3(0f, -0.2f, 3.1f), Half(3.4f, 2.6f, 3.0f, 4.0f, 0.9f, 4.4f, -1.5f, 2.8f, -3.1f, -3.5f)),
+            (c + new Vector3(0f, -0.3f, 3.9f), Half(2.3f, 1.6f, 2.0f, 2.7f, 0.5f, 2.9f, -1.5f, 1.7f, -2.5f, -2.8f)),
+        ], backBulge: 0.6f, tip: c + new Vector3(0f, -1.9f, 4.55f));
         int last = p.Triangles;
 
         // Eyes: tall black ovals laid on the face where rays from the front meet it; a nose under them.
         foreach (float side in new[] { 1f, -1f })
         {
-            var from = c + new Vector3(2.05f * side, -0.5f, 12f);
-            if (p.Project(from, new Vector3(-0.12f * side, 0f, -1f), first, last, out var at, out var normal))
-                p.Disc(head, Ink, at, normal, Vector3.Up, 0.55f, 0.85f, 10, lift: 0.05f);
+            var from = c + new Vector3(2.1f * side, -0.3f, 12f);
+            if (p.Project(from, new Vector3(-0.1f * side, 0f, -1f), first, last, out var at, out var normal))
+                p.Disc(head, Ink, at, normal, Vector3.Up, 0.62f, 1.0f, 12, lift: 0.05f);
         }
-        if (p.Project(c + new Vector3(0f, -2.3f, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
-            p.Disc(head, Nose, nose, noseNormal, Vector3.Down, 0.42f, 0.36f, 3, lift: 0.05f);
+        if (p.Project(c + new Vector3(0f, -2.05f, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
+            p.Disc(head, Nose, nose, noseNormal, Vector3.Down, 0.52f, 0.42f, 3, lift: 0.05f);
 
         // Ears: big three-sided pyramids on the head's top corners, the base running from the crown
         // down the side, the tip just over the crown; the front face a shade darker.
         foreach (var (e, side) in new[] { ("L", 1f), ("R", -1f) })
         {
-            var apex = c + new Vector3(4.9f * side, 7.0f, 0.0f);
+            var apex = c + new Vector3(4.8f * side, 7.2f, 0.3f);
             Vector3[] baseRing =
             [
-                c + new Vector3(5.2f * side, 1.0f, 0.9f),  // front, outer (down the side)
-                c + new Vector3(1.2f * side, 4.9f, 0.7f),  // front, inner (on the crown)
-                c + new Vector3(3.8f * side, 3.6f, -2.4f), // back
+                c + new Vector3(5.0f * side, 1.2f, 1.0f),  // front, outer (down the side)
+                c + new Vector3(1.4f * side, 4.6f, 0.8f),  // front, inner (on the crown)
+                c + new Vector3(3.9f * side, 3.4f, -2.8f), // back
             ];
             p.Pyramid(B("ear." + e), Paper, apex, baseRing, InnerEar, frontFace: 0);
         }

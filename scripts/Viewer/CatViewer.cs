@@ -28,7 +28,7 @@ public partial class CatViewer : Node3D
         AddChild(new WorldEnvironment { Environment = environment });
 
         // Key: soft and warm, from above, front left. It alone casts shadows (the cat on itself).
-        AddChild(Light("Key", new Vector3(-48f, -35f, 0f), new Color(1f, 0.96f, 0.9f), 0.95f, shadows: true));
+        AddChild(Light("Key", new Vector3(-38f, -30f, 0f), new Color(1f, 0.96f, 0.9f), 0.95f, shadows: true));
         // Fill: faint and cool, from the right.
         AddChild(Light("Fill", new Vector3(-10f, 70f, 0f), new Color(0.75f, 0.82f, 1f), 0.3f, shadows: false));
         // Rim: from behind, draws the outline of the facets against the black.

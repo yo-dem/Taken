@@ -78,6 +78,40 @@ public sealed class PaperMesh
         Cap(bone, color, points[^1], rings[^1], axes[^1], capBulge);
     }
 
+    /// <summary>
+    /// A solid through cross-sections drawn by hand, each in a plane across the Z axis at its centre:
+    /// the right half's points (x ≥ 0, y up) from the top of the middle line down to its bottom, mirrored
+    /// for the left half. Every section needs the same number of points. The back is closed with a fan
+    /// round a point pushed out by <paramref name="backBulge"/> cm, the front with a fan to <paramref name="tip"/>.
+    /// </summary>
+    public void Sections(int bone, Color color, (Vector3 Centre, Vector2[] Right)[] sections, float backBulge, Vector3 tip)
+    {
+        var rings = new Vector3[sections.Length][];
+        for (int i = 0; i < sections.Length; i++)
+        {
+            var (c, right) = sections[i];
+            var ring = new List<Vector3>();
+            foreach (var p in right) ring.Add(c + new Vector3(p.X, p.Y, 0f));
+            for (int k = right.Length - 2; k >= 1; k--) ring.Add(c + new Vector3(-right[k].X, right[k].Y, 0f));
+            rings[i] = ring.ToArray();
+        }
+        for (int i = 0; i + 1 < rings.Length; i++)
+        {
+            var mid = (sections[i].Centre + sections[i + 1].Centre) * 0.5f;
+            int n = rings[i].Length;
+            for (int k = 0; k < n; k++)
+                Quad(bone, color, rings[i][k], rings[i + 1][k], rings[i + 1][(k + 1) % n], rings[i][(k + 1) % n], mid);
+        }
+        var back = sections[0].Centre + Vector3.Forward * backBulge; // Godot's Forward is -Z: the back
+        var first = rings[0];
+        for (int k = 0; k < first.Length; k++)
+            Tri(bone, color, first[k], first[(k + 1) % first.Length], back, sections[0].Centre + Vector3.Back);
+        var last = rings[^1];
+        var inside = sections[^1].Centre + Vector3.Forward * 2f;
+        for (int k = 0; k < last.Length; k++)
+            Tri(bone, color, last[k], last[(k + 1) % last.Length], tip, inside);
+    }
+
     /// <summary>The same number for a loft and its mirror image (left and right legs), from its first ring.</summary>
     private static int SymmetricSeed(Ring[] rings, int fallback)
     {
