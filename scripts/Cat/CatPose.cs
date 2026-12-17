@@ -20,10 +20,10 @@ public sealed record CatPose(
         new()
         {
             ["head"] = new(-4f, 0f, 0f),
-            ["tail.0"] = new(62f, 0f, 0f),
-            ["tail.1"] = new(18f, 0f, 0f),
-            ["tail.2"] = new(-6f, 0f, 0f),
-            ["tail.3"] = new(-14f, 0f, 0f),
+            ["tail.0"] = new(52f, 0f, 0f),
+            ["tail.1"] = new(16f, 0f, 0f),
+            ["tail.2"] = new(-4f, 0f, 0f),
+            ["tail.3"] = new(-30f, 0f, 0f),
         },
         []);
 
@@ -31,14 +31,14 @@ public sealed record CatPose(
     public static readonly CatPose Sitting = new("Seduto",
         new()
         {
-            ["hips"] = new(-32f, 0f, 0f),
+            ["hips"] = new(-40f, 0f, 0f),
             ["spine"] = new(-6f, 0f, 0f),
-            ["neck"] = new(16f, 0f, 0f),
-            ["head"] = new(22f, 0f, 0f),
-            ["arm.L"] = new(38f, 0f, 0f),
-            ["arm.R"] = new(38f, 0f, 0f),
-            ["thigh.L"] = new(-14f, 0f, -6f),
-            ["thigh.R"] = new(-14f, 0f, 6f),
+            ["neck"] = new(20f, 0f, 0f),
+            ["head"] = new(26f, 0f, 0f),
+            ["arm.L"] = new(46f, 0f, 0f),
+            ["arm.R"] = new(46f, 0f, 0f),
+            ["thigh.L"] = new(-6f, 0f, -6f),
+            ["thigh.R"] = new(-6f, 0f, 6f),
             ["shin.L"] = new(100f, 0f, 0f),
             ["shin.R"] = new(100f, 0f, 0f),
             ["foot.L"] = new(-28f, 0f, 0f),
@@ -48,15 +48,19 @@ public sealed record CatPose(
         {
             ["hips"] = new(0f, -3.3f, 1.0f),
             ["head"] = new(0f, -1.0f, -0.3f),
-            ["tail.0"] = new(0f, -1.5f, 0.2f), // the root slides down the rump
+            ["forearm.L"] = new(0f, -0.6f, 0f), // the front legs stretched straight
+            ["forearm.R"] = new(0f, -0.6f, 0f),
+            ["hand.L"] = new(0f, -0.5f, 0f),
+            ["hand.R"] = new(0f, -0.5f, 0f),
+            ["tail.0"] = new(0f, -1.83f, -1.54f), // the root slides down to the back of the rump
         },
         new()
         {
-            // On the floor, curving round toward the right front paw.
-            ["tail.0"] = new(-28f, -60f, 0f),
-            ["tail.1"] = new(-6f, -95f, 0f),
-            ["tail.2"] = new(0f, -125f, 0f),
-            ["tail.3"] = new(2f, -155f, 0f),
+            // On the floor, out behind the rump and round its right side toward the front.
+            ["tail.0"] = new(-4f, 45f, 0f),
+            ["tail.1"] = new(0f, 104f, 0f),
+            ["tail.2"] = new(0f, 137f, 0f),
+            ["tail.3"] = new(-9f, 163f, 0f),
         });
 
     public static readonly CatPose[] All = [Standing, Sitting];

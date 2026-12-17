@@ -46,9 +46,9 @@ public partial class PaperCat : Node3D
         ("shin.R", "thigh.R", new(-HindX, 3.7f, -2.6f)),
         ("foot.R", "shin.R", new(-HindX, 1.1f, -3.3f)),
         ("tail.0", "hips", new(0f, 8.8f, -5.4f)),
-        ("tail.1", "tail.0", new(0f, 8.8f, -7.3f)),
-        ("tail.2", "tail.1", new(0f, 8.8f, -9.2f)),
-        ("tail.3", "tail.2", new(0f, 8.8f, -11.1f)),
+        ("tail.1", "tail.0", new(0f, 8.8f, -7.8f)),
+        ("tail.2", "tail.1", new(0f, 8.8f, -10.2f)),
+        ("tail.3", "tail.2", new(0f, 8.8f, -12.6f)),
     ];
 
     private readonly Dictionary<string, int> _index = [];
@@ -115,6 +115,12 @@ public partial class PaperCat : Node3D
         foreach (var (name, _, _) in Bones)
             if (low.TryGetValue(B(name), out var l))
                 text.Append($"{name} {l:0.0}..{high[B(name)]:0.0}  ");
+        text.Append("\njoints (cm):");
+        foreach (var (name, _, _) in Bones)
+        {
+            var at = _skeleton.GetBoneGlobalPose(B(name)).Origin / PaperMesh.Cm;
+            text.Append($"  {name} ({at.X:0.0}, {at.Y:0.0}, {at.Z:0.0})");
+        }
         return text.ToString();
     }
 
@@ -149,12 +155,12 @@ public partial class PaperCat : Node3D
         }
 
         // Tail: short and thick, narrowing to a point.
-        float[] radius = [1.15f, 1.0f, 0.85f, 0.65f, 0.25f];
+        float[] radius = [1.15f, 1.05f, 0.95f, 0.85f, 0.6f];
         for (int i = 0; i < 4; i++)
-            s.Add(R("tail." + i, new(0f, 8.8f, -5.4f - 1.9f * i), new(0f, 8.8f, -7.3f - 1.9f * i), radius[i], radius[i + 1]),
+            s.Add(R("tail." + i, new(0f, 8.8f, -5.4f - 2.4f * i), new(0f, 8.8f, -7.8f - 2.4f * i), radius[i], radius[i + 1]),
                 i == 0 ? 1.0f : 0.4f);
 
-        var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -14.5f), new Vector3(8f, 20f, 12f), 0.25f);
+        var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -16.8f), new Vector3(8f, 20f, 12f), 0.25f);
         var surface = Remesh.Simplify(fine, Facets);
         var weights = new List<(int, float)[]>();
         foreach (var v in surface.Vertices) weights.Add(s.Weights(v, 1.2f));
