@@ -1,0 +1,291 @@
+using Godot;
+
+namespace Taken.Cat;
+
+/// <summary>
+/// The kitten going on its legs. Each paw has a path: back along the floor at the floor's own speed
+/// while it carries weight, then up and forward. The body moves over the paws, and the legs are worked
+/// out from both every frame, so a planted paw neither slides nor sinks.
+/// </summary>
+public partial class PaperCat
+{
+    private Gait _gait = Gait.Still, _fromGait = Gait.Still, _toGait = Gait.Still;
+    private float _gaitBlend = 1f, _gaitSeconds = 0.5f;
+    private float _phase;
+
+    /// <summary>For checking: holds the step cycle at this point (0 to 1).</summary>
+    public float? HoldPhase;
+
+    /// <summary>How far the floor has gone by under the paws (cm), for a floor that moves with them.</summary>
+    public float Travelled { get; private set; }
+
+    /// <summary>Moves the gait's numbers toward the wanted ones, and the step cycle on.</summary>
+    private void StepGait(float dt)
+    {
+        _gaitBlend = Mathf.Min(1f, _gaitBlend + dt / _gaitSeconds);
+        _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
+        _phase = HoldPhase ?? Mathf.PosMod(_phase + dt * _gait.Rate, 1f);
+        Travelled += dt * _gait.Speed;
+    }
+
+    /// <summary>Puts the skeleton in the gait's pose at this point of the cycle, over the standing pose.</summary>
+    private void PoseGait(in Gait g, float phase)
+    {
+        Apply(CatPose.Standing);
+
+        // Once a cycle, highest at `at`.
+        float Wave(float at) => Mathf.Cos((phase - at) * Mathf.Tau);
+
+        // The body. The hips turn forward with the hind leg that reaches, the shoulders with the front one.
+        float twistHips = -g.Twist * Wave(g.Lands.X), twistChest = -g.Twist * 0.7f * Wave(g.Lands.Y);
+        float tip = -g.Tip * Wave(g.Lands.X - (1f - g.Duty) * 0.5f);
+        float rock = g.Rock * Wave(0.65f), flex = g.Flex * Wave(0.97f);
+        float pelvis = rock - flex, chest = rock + flex * 0.8f;
+        float bob = -g.Bob.X * Mathf.Cos((phase - g.Duty * 0.5f) * 2f * Mathf.Tau) + g.Bob.Y * Wave(0.92f);
+        float sway = -g.Sway * Wave(g.Lands.X - (1f - g.Duty) * 0.5f); // away from the lifted hind leg
+        Move("hips", new(sway, bob - g.Crouch, 0f));
+        Pose("hips", Euler(pelvis, twistHips, tip));
+        Pose("spine", Euler(chest - pelvis, twistChest - twistHips, -tip * 1.4f));
+
+        // The head keeps looking ahead, whatever the body does under it.
+        Pose("neck", Euler(g.NeckDown - chest * 0.4f, -twistChest * 0.5f, tip * 0.2f));
+        Pose("head", Euler(-4f - g.NeckDown - chest * 0.6f, -twistChest * 0.5f, tip * 0.2f));
+        foreach (var ear in new[] { "ear.L", "ear.R" }) Pose(ear, Euler(-g.EarsBack, 0f, 0f));
+
+        // The tail: raised, or streaming behind with a wave that runs down it.
+        float[] raised = [52f, 16f, -4f, -30f], streaming = [20f, 4f, 0f, -8f];
+        for (int i = 0; i < 4; i++)
+        {
+            float lag = 0.1f + 0.13f * i;
+            float up = Mathf.Lerp(raised[i], streaming[i], g.TailBack) - (i == 0 ? pelvis * 0.7f : 0f);
+            float swing = g.TailSwing * (0.4f + 0.3f * i);
+            Pose("tail." + i, Euler(
+                up + swing * g.TailBack * Wave(lag + 0.4f), swing * (1f - g.TailBack) * Wave(lag), 0f));
+        }
+
+        Leg(g, phase - g.Lands.X, front: false, "L", 1f);
+        Leg(g, phase - g.Lands.Y, front: true, "L", 1f);
+        Leg(g, phase - g.Lands.Z, front: false, "R", -1f);
+        Leg(g, phase - g.Lands.W, front: true, "R", -1f);
+    }
+
+    /// <summary>The longest a leg's bones were stretched to reach the floor (1: not at all), for checking.</summary>
+    private float _stretch;
+
+    private void Leg(in Gait g, float phase, bool front, string side, float sign)
+    {
+        phase = Mathf.PosMod(phase, 1f);
+        string upper = (front ? "arm." : "thigh.") + side, lower = (front ? "forearm." : "shin.") + side;
+        string paw = (front ? "hand." : "foot.") + side;
+        var (travel, lift, pitch) = PawPath(g, phase, front);
+
+        // The paw's sole touches the floor with a round heel and round toes (side view: height, forward,
+        // from the paw's joint). Tilted, it rolls on one of them; the joint goes where that puts it.
+        var rest = Rest(paw);
+        float size = Face[front ? "handSize" : "footSize"], longer = Face[front ? "handLength" : "footLength"];
+        var heel = front ? new Vector2(0.7f * size, 2.9f) : new Vector2(0.7f * size, -3.7f);
+        var toes = front ? new Vector2(0.6f * size, 4.1f + longer) : new Vector2(0.6f * size, -2.4f + longer);
+        float heelRadius = heel.X, toeRadius = toes.X; // the sole is cut flat at the floor
+        var joint = new Vector2(rest.Y, rest.Z);
+        float turn = Mathf.DegToRad(pitch);
+        var turnedHeel = (heel - joint).Rotated(turn);
+        var turnedToes = (toes - joint).Rotated(turn);
+        float height = lift + Mathf.Max(heelRadius - turnedHeel.X, toeRadius - turnedToes.X);
+        float forward = travel + (turn >= 0f
+            ? toes.Y + toeRadius * turn - turnedToes.Y
+            : heel.Y + heelRadius * turn - turnedHeel.Y);
+        var target = new Vector3(rest.X + (front ? g.Out.X : g.Out.Y) * sign, height, forward);
+
+        // The shoulder blade slides along the chest with its leg, as a cat's does; the hip hardly.
+        Move(upper, new(0f, 0f, (travel - (front ? g.Reach.X : g.Reach.Y)) * (front ? 0.22f : 0.08f)));
+        var top = _skeleton.GetBoneGlobalPose(B(upper)).Origin / PaperMesh.Cm;
+
+        // Two bones from the joint at the body to the paw: elbows bend back, knees forward.
+        var first = Rest(lower) - Rest(upper);
+        var second = rest - Rest(lower);
+        float a = first.Length(), b = second.Length();
+        var way = target - top;
+        float distance = way.Length();
+        float stretch = Mathf.Max(1f, distance / ((a + b) * 0.9995f));
+        _stretch = Mathf.Max(_stretch, stretch);
+        (a, b) = (a * stretch, b * stretch);
+        var along = way / distance;
+        float reach = (a * a - b * b + distance * distance) / (2f * distance);
+        float bend = Mathf.Sqrt(Mathf.Max(0f, a * a - reach * reach));
+        var side3 = front ? Vector3.Forward : Vector3.Back; // Godot's forward is the cat's back
+        var pole = (side3 - along * side3.Dot(along)).Normalized();
+        var middle = top + along * reach + pole * bend;
+
+        Aim(upper, first, middle - top);
+        Move(lower, first * (stretch - 1f));
+        Aim(lower, second, target - middle);
+        Move(paw, second * (stretch - 1f));
+        Level(paw, Euler(pitch, 0f, 0f));
+    }
+
+    /// <summary>
+    /// Where a paw is at a point of its own cycle (0: it lands): how far forward of its standing place,
+    /// how high, and how tilted (degrees, positive: heel up).
+    /// </summary>
+    private static (float Travel, float Lift, float Pitch) PawPath(in Gait g, float phase, bool front)
+    {
+        float reach = front ? g.Reach.X : g.Reach.Y, half = g.Sweep * 0.5f;
+        float push = g.Roll.X, hang = g.Roll.Y, toesUp = -g.Roll.X * 0.25f;
+        if (phase < g.Duty)
+        {
+            float s = phase / g.Duty;
+            float pitch = toesUp * (1f - Mathf.SmoothStep(0f, 0.18f, s)) + push * Mathf.SmoothStep(0.6f, 1f, s);
+            return (reach + half - g.Sweep * s, 0f, pitch);
+        }
+
+        // In the air: it trails a moment, swings through, and is already coming back as it lands.
+        float u = (phase - g.Duty) / (1f - g.Duty);
+        float speed = -Mathf.Min((1f - g.Duty) / g.Duty, 0.7f) * g.Sweep;
+        float u2 = u * u, u3 = u2 * u;
+        float travel = -half * (2f * u3 - 3f * u2 + 1f) + speed * (u3 - 2f * u2 + u)
+            + half * (3f * u2 - 2f * u3) + speed * (u3 - u2);
+        float lift = (front ? g.Lift.X : g.Lift.Y) * Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Pow(u, 0.9f)), 1.2f);
+        float tilt = u < 0.3f
+            ? Mathf.Lerp(push, hang, Mathf.SmoothStep(0f, 0.3f, u))
+            : Mathf.Lerp(hang, toesUp, Mathf.SmoothStep(0.3f, 0.95f, u));
+        return (reach + travel, lift, tilt);
+    }
+
+    private static readonly (string Upper, string Lower, string Paw)[] Legs =
+    [
+        ("thigh.L", "shin.L", "foot.L"), ("arm.L", "forearm.L", "hand.L"),
+        ("thigh.R", "shin.R", "foot.R"), ("arm.R", "forearm.R", "hand.R"),
+    ];
+
+    // Each paw's place and turn (model axes) in the pose being left and in the one gone to.
+    private readonly (Vector3 At, Quaternion Turn)[] _fromPaws = new (Vector3, Quaternion)[4];
+    private readonly (Vector3 At, Quaternion Turn)[] _toPaws = new (Vector3, Quaternion)[4];
+
+    private void ReadPaws((Vector3, Quaternion)[] paws)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            var pose = _skeleton.GetBoneGlobalPose(B(Legs[i].Paw));
+            paws[i] = (pose.Origin, pose.Basis.GetRotationQuaternion());
+        }
+    }
+
+    /// <summary>
+    /// Puts the paws back where they belong once the body has been blended and has breathed: straight
+    /// from their place in one pose to their place in the other, the legs bending to suit. Without it,
+    /// turning every joint halfway would push the paws through the floor.
+    /// </summary>
+    private void HoldPaws(float share)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            var (upper, lower, paw) = Legs[i];
+            var target = _fromPaws[i].At.Lerp(_toPaws[i].At, share);
+            var top = _skeleton.GetBoneGlobalPose(B(upper));
+            var middle = _skeleton.GetBoneGlobalPose(B(lower));
+            var end = _skeleton.GetBoneGlobalPose(B(paw)).Origin;
+            var (first, second, way) = (middle.Origin - top.Origin, end - middle.Origin, target - top.Origin);
+            float a = first.Length(), b = second.Length(), distance = way.Length();
+            float stretch = Mathf.Max(1f, distance / (a + b));
+            (a, b) = (a * stretch, b * stretch);
+            var along = way / distance;
+            float reach = Mathf.Clamp((a * a - b * b + distance * distance) / (2f * distance), -a, a);
+            var pole = first - along * first.Dot(along); // bends the way it bends now
+            var knee = top.Origin + along * reach
+                + (pole.Length() > 1e-6f ? pole.Normalized() * Mathf.Sqrt(Mathf.Max(0f, a * a - reach * reach)) : Vector3.Zero);
+
+            var lowerTurn = middle.Basis.GetRotationQuaternion();
+            Level(upper, new Quaternion(first.Normalized(), (knee - top.Origin).Normalized()) * top.Basis.GetRotationQuaternion());
+            Level(lower, new Quaternion(second.Normalized(), (target - knee).Normalized()) * lowerTurn);
+            if (stretch > 1f)
+                foreach (var bone in new[] { B(lower), B(paw) })
+                    _skeleton.SetBonePosePosition(bone, _skeleton.GetBonePosePosition(bone) * stretch);
+            Level(paw, _fromPaws[i].Turn.Slerp(_toPaws[i].Turn, share));
+        }
+    }
+
+    private void Pose(string bone, Quaternion turn) => _skeleton.SetBonePoseRotation(B(bone), turn);
+
+    /// <summary>Shifts a joint from its rest place (cm, in its parent's axes).</summary>
+    private void Move(string bone, Vector3 offset)
+    {
+        int i = B(bone);
+        _skeleton.SetBonePosePosition(i, _skeleton.GetBoneRest(i).Origin + offset * PaperMesh.Cm);
+    }
+
+    /// <summary>Turns a bone against the model's own axes, whatever its parents do.</summary>
+    private void Level(string bone, Quaternion wanted)
+    {
+        int i = B(bone);
+        var parent = _skeleton.GetBoneGlobalPose(_skeleton.GetBoneParent(i)).Basis.GetRotationQuaternion();
+        _skeleton.SetBonePoseRotation(i, (parent.Inverse() * wanted).Normalized());
+    }
+
+    /// <summary>Turns a bone so that what lay along <paramref name="rest"/> lies along <paramref name="wanted"/>.</summary>
+    private void Aim(string bone, Vector3 rest, Vector3 wanted) =>
+        Level(bone, new Quaternion(rest.Normalized(), wanted.Normalized()));
+
+    /// <summary>
+    /// For checking the gaits: over one cycle of each, the lowest point of every paw while it should be
+    /// on the floor and while it is in the air (cm), and how far the leg bones had to stretch.
+    /// </summary>
+    public string CheckGaits()
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (var (name, gait) in new[] { ("still", Gait.Still), ("walk", Gait.Walk), ("trot", Gait.Trot), ("run", Gait.Run),
+            ("still-walk", Gait.Mix(Gait.Still, Gait.Walk, 0.5f)), ("walk-trot", Gait.Mix(Gait.Walk, Gait.Trot, 0.5f)),
+            ("walk-run", Gait.Mix(Gait.Walk, Gait.Run, 0.5f)), ("trot-run", Gait.Mix(Gait.Trot, Gait.Run, 0.5f)) })
+        {
+            _stretch = 0f;
+            text.Append($"{name}: {gait.Speed:0} cm/s\n");
+            string[] paws = ["foot.L", "hand.L", "foot.R", "hand.R"];
+            for (int p = 0; p < 4; p++)
+            {
+                float downLow = 99f, downHigh = -99f, airLow = 99f, airHigh = -99f;
+                for (int k = 0; k < 60; k++)
+                {
+                    PoseGait(gait, k / 60f);
+                    float low = Lowest(B(paws[p]));
+                    if (Mathf.PosMod(k / 60f - gait.Lands[p], 1f) < gait.Duty)
+                        (downLow, downHigh) = (Mathf.Min(downLow, low), Mathf.Max(downHigh, low));
+                    else (airLow, airHigh) = (Mathf.Min(airLow, low), Mathf.Max(airHigh, low));
+                }
+                text.Append($"  {paws[p]}  floor {downLow:0.00}..{downHigh:0.00}  air {airLow:0.00}..{airHigh:0.00}\n");
+            }
+            text.Append($"  stretch {_stretch:0.000}\n");
+        }
+
+        // Sitting down and getting up: the lowest point of the whole cat on the way.
+        var (pose, gait0) = (_pose, _gait);
+        foreach (var (from, to) in new[] { (CatPose.Standing, CatPose.Sitting), (CatPose.Sitting, CatPose.Standing) })
+        {
+            Transition(from);
+            _blend = 1f;
+            Transition(to);
+            text.Append($"{from.Name} > {to.Name}:");
+            for (int k = 0; k <= 10; k++)
+            {
+                _blend = k / 10f;
+                _Process(0.0);
+                float low = float.MaxValue;
+                string which = "";
+                foreach (var (name, _, _) in Bones)
+                    if (Lowest(B(name)) is var l && l < low) (low, which) = (l, name);
+                text.Append($"  {low:0.00} {which}");
+            }
+            text.Append('\n');
+        }
+        Transition(pose, gait0);
+        _blend = 1f;
+        return text.ToString();
+    }
+
+    private float Lowest(int bone)
+    {
+        float low = float.MaxValue;
+        var to = _skeleton.GetBoneGlobalPose(bone) * _skeleton.GetBoneGlobalRest(bone).AffineInverse();
+        foreach (var (position, owner) in _paper!.Points())
+            if (owner == bone) low = Mathf.Min(low, (to * position).Y / PaperMesh.Cm);
+        return low;
+    }
+}

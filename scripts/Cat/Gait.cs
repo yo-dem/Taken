@@ -1,0 +1,131 @@
+using Godot;
+
+namespace Taken.Cat;
+
+/// <summary>
+/// A way of going on four legs, as numbers that can be mixed: changing from one gait to another (or
+/// to standing still) slides every number, so the legs never jump. Lengths in centimetres, angles in
+/// degrees, times as shares of one full step cycle.
+/// </summary>
+public readonly record struct Gait
+{
+    /// <summary>Cycles a second.</summary>
+    public float Rate { get; init; }
+
+    /// <summary>The share of the cycle each paw spends on the floor.</summary>
+    public float Duty { get; init; }
+
+    /// <summary>When in the cycle each paw lands: left hind, left front, right hind, right front.</summary>
+    public Vector4 Lands { get; init; }
+
+    /// <summary>How far a paw travels back under the body while on the floor.</summary>
+    public float Sweep { get; init; }
+
+    /// <summary>How far ahead of its standing place the middle of that travel lies, front and hind paws.</summary>
+    public Vector2 Reach { get; init; }
+
+    /// <summary>How high the paws are lifted, front and hind.</summary>
+    public Vector2 Lift { get; init; }
+
+    /// <summary>How far the paws are set outward (negative: toward the middle), front and hind.</summary>
+    public Vector2 Out { get; init; }
+
+    /// <summary>How far the heel has risen as the paw pushes off, and how far the paw hangs in the air.</summary>
+    public Vector2 Roll { get; init; }
+
+    /// <summary>How much lower than standing the body is carried.</summary>
+    public float Crouch { get; init; }
+
+    /// <summary>The body's rise and fall: twice a cycle (walk, trot), and once a cycle (run).</summary>
+    public Vector2 Bob { get; init; }
+
+    /// <summary>The body leaning over the paws that carry it.</summary>
+    public float Sway { get; init; }
+
+    /// <summary>The hips and the shoulders turning with their legs.</summary>
+    public float Twist { get; init; }
+
+    /// <summary>The hip on the side of the lifted leg dropping.</summary>
+    public float Tip { get; init; }
+
+    /// <summary>The whole body rocking nose up, nose down.</summary>
+    public float Rock { get; init; }
+
+    /// <summary>The back arching as the legs gather and stretching out as they reach.</summary>
+    public float Flex { get; init; }
+
+    /// <summary>The neck carried lower.</summary>
+    public float NeckDown { get; init; }
+
+    /// <summary>The ears laid back.</summary>
+    public float EarsBack { get; init; }
+
+    /// <summary>How far the tail has come down to stream behind: 0 raised, 1 streaming.</summary>
+    public float TailBack { get; init; }
+
+    /// <summary>The tail swinging with the steps.</summary>
+    public float TailSwing { get; init; }
+
+    /// <summary>0 standing still, 1 going: quiets the idle life.</summary>
+    public float Going { get; init; }
+
+    /// <summary>How fast the floor goes by under the planted paws (cm a second).</summary>
+    public float Speed => Duty > 0f ? Sweep * Rate / Duty : 0f;
+
+    // The walk's order and timing, so that a cat standing still steps off into a walk.
+    private static readonly Vector4 WalkOrder = new(0f, 0.25f, 0.5f, 0.75f);
+
+    public static readonly Gait Still = new() { Duty = 0.64f, Lands = WalkOrder };
+
+    /// <summary>One paw after another, left hind, left front, right hind, right front; always two or three down.</summary>
+    public static readonly Gait Walk = new()
+    {
+        Rate = 1.55f, Duty = 0.64f, Lands = WalkOrder, Sweep = 3.2f, Reach = new(0.1f, 0.2f),
+        Lift = new(1.1f, 0.8f), Out = new(-0.35f, -0.25f), Roll = new(26f, 36f),
+        Crouch = 0.3f, Bob = new(0.1f, 0f), Sway = 0.22f, Twist = 4f, Tip = 2.5f,
+        TailSwing = 6f, Going = 1f,
+    };
+
+    /// <summary>Opposite legs together, with a little spring between one pair and the other.</summary>
+    public static readonly Gait Trot = new()
+    {
+        Rate = 2.6f, Duty = 0.45f, Lands = new(0f, 0.5f, 0.5f, 1f), Sweep = 3.6f, Reach = new(0.2f, 0.2f),
+        Lift = new(1.5f, 1.1f), Out = new(-0.2f, 0.1f), Roll = new(30f, 40f),
+        Crouch = 0.35f, Bob = new(0.32f, 0f), Sway = 0.05f, Twist = 3f, Tip = 1.5f,
+        NeckDown = 3f, TailBack = 0.15f, TailSwing = 7f, Going = 1f,
+    };
+
+    /// <summary>A bounding gallop: the hind legs push almost together, the front ones catch, the back works like a spring.</summary>
+    public static readonly Gait Run = new()
+    {
+        Rate = 2.9f, Duty = 0.3f, Lands = new(0f, 0.45f, 0.1f, 0.55f), Sweep = 5f, Reach = new(0.5f, 0.5f),
+        Lift = new(1.9f, 1.3f), Out = new(-0.1f, 0.35f), Roll = new(34f, 42f),
+        Crouch = 0.5f, Bob = new(0f, 0.6f), Rock = 6f, Flex = 11f,
+        NeckDown = 8f, EarsBack = 16f, TailBack = 1f, TailSwing = 9f, Going = 1f,
+    };
+
+    /// <summary>The gait a share <paramref name="t"/> of the way from one to another.</summary>
+    public static Gait Mix(in Gait a, in Gait b, float t) => new()
+    {
+        Rate = Mathf.Lerp(a.Rate, b.Rate, t),
+        Duty = Mathf.Lerp(a.Duty, b.Duty, t),
+        Lands = a.Lands.Lerp(b.Lands, t),
+        Sweep = Mathf.Lerp(a.Sweep, b.Sweep, t),
+        Reach = a.Reach.Lerp(b.Reach, t),
+        Lift = a.Lift.Lerp(b.Lift, t),
+        Out = a.Out.Lerp(b.Out, t),
+        Roll = a.Roll.Lerp(b.Roll, t),
+        Crouch = Mathf.Lerp(a.Crouch, b.Crouch, t),
+        Bob = a.Bob.Lerp(b.Bob, t),
+        Sway = Mathf.Lerp(a.Sway, b.Sway, t),
+        Twist = Mathf.Lerp(a.Twist, b.Twist, t),
+        Tip = Mathf.Lerp(a.Tip, b.Tip, t),
+        Rock = Mathf.Lerp(a.Rock, b.Rock, t),
+        Flex = Mathf.Lerp(a.Flex, b.Flex, t),
+        NeckDown = Mathf.Lerp(a.NeckDown, b.NeckDown, t),
+        EarsBack = Mathf.Lerp(a.EarsBack, b.EarsBack, t),
+        TailBack = Mathf.Lerp(a.TailBack, b.TailBack, t),
+        TailSwing = Mathf.Lerp(a.TailSwing, b.TailSwing, t),
+        Going = Mathf.Lerp(a.Going, b.Going, t),
+    };
+}

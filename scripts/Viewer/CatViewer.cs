@@ -6,16 +6,41 @@ namespace Taken.Viewer;
 
 /// <summary>
 /// The kitten alone on black: three lights, an orbiting camera, number keys to change pose.
-/// Options for screenshots (after "--"): shot=, frames=, pose=, yaw=, pitch=, dist= (degrees, metres).
+/// Options for screenshots (after "--"): shot=, frames=, pose=, yaw=, pitch=, dist= (degrees, metres),
+/// strip= (so many moments of one step cycle in one picture), phase= (holds the step cycle there).
 /// </summary>
 public partial class CatViewer : Node3D
 {
     private PaperCat _cat = null!;
     private Label _label = null!;
+    // What the number keys show: a pose, or the cat going on its legs.
+    private static readonly (string Name, CatPose Pose, Gait? Gait)[] Actions =
+    [
+        ("In piedi", CatPose.Standing, null),
+        ("Seduto", CatPose.Sitting, null),
+        ("Cammina", CatPose.Standing, Gait.Walk),
+        ("Trotta", CatPose.Standing, Gait.Trot),
+        ("Corre", CatPose.Standing, Gait.Run),
+    ];
+
     private int _pose;
+    private bool _slow;
     private OrbitCamera _camera = null!;
     private bool _closeUp;
     private MeshInstance3D _floor = null!;
+    private ShaderMaterial _tiles = null!;
+
+    private const string TilesCode = """
+        shader_type spatial;
+        uniform float travelled = 0.0; // metres
+        varying vec3 at;
+        void vertex() { at = VERTEX; }
+        void fragment() {
+            vec2 tile = floor(vec2(at.x, at.z + travelled) / 0.04);
+            ALBEDO = vec3(0.028, 0.028, 0.036) * (mod(tile.x + tile.y, 2.0) < 0.5 ? 1.0 : 1.7);
+            ROUGHNESS = 1.0;
+        }
+        """;
 
     public override void _Ready()
     {
@@ -53,11 +78,13 @@ public partial class CatViewer : Node3D
         }
 
         // A grey plane at the paws, to see what touches the ground: P shows or hides it (floor=1: shown).
+        // Its tiles go by at the paws' own speed, so a planted paw stays on its tile.
+        _tiles = new ShaderMaterial { Shader = new Shader { Code = TilesCode } };
         _floor = new MeshInstance3D
         {
             Name = "Floor",
             Mesh = new PlaneMesh { Size = new Vector2(0.6f, 0.6f) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.2f, 0.23f), Roughness = 1f },
+            MaterialOverride = _tiles,
             Visible = Shot.Args.ContainsKey("floor"),
         };
         AddChild(_floor);
@@ -84,9 +111,10 @@ public partial class CatViewer : Node3D
         hud.AddChild(_label);
         if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting });
         AddChild(hud);
-        AddChild(new Shot { Name = "Shot" });
+        AddChild(new Shot { Name = "Shot", Moment = at => _cat.HoldPhase = at });
+        if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
 
-        _pose = Mathf.Clamp((int)Shot.Number("pose", 1f) - 1, 0, CatPose.All.Length - 1);
+        _pose = Mathf.Clamp((int)Shot.Number("pose", 1f) - 1, 0, Actions.Length - 1);
         CallDeferred(MethodName.ShowPose);
     }
 
@@ -129,8 +157,16 @@ public partial class CatViewer : Node3D
                 _floor.Visible = !_floor.Visible;
                 return;
             }
+            if (key.Keycode == Key.L)
+            {
+                // L: everything four times slower, to look closely at a step.
+                _slow = !_slow;
+                Engine.TimeScale = _slow ? 0.25 : 1.0;
+                ShowKeys();
+                return;
+            }
             int n = (int)key.Keycode - (int)Key.Key1;
-            if (n >= 0 && n < CatPose.All.Length)
+            if (n >= 0 && n < Actions.Length)
             {
                 _pose = n;
                 ShowPose();
@@ -141,7 +177,7 @@ public partial class CatViewer : Node3D
     /// <summary>A slider of the sitting pose moved: sit down if not sitting, else follow it at once.</summary>
     private void EditSitting()
     {
-        int sitting = System.Array.IndexOf(CatPose.All, CatPose.Sitting);
+        int sitting = System.Array.FindIndex(Actions, a => a.Pose == CatPose.Sitting);
         if (_pose == sitting)
         {
             _cat.RefreshPose();
@@ -153,15 +189,24 @@ public partial class CatViewer : Node3D
 
     private void ShowPose()
     {
-        _cat.Transition(CatPose.All[_pose]);
+        _cat.Transition(Actions[_pose].Pose, Actions[_pose].Gait);
         if (Shot.Args.ContainsKey("measure")) GD.Print(_cat.Measure());
+        if (Shot.Args.ContainsKey("gaits")) GD.Print(_cat.CheckGaits());
+        ShowKeys();
+    }
+
+    public override void _Process(double delta) =>
+        _tiles.SetShaderParameter("travelled", _cat.Travelled * 0.01f % 0.08f);
+
+    private void ShowKeys()
+    {
         var keys = new System.Text.StringBuilder();
-        for (int i = 0; i < CatPose.All.Length; i++)
+        for (int i = 0; i < Actions.Length; i++)
         {
             if (i > 0) keys.Append("     ");
-            keys.Append(i == _pose ? $"[{i + 1}  {CatPose.All[i].Name}]" : $"{i + 1}  {CatPose.All[i].Name}");
+            keys.Append(i == _pose ? $"[{i + 1}  {Actions[i].Name}]" : $"{i + 1}  {Actions[i].Name}");
         }
-        keys.Append("     P  Pavimento");
+        keys.Append(_slow ? "     [L  Lento]" : "     L  Lento").Append("     P  Pavimento");
         _label.Text = keys.ToString();
     }
 }

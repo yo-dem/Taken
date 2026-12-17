@@ -26,3 +26,8 @@ dotnet build                                        # compile the C#
 <godot_console> --headless --path . --quit-after 10 # run a few frames without a window
 <godot_console> --path . -e                         # open the editor
 ```
+
+Checking the cat (`scripts/Viewer/CatViewer.cs`), after `<godot_console> --path . --`: `shot=<png>`
+saves a frame and quits, `pose=1..5` (standing, sitting, walk, trot, run), `strip=8` puts moments of
+one step cycle in one picture (add `still=1`), `gaits=1` prints how well the paws keep to the floor.
+Also run without `strip`/`gaits`, with the cycle running freely: some errors only show there.

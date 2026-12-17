@@ -3,7 +3,7 @@ using Godot;
 namespace Taken.Cat;
 
 /// <summary>
-/// The kitten alive while it stands or sits still: a smooth change from one pose to the next, and on
+/// The kitten alive: a smooth change from one pose to the next, and on
 /// top of the pose a little life drawn from code every frame: breathing, the tail swaying (or only
 /// its tip, on the floor), the head glancing about, an ear flicking now and then, blinks (sometimes a
 /// slow, trusting one).
@@ -30,9 +30,21 @@ public partial class PaperCat
     private readonly float[] _earStart = [-10f, -10f], _nextEar = [3f, 5.5f], _earTurn = [0f, 0f];
     private float _flickStart = -10f, _nextFlick = 4f;
 
-    /// <summary>Moves to a pose over <paramref name="seconds"/> (at once the first time).</summary>
-    public void Transition(CatPose pose, float seconds = 0.6f)
+    /// <summary>
+    /// Moves to a pose, or to a gait over the standing pose, taking <paramref name="seconds"/> (at once
+    /// the first time). Between standing and the gaits the steps themselves change, paws on the floor.
+    /// </summary>
+    public void Transition(CatPose pose, Gait? gait = null, float seconds = 0.6f)
     {
+        bool onLegs = pose == CatPose.Standing;
+        if (onLegs && _pose == pose && _toPosition.Length > 0)
+        {
+            (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, gait ?? Gait.Still, 0f, seconds);
+            return;
+        }
+        _gait = _fromGait = _toGait = onLegs ? gait ?? Gait.Still : Gait.Still;
+        _gaitBlend = 1f;
+
         int n = Bones.Length;
         bool first = _toPosition.Length == 0;
         var fromPosition = new Vector3[n];
@@ -41,14 +53,23 @@ public partial class PaperCat
             for (int i = 0; i < n; i++)
                 (fromPosition[i], fromRotation[i]) = Base(i);
 
-        Apply(pose);
+        if (!first)
+        {
+            // Where the paws are in the pose being left.
+            for (int i = 0; i < n; i++)
+            {
+                _skeleton.SetBonePosePosition(i, fromPosition[i]);
+                _skeleton.SetBonePoseRotation(i, fromRotation[i]);
+            }
+            ReadPaws(_fromPaws);
+        }
+
+        if (onLegs) PoseGait(_gait, _phase);
+        else Apply(pose);
         _toPosition = new Vector3[n];
         _toRotation = new Quaternion[n];
-        for (int i = 0; i < n; i++)
-        {
-            _toPosition[i] = _skeleton.GetBonePosePosition(i);
-            _toRotation[i] = _skeleton.GetBonePoseRotation(i);
-        }
+        ReadPose();
+        if (first) _toPaws.CopyTo(_fromPaws, 0);
         _fromPosition = first ? _toPosition : fromPosition;
         _fromRotation = first ? _toRotation : fromRotation;
         _blend = first ? 1f : 0f;
@@ -60,13 +81,21 @@ public partial class PaperCat
     public void RefreshPose()
     {
         bool settled = _blend >= 1f;
-        Apply(_pose);
+        if (_pose == CatPose.Standing) PoseGait(_gait, _phase);
+        else Apply(_pose);
+        ReadPose();
+        if (settled) (_fromPosition, _fromRotation) = (_toPosition, _toRotation);
+    }
+
+    /// <summary>Takes the skeleton's present pose as the one to go to.</summary>
+    private void ReadPose()
+    {
         for (int i = 0; i < _toPosition.Length; i++)
         {
             _toPosition[i] = _skeleton.GetBonePosePosition(i);
             _toRotation[i] = _skeleton.GetBonePoseRotation(i);
         }
-        if (settled) (_fromPosition, _fromRotation) = (_toPosition, _toRotation);
+        ReadPaws(_toPaws);
     }
 
     /// <summary>A bone's place and turn in the pose being blended to, before the idle life.</summary>
@@ -83,6 +112,12 @@ public partial class PaperCat
         float dt = (float)delta;
         _time += dt;
         _blend = Mathf.Min(1f, _blend + dt / _blendSeconds);
+        StepGait(dt);
+        if (_pose == CatPose.Standing)
+        {
+            PoseGait(_gait, _phase);
+            ReadPose();
+        }
 
         int n = Bones.Length;
         var extra = new Quaternion[n];
@@ -103,6 +138,7 @@ public partial class PaperCat
             _skeleton.SetBonePosePosition(i, position);
             _skeleton.SetBonePoseRotation(i, (rotation * extra[i]).Normalized());
         }
+        HoldPaws(_blend >= 1f ? 1f : Mathf.SmoothStep(0f, 1f, _blend));
         foreach (var eye in new[] { B("eye.L"), B("eye.R") })
         {
             _skeleton.SetBonePosePosition(eye, _skeleton.GetBoneRest(eye).Origin);
@@ -121,7 +157,7 @@ public partial class PaperCat
     /// <summary>A slow breath: the chest rises and falls a little, the head stays where it looks.</summary>
     private void Breathe(Quaternion[] extra)
     {
-        float b = Mathf.Sin(_time * Mathf.Tau * 0.42f);
+        float b = Mathf.Sin(_time * Mathf.Tau * 0.42f) * (1f - _gait.Going);
         Add(extra, "spine", Euler(-0.9f * b, 0f, 0f));
         Add(extra, "neck", Euler(0.9f * b, 0f, 0f));
     }
@@ -137,8 +173,9 @@ public partial class PaperCat
             _nextLook = _time + _rng.RandfRange(2f, 6f);
         }
         _look += (_lookTarget - _look) * (1f - Mathf.Exp(-dt * 5f));
-        Add(extra, "neck", Euler(_look.Y * 0.35f, _look.X * 0.35f, 0f));
-        Add(extra, "head", Euler(_look.Y * 0.65f, _look.X * 0.65f, -_look.X * 0.12f));
+        var look = _look * (1f - 0.65f * _gait.Going); // on the move it watches the way
+        Add(extra, "neck", Euler(look.Y * 0.35f, look.X * 0.35f, 0f));
+        Add(extra, "head", Euler(look.Y * 0.65f, look.X * 0.65f, -look.X * 0.12f));
     }
 
     /// <summary>
@@ -158,7 +195,7 @@ public partial class PaperCat
         float flick = Envelope(_time - _flickStart, 0.12f, 0.05f, 0.45f);
         for (int k = 0; k < 4; k++)
         {
-            float angle = sway[k] * Mathf.Sin(_time * Mathf.Tau * speed - k * 0.8f);
+            float angle = sway[k] * Mathf.Sin(_time * Mathf.Tau * speed - k * 0.8f) * (1f - 0.8f * _gait.Going);
             if (k >= 2) angle += flick * (sitting ? 14f : 10f) * (k - 1);
             Add(extra, "tail." + k, Euler(0f, angle, 0f));
         }
