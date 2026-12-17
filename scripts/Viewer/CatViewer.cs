@@ -1,0 +1,111 @@
+using Godot;
+using Taken.Cat;
+using Taken.Tools;
+
+namespace Taken.Viewer;
+
+/// <summary>
+/// The kitten alone on black: three lights, an orbiting camera, number keys to change pose.
+/// Options for screenshots (after "--"): shot=, frames=, pose=, yaw=, pitch=, dist= (degrees, metres).
+/// </summary>
+public partial class CatViewer : Node3D
+{
+    private PaperCat _cat = null!;
+    private Label _label = null!;
+    private int _pose;
+
+    public override void _Ready()
+    {
+        var environment = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = Colors.Black,
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.55f, 0.58f, 0.66f),
+            AmbientLightEnergy = 0.2f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic,
+        };
+        AddChild(new WorldEnvironment { Environment = environment });
+
+        // Key: soft and warm, from above, front left. It alone casts shadows (the cat on itself).
+        AddChild(Light("Key", new Vector3(-48f, -35f, 0f), new Color(1f, 0.96f, 0.9f), 0.95f, shadows: true));
+        // Fill: faint and cool, from the right.
+        AddChild(Light("Fill", new Vector3(-10f, 70f, 0f), new Color(0.75f, 0.82f, 1f), 0.2f, shadows: false));
+        // Rim: from behind, draws the outline of the facets against the black.
+        AddChild(Light("Rim", new Vector3(-20f, 165f, 0f), new Color(0.85f, 0.9f, 1f), 0.9f, shadows: false));
+
+        _cat = new PaperCat { Name = "Cat" };
+        AddChild(_cat);
+
+        var camera = new OrbitCamera
+        {
+            Yaw = Mathf.DegToRad(Shot.Number("yaw", 35f)),
+            Pitch = Mathf.DegToRad(Shot.Number("pitch", 12f)),
+            Distance = Shot.Number("dist", 0.75f),
+        };
+        AddChild(camera);
+        camera.MakeCurrent();
+
+        var hud = new CanvasLayer();
+        _label = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetTop = -40f, OffsetBottom = -16f,
+            Modulate = new Color(0.45f, 0.45f, 0.45f),
+        };
+        _label.AddThemeFontSizeOverride("font_size", 14);
+        hud.AddChild(_label);
+        AddChild(hud);
+        AddChild(new Shot { Name = "Shot" });
+
+        _pose = Mathf.Clamp((int)Shot.Number("pose", 1f) - 1, 0, CatPose.All.Length - 1);
+        CallDeferred(MethodName.ShowPose);
+    }
+
+    private static DirectionalLight3D Light(string name, Vector3 degrees, Color color, float energy, bool shadows)
+    {
+        var light = new DirectionalLight3D
+        {
+            Name = name,
+            RotationDegrees = degrees,
+            LightColor = color,
+            LightEnergy = energy,
+            ShadowEnabled = shadows,
+        };
+        if (shadows)
+        {
+            light.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
+            light.DirectionalShadowMaxDistance = 2f;
+            light.ShadowBias = 0.005f;
+            light.ShadowNormalBias = 0.4f;
+            light.ShadowBlur = 1.5f;
+        }
+        return light;
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            int n = (int)key.Keycode - (int)Key.Key1;
+            if (n >= 0 && n < CatPose.All.Length)
+            {
+                _pose = n;
+                ShowPose();
+            }
+        }
+    }
+
+    private void ShowPose()
+    {
+        _cat.Apply(CatPose.All[_pose]);
+        var keys = new System.Text.StringBuilder();
+        for (int i = 0; i < CatPose.All.Length; i++)
+        {
+            if (i > 0) keys.Append("     ");
+            keys.Append(i == _pose ? $"[{i + 1}  {CatPose.All[i].Name}]" : $"{i + 1}  {CatPose.All[i].Name}");
+        }
+        _label.Text = keys.ToString();
+    }
+}
