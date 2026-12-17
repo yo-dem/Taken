@@ -45,10 +45,13 @@ public sealed record CatPose(
         {
             ["hips"] = new(0f, -3.3f, 1.0f),
             ["head"] = new(0f, -1.0f, -0.3f),
-            ["forearm.L"] = new(0f, -1.2f, 0f), // the front legs stretched long
-            ["forearm.R"] = new(0f, -1.2f, 0f),
-            ["hand.L"] = new(0f, -0.92f, 0f),
-            ["hand.R"] = new(0f, -0.92f, 0f),
+            // The shoulders slide down the chest, so the legs reach the floor at their own length.
+            ["arm.L"] = new(0f, -1.5f, -1.16f),
+            ["arm.R"] = new(0f, -1.5f, -1.16f),
+            ["hand.L"] = new(0f, -0.12f, 0f),
+            ["hand.R"] = new(0f, -0.12f, 0f),
+            ["thigh.L"] = new(0f, 0.34f, 0.5f), // up, so the hind paws rest on the floor, not under it
+            ["thigh.R"] = new(0f, 0.34f, 0.5f),
             ["tail.0"] = new(0f, -1.08f, -1.32f), // the root slides down to the back of the rump
         },
         new()

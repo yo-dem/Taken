@@ -15,6 +15,7 @@ public partial class CatViewer : Node3D
     private int _pose;
     private OrbitCamera _camera = null!;
     private bool _closeUp;
+    private MeshInstance3D _floor = null!;
 
     public override void _Ready()
     {
@@ -49,13 +50,15 @@ public partial class CatViewer : Node3D
             else model.Position = new Vector3(-0.2f, 0f, 0f);
         }
 
-        // floor=1: a dark plane at the paws, to check what touches the ground (checks only).
-        if (Shot.Args.ContainsKey("floor"))
-            AddChild(new MeshInstance3D
-            {
-                Mesh = new PlaneMesh { Size = new Vector2(0.6f, 0.6f) },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.12f, 0.14f) },
-            });
+        // A grey plane at the paws, to see what touches the ground: P shows or hides it (floor=1: shown).
+        _floor = new MeshInstance3D
+        {
+            Name = "Floor",
+            Mesh = new PlaneMesh { Size = new Vector2(0.6f, 0.6f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.2f, 0.23f), Roughness = 1f },
+            Visible = Shot.Args.ContainsKey("floor"),
+        };
+        AddChild(_floor);
 
         var camera = new OrbitCamera
         {
@@ -119,6 +122,11 @@ public partial class CatViewer : Node3D
                 _camera.Place();
                 return;
             }
+            if (key.Keycode == Key.P)
+            {
+                _floor.Visible = !_floor.Visible;
+                return;
+            }
             int n = (int)key.Keycode - (int)Key.Key1;
             if (n >= 0 && n < CatPose.All.Length)
             {
@@ -138,6 +146,7 @@ public partial class CatViewer : Node3D
             if (i > 0) keys.Append("     ");
             keys.Append(i == _pose ? $"[{i + 1}  {CatPose.All[i].Name}]" : $"{i + 1}  {CatPose.All[i].Name}");
         }
+        keys.Append("     P  Pavimento");
         _label.Text = keys.ToString();
     }
 }
