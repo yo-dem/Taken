@@ -43,6 +43,13 @@ public partial class PaperCat
         bool fromGesture = _gesture is not null;
         (_gesture, _waiting) = (null, null);
         bool onLegs = pose == CatPose.Standing;
+        // A cat breaks into a run from a trot: a step or two of it first, then the run.
+        _thenGait = null;
+        if (gait == Gait.Run && _toGait != Gait.Run && _toGait != Gait.Trot)
+        {
+            gait = Gait.Trot;
+            (_thenGait, _thenAt) = (Gait.Run, _time + seconds + 0.45f);
+        }
         if (onLegs && _pose == pose && _toPosition.Length > 0 && !fromGesture)
         {
             (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, gait ?? Gait.Still, 0f, seconds);

@@ -13,6 +13,10 @@ public partial class PaperCat
     private float _gaitBlend = 1f, _gaitSeconds = 0.5f;
     private float _phase;
 
+    // A gait to change to next, and when (a run waits for a step or two of trot).
+    private Gait? _thenGait;
+    private float _thenAt;
+
     /// <summary>For checking: holds the step cycle at this point (0 to 1).</summary>
     public float? HoldPhase;
 
@@ -22,6 +26,11 @@ public partial class PaperCat
     /// <summary>Moves the gait's numbers toward the wanted ones, and the step cycle on.</summary>
     private void StepGait(float dt)
     {
+        if (_thenGait is { } next && _time >= _thenAt)
+        {
+            (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, next, 0f, 0.5f);
+            _thenGait = null;
+        }
         _gaitBlend = Mathf.Min(1f, _gaitBlend + dt / _gaitSeconds);
         _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
         _phase = HoldPhase ?? Mathf.PosMod(_phase + dt * _gait.Rate, 1f);
@@ -49,16 +58,23 @@ public partial class PaperCat
         Pose("spine", Euler(chest - pelvis, twistChest - twistHips, -tip * 1.4f));
 
         // The head keeps looking ahead, whatever the body does under it.
-        Pose("neck", Euler(g.NeckDown - chest * 0.4f, -twistChest * 0.5f, tip * 0.2f));
-        Pose("head", Euler(-4f - g.NeckDown - chest * 0.6f, -twistChest * 0.5f, tip * 0.2f));
-        foreach (var ear in new[] { "ear.L", "ear.R" }) Pose(ear, Euler(-g.EarsBack, 0f, 0f));
+        // Twice a cycle, lowest a share `late` of a cycle after the body's own dip: what hangs on the
+        // body follows it a moment later, so nothing moves all of a piece.
+        float dip = g.Duty * 0.5f;
+        float After(float late) => Mathf.Cos((phase - dip - late) * 2f * Mathf.Tau);
+        float nod = g.Nod * After(0.07f);
+        Pose("neck", Euler(g.NeckDown - chest * 0.4f + nod, -twistChest * 0.5f, tip * 0.2f));
+        Pose("head", Euler(-4f - g.NeckDown - chest * 0.6f - nod * 0.5f, -twistChest * 0.5f, tip * 0.2f));
+        float flop = g.Nod * 1.2f * After(0.12f);
+        foreach (var ear in new[] { "ear.L", "ear.R" }) Pose(ear, Euler(-g.EarsBack + flop, 0f, 0f));
 
         // The tail: raised, or streaming behind with a wave that runs down it.
         float[] raised = [52f, 16f, -4f, -30f], streaming = [20f, 4f, 0f, -8f];
         for (int i = 0; i < 4; i++)
         {
             float lag = 0.1f + 0.13f * i;
-            float up = Mathf.Lerp(raised[i], streaming[i], g.TailBack) - (i == 0 ? pelvis * 0.7f : 0f);
+            float up = Mathf.Lerp(raised[i], streaming[i], g.TailBack) - (i == 0 ? pelvis * 0.7f : 0f)
+                - g.Bounce * After(0.12f + 0.05f * i);
             float swing = g.TailSwing * (0.4f + 0.3f * i);
             Pose("tail." + i, Euler(
                 up + swing * g.TailBack * Wave(lag + 0.4f), swing * (1f - g.TailBack) * Wave(lag), 0f));
@@ -97,8 +113,14 @@ public partial class PaperCat
             : heel.Y + heelRadius * turn - turnedHeel.Y);
         var target = new Vector3(rest.X + (front ? g.Out.X : g.Out.Y) * sign, height, forward);
 
-        // The shoulder blade slides along the chest with its leg, as a cat's does; the hip hardly.
-        Move(upper, new(0f, 0f, (travel - (front ? g.Reach.X : g.Reach.Y)) * (front ? 0.22f : 0.08f)));
+
+        // The shoulder blade slides along the chest with its leg, as a cat's does, and rides up over the
+        // back while the leg carries the weight; the hip slides hardly, and rises a little.
+        float carry = phase < g.Duty
+            ? Mathf.Sin(Mathf.Pi * phase / g.Duty)
+            : -0.4f * Mathf.Sin(Mathf.Pi * (phase - g.Duty) / (1f - g.Duty));
+        Move(upper, new(0f, carry * (front ? g.Scapula : g.Hike),
+            (travel - (front ? g.Reach.X : g.Reach.Y)) * (front ? 0.22f : 0.08f)));
         var top = _skeleton.GetBoneGlobalPose(B(upper)).Origin / PaperMesh.Cm;
 
         // Two bones from the joint at the body to the paw: elbows bend back, knees forward.

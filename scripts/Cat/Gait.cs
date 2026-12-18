@@ -66,6 +66,18 @@ public readonly record struct Gait
     /// <summary>The tail swinging with the steps.</summary>
     public float TailSwing { get; init; }
 
+    /// <summary>How far a shoulder blade rises over the back while its leg carries the weight.</summary>
+    public float Scapula { get; init; }
+
+    /// <summary>How far a hip rises while its leg carries the weight.</summary>
+    public float Hike { get; init; }
+
+    /// <summary>The head's small nod with each step, a moment after the body's dip.</summary>
+    public float Nod { get; init; }
+
+    /// <summary>The tail's bounce with each step, later still.</summary>
+    public float Bounce { get; init; }
+
     /// <summary>0 standing still, 1 going: quiets the idle life.</summary>
     public float Going { get; init; }
 
@@ -82,16 +94,17 @@ public readonly record struct Gait
     {
         Rate = 1.55f, Duty = 0.64f, Lands = WalkOrder, Sweep = 3.2f, Reach = new(0.1f, 0.2f),
         Lift = new(1.1f, 0.8f), Out = new(-0.35f, -0.25f), Roll = new(26f, 36f),
-        Crouch = 0.3f, Bob = new(0.1f, 0f), Sway = 0.22f, Twist = 4f, Tip = 2.5f,
-        TailSwing = 6f, Going = 1f,
+        Crouch = 0.45f, Bob = new(0.12f, 0f), Sway = 0.22f, Twist = 4f, Tip = 2.5f,
+        Scapula = 0.4f, Hike = 0.2f, Nod = 2f, Bounce = 3f, TailSwing = 6f, Going = 1f,
     };
 
     /// <summary>Opposite legs together, with a little spring between one pair and the other.</summary>
     public static readonly Gait Trot = new()
     {
-        Rate = 2.6f, Duty = 0.45f, Lands = new(0f, 0.5f, 0.5f, 1f), Sweep = 3.6f, Reach = new(0.2f, 0.2f),
-        Lift = new(1.5f, 1.1f), Out = new(-0.2f, 0.1f), Roll = new(30f, 40f),
-        Crouch = 0.35f, Bob = new(0.32f, 0f), Sway = 0.05f, Twist = 3f, Tip = 1.5f,
+        Rate = 2.3f, Duty = 0.48f, Lands = new(0f, 0.5f, 0.5f, 1f), Sweep = 3.8f, Reach = new(0.2f, 0.2f),
+        Lift = new(1.4f, 1.1f), Out = new(-0.2f, 0.1f), Roll = new(30f, 40f),
+        Crouch = 0.45f, Bob = new(0.2f, 0f), Sway = 0.1f, Twist = 4.5f, Tip = 2f,
+        Scapula = 0.35f, Hike = 0.25f, Nod = 3.5f, Bounce = 6f,
         NeckDown = 3f, TailBack = 0.15f, TailSwing = 7f, Going = 1f,
     };
 
@@ -126,6 +139,10 @@ public readonly record struct Gait
         EarsBack = Mathf.Lerp(a.EarsBack, b.EarsBack, t),
         TailBack = Mathf.Lerp(a.TailBack, b.TailBack, t),
         TailSwing = Mathf.Lerp(a.TailSwing, b.TailSwing, t),
+        Scapula = Mathf.Lerp(a.Scapula, b.Scapula, t),
+        Hike = Mathf.Lerp(a.Hike, b.Hike, t),
+        Nod = Mathf.Lerp(a.Nod, b.Nod, t),
+        Bounce = Mathf.Lerp(a.Bounce, b.Bounce, t),
         Going = Mathf.Lerp(a.Going, b.Going, t),
     };
 }
