@@ -1,0 +1,93 @@
+using Godot;
+using Taken.Cat;
+
+namespace Taken.Game;
+
+/// <summary>
+/// The kitten as the player moves it. The stick (or the keys) says which way and how fast; the cat
+/// picks the gait, and the body is carried over the floor at exactly the speed its paws push it,
+/// so a planted paw never slides. Keys: walk; Shift runs, Ctrl trots. Stick: a little walks, more
+/// trots, all the way runs. Space (A) leaps, while running.
+/// </summary>
+public partial class CatController : CharacterBody3D
+{
+    /// <summary>The camera the controls are read against: forward is away from it.</summary>
+    public Node3D? View;
+
+    /// <summary>For checking without hands: a script of moves in place of the controls.</summary>
+    public System.Func<float, (Vector2 Way, int Rung, bool Leap)>? Driver;
+
+    public PaperCat Cat { get; private set; } = null!;
+
+    private int _rung; // the gait last asked for: 0 still, 1 walk, 2 trot, 3 run
+    private float _time;
+    private const float Gravity = 9.8f;
+
+    public override void _Ready()
+    {
+        Controls.Ensure();
+        Cat = new PaperCat { Name = "Cat" };
+        AddChild(Cat);
+        Cat.Transition(CatPose.Standing); // stands, in its pose, from the first frame
+
+        // A capsule lying along the body, from the chest to the haunches, its bottom at the paws.
+        AddChild(new CollisionShape3D
+        {
+            Shape = new CapsuleShape3D { Radius = 0.045f, Height = 0.17f },
+            Position = new Vector3(0f, 0.046f, 0.01f),
+            RotationDegrees = new Vector3(90f, 0f, 0f),
+        });
+        FloorSnapLength = 0.05f;
+        FloorMaxAngle = Mathf.DegToRad(40f);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        float dt = (float)delta;
+        _time += dt;
+        var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
+
+        // Which way, on the floor, from the camera's point of view.
+        var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
+        forward = new Vector3(forward.X, 0f, forward.Z).Normalized();
+        var right = forward.Cross(Vector3.Up);
+        var wanted = forward * way.Y + right * way.X;
+
+        if (rung != _rung)
+        {
+            _rung = rung;
+            Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run });
+        }
+        if (leap) Cat.Leap();
+
+        // Turning toward the way wanted, faster when slow: a cat turns on the spot more easily.
+        float speed = Cat.Speed;
+        if (wanted.LengthSquared() > 1e-4f && speed > 0.005f)
+        {
+            float target = Mathf.Atan2(wanted.X, wanted.Z); // the model faces +Z
+            float turn = Mathf.AngleDifference(Rotation.Y, target);
+            float rate = Mathf.Lerp(3.2f, 2.2f, Mathf.Clamp(speed / 0.45f, 0f, 1f));
+            Rotation = Rotation with { Y = Rotation.Y + Mathf.Clamp(turn, -rate * dt, rate * dt) };
+        }
+
+        var ahead = GlobalBasis.Z * speed;
+        float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
+        Velocity = new Vector3(ahead.X, fall, ahead.Z);
+        MoveAndSlide();
+    }
+
+    /// <summary>The controls: a way to go (x right, y forward), the gait for it, and a leap.</summary>
+    private static (Vector2 Way, int Rung, bool Leap) Read()
+    {
+        var keys = Input.GetVector(Controls.Left, Controls.Right, Controls.Back, Controls.Forward);
+        var stick = Input.GetVector(Controls.StickLeft, Controls.StickRight, Controls.StickBack, Controls.StickForward);
+        bool leap = Input.IsActionJustPressed(Controls.Leap);
+        bool run = Input.IsActionPressed(Controls.Run), trot = Input.IsActionPressed(Controls.Trot);
+        if (keys.LengthSquared() > 0.01f)
+            return (keys.Normalized(), run ? 3 : trot ? 2 : 1, leap);
+        float push = stick.Length();
+        if (push < 0.2f) return (Vector2.Zero, 0, leap);
+        int rung = run ? 3 : push < 0.6f ? 1 : push < 0.92f ? 2 : 3;
+        return (stick / push, rung, leap);
+    }
+}

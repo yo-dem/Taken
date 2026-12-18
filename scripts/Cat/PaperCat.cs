@@ -85,13 +85,7 @@ public partial class PaperCat : Node3D
         _skeleton.ResetBonePoses();
 
         _skin = skin;
-        var material = _material = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Roughness = 0.9f,
-            Metallic = 0f,
-        };
+        _material = new ShaderMaterial { Shader = new Shader { Code = PaperShader } };
         RebuildBody();
         RebuildHead();
     }
@@ -311,7 +305,25 @@ public partial class PaperCat : Node3D
 
     private MeshInstance3D? _head;
     private Skin _skin = null!;
-    private StandardMaterial3D _material = null!;
+    private ShaderMaterial _material = null!;
+
+    // The paper: each facet its own colour, given as sRGB. (Godot's own "vertex colour is sRGB" turns
+    // a skinned mesh black once it is away from the world's origin, so the conversion is done here.)
+    private const string PaperShader = """
+        shader_type spatial;
+        render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+        varying vec3 paper;
+        void vertex() {
+            vec3 c = COLOR.rgb;
+            paper = mix(pow((c + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+        }
+        void fragment() {
+            ALBEDO = paper;
+            METALLIC = 0.0;
+            SPECULAR = 0.5;
+            ROUGHNESS = 0.9;
+        }
+        """;
 
     /// <summary>Sculpts the body again from the current settings, now (about a second).</summary>
     public void RebuildBody() => ShowBody(SculptBody(Face, preview: false));

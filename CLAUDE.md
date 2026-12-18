@@ -13,7 +13,8 @@ code-driven skeleton with procedural animation. The user is a software engineer 
 ## Layout
 
 `project.godot`, `Taken.csproj` / `Taken.sln`; scenes in `scenes/`, C# in `scripts/` (namespace
-`Taken`), docs in Italian in `docs/`. Main scene: `scenes/main.tscn`.
+`Taken`), docs in Italian in `docs/`. Main scene: `scenes/test_room.tscn` (the cat in a grey room,
+`scripts/Game/`); the cat viewer is `scenes/cat_viewer.tscn`.
 
 ## Commands
 
@@ -27,7 +28,10 @@ dotnet build                                        # compile the C#
 <godot_console> --path . -e                         # open the editor
 ```
 
-Checking the cat (`scripts/Viewer/CatViewer.cs`), after `<godot_console> --path . --`: `shot=<png>`
+Checking the cat (`scripts/Viewer/CatViewer.cs`), after `<godot_console> --path . res://scenes/cat_viewer.tscn --`: `shot=<png>`
 saves a frame and quits, `pose=1..8` (standing, sitting, walk, trot, run, stretch, lick, look around; J leaps while running), `strip=8` puts moments of
 one step cycle in one picture (add `still=1`), `gaits=1` / `gestures=1` print how well the paws keep to the floor.
 Also run without `strip`/`gaits`, with the cycle running freely: some errors only show there.
+The room (`scripts/Game/TestRoom.cs`): `shot=<png> frames=<n>` as above, `drive=1` moves the cat by a
+fixed script (walk, run, leap, curve, stop) instead of the controls. The cat's material is a small
+shader: Godot's "vertex colour is sRGB" turns the skinned cat black away from the world's origin.

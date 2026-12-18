@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using Godot;
+using Taken.Tools;
+
+namespace Taken.Game;
+
+/// <summary>
+/// A grey room to try the cat in: a floor of 1 m blocks, walls round it, and a few blocks, columns
+/// and a low wall to go round. Built in code from boxes, each with its collision, on the 1 m grid.
+/// </summary>
+public partial class TestRoom : Node3D
+{
+    private const int Size = 12; // blocks a side
+
+    // Blocks inside the room: (x, z) of the corner on the grid, how high in blocks.
+    private static readonly (int X, int Z, int High)[] Blocks =
+    [
+        (3, 3, 1), (4, 3, 1), (3, 4, 2),          // a corner of fallen blocks
+        (8, 2, 3), (8, 8, 3), (2, 8, 3),          // columns
+        (6, 9, 1), (7, 9, 1), (8, 9, 1),          // a low wall
+        (9, 5, 1),
+    ];
+
+    private Label _hint = null!;
+    private CatController _player = null!;
+
+    public override void _Ready()
+    {
+        var environment = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color(0.07f, 0.07f, 0.09f),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.6f, 0.62f, 0.7f),
+            AmbientLightEnergy = 0.45f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic,
+            FogEnabled = true,
+            FogLightColor = new Color(0.12f, 0.12f, 0.15f),
+            FogDensity = 0.03f,
+        };
+        AddChild(new WorldEnvironment { Environment = environment });
+        var sun = new DirectionalLight3D
+        {
+            Name = "Sun",
+            RotationDegrees = new Vector3(-50f, 150f, 0f),
+            LightColor = new Color(1f, 0.95f, 0.88f),
+            LightEnergy = 1.0f,
+            ShadowEnabled = true,
+            // Shadows only near the camera, fine enough for a kitten 17 cm tall.
+            DirectionalShadowMaxDistance = 5f,
+            ShadowNormalBias = 1.5f,
+            ShadowBlur = 1.5f,
+        };
+        AddChild(sun);
+
+        // Floor, walls and blocks: each block a box of its own, two greys like a chessboard.
+        var light = Grey(0.55f);
+        var dark = Grey(0.47f);
+        for (int x = 0; x < Size; x++)
+            for (int z = 0; z < Size; z++)
+                Block(x, -1, z, (x + z) % 2 == 0 ? light : dark);
+        var wall = Grey(0.38f);
+        for (int i = -1; i <= Size; i++)
+            for (int y = 0; y < 2; y++)
+            {
+                Block(i, y, -1, wall);
+                Block(i, y, Size, wall);
+                if (i >= 0 && i < Size) { Block(-1, y, i, wall); Block(Size, y, i, wall); }
+            }
+        var stone = Grey(0.62f);
+        foreach (var (x, z, high) in Blocks)
+            for (int y = 0; y < high; y++) Block(x, y, z, stone);
+
+        _player = new CatController { Name = "Player", Position = new Vector3(Size / 2f, 0f, Size / 2f) };
+        AddChild(_player);
+        var view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi };
+        AddChild(view);
+        view.Ignore(_player);
+        _player.View = view;
+
+        var hud = new CanvasLayer();
+        _hint = new Label
+        {
+            Text = "WASD / levetta: muovi    Shift: corre    Ctrl: trotta    Spazio (A): salta mentre corre\n"
+                + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
+            Position = new Vector2(16f, 12f),
+            Modulate = new Color(0.75f, 0.75f, 0.75f),
+        };
+        _hint.AddThemeFontSizeOverride("font_size", 14);
+        hud.AddChild(_hint);
+        AddChild(hud);
+
+        // For checking from the command line: shot= saves a frame, drive= moves the cat by a script.
+        if (Shot.Args.ContainsKey("shot")) AddChild(new Shot { Name = "Shot" });
+        if (Shot.Args.ContainsKey("drive")) _player.Driver = Drive;
+        if (Shot.Args.ContainsKey("drive")) _hint.Visible = false;
+    }
+
+    // Walks off, runs a wide curve, leaps, slows down and stops.
+    private static (Vector2, int, bool) Drive(float t) => t switch
+    {
+        < 1f => (Vector2.Zero, 0, false),
+        < 4f => (new Vector2(0f, 1f), 1, false),
+        < 9f => (new Vector2(0f, 1f), 3, t is > 7f and < 7.05f),
+        < 13f => (new Vector2(0.7f, 0.7f).Normalized(), 3, false),
+        < 15f => (new Vector2(0.7f, 0.7f).Normalized(), 2, false),
+        _ => (Vector2.Zero, 0, false),
+    };
+
+    private static StandardMaterial3D Grey(float v) => new()
+    {
+        AlbedoColor = new Color(v, v, v * 1.03f),
+        Roughness = 1f,
+    };
+
+    private static readonly Dictionary<Material, BoxMesh> Meshes = [];
+
+    private void Block(int x, int y, int z, StandardMaterial3D material)
+    {
+        if (!Meshes.TryGetValue(material, out var mesh))
+            Meshes[material] = mesh = new BoxMesh { Size = Vector3.One, Material = material };
+        var body = new StaticBody3D { Position = new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) };
+        body.AddChild(new MeshInstance3D { Mesh = mesh });
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Vector3.One } });
+        AddChild(body);
+    }
+}

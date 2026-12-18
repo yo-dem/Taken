@@ -102,6 +102,9 @@ public partial class PaperCat
     /// <summary>How far the floor has gone by under the paws (cm), for a floor that moves with them.</summary>
     public float Travelled { get; private set; }
 
+    /// <summary>How fast the cat is going over the floor (metres a second): moved at this speed, its planted paws stay put.</summary>
+    public float Speed => _pose == CatPose.Standing ? _gait.Speed * PaperMesh.Cm : 0f;
+
     /// <summary>Moves the gait's numbers toward the wanted ones, and the step cycle on.</summary>
     private void StepGait(float dt)
     {
