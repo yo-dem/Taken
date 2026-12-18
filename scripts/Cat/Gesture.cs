@@ -53,9 +53,9 @@ public sealed class GestureKey(float at)
 /// <summary>
 /// Something the kitten does and then stops doing: moments in time, eased smoothly through, starting
 /// and ending at nothing, so it begins and finishes exactly in its pose (<see cref="Pose"/>, or the
-/// one it is in). A jump also says when the paws leave the floor, when they are back, and how high.
+/// one it is in).
 /// </summary>
-public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, float Takeoff = 0f, float Landing = 0f, float Height = 0f,
+public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
     float LoopFrom = 0f, float LoopTo = 0f, Vector3 MouthHold = default, float LickRate = 3.2f,
     float Stroke = 0f, float PawRub = 0f, float PawShift = 0f)
 {
@@ -95,14 +95,6 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, floa
         if (p0 is not { } a || p2 is not { } c) return 0f;
         float d0 = (p1 - a) / Mathf.Max(t1 - t0, 1e-4f), d1 = (c - p1) / Mathf.Max(t2 - t1, 1e-4f);
         return d0 * d1 <= 0f ? 0f : 2f * d0 * d1 / (d0 + d1);
-    }
-
-    /// <summary>How high the jump has carried the cat at a moment (cm).</summary>
-    public float Air(float t)
-    {
-        if (Height <= 0f || t <= Takeoff || t >= Landing) return 0f;
-        float s = (t - Takeoff) / (Landing - Takeoff);
-        return 4f * Height * s * (1f - s);
     }
 
     private const int LH = GestureKey.LeftHind, LF = GestureKey.LeftFront, RH = GestureKey.RightHind, RF = GestureKey.RightFront;
@@ -210,59 +202,6 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, floa
         LickRate: f["lickRate"], Stroke: stroke, PawRub: f["lickPawRub"], PawShift: f["lickPawShift"]);
     }
 
-    /// <summary>
-    /// A jump straight up: it crouches with the rump waggling, springs off the hind legs with the front
-    /// paws tucked, lands front paws first and sinks to soften it.
-    /// </summary>
-    public static readonly Gesture Jump = new("Salta", CatPose.Standing,
-    [
-        new(0f),
-        new(0.35f)
-        {
-            Lift = new(0f, -1.4f, -0.4f), Pelvis = new(-3f, 0f, 0f), Neck = new(4f, 0f, 0f), Head = new(-4f, 0f, 0f),
-            Tail = new(-15f, 0f, 0f), Ears = new(6f, 0f, 0f), Wiggle = 1f,
-        },
-        new(0.6f)
-        {
-            Lift = new(0f, -1.7f, -0.6f), Pelvis = new(-3f, 0f, 0f), Neck = new(5f, 0f, 0f), Head = new(-5f, 0f, 0f),
-            Tail = new(-15f, 0f, 0f), Ears = new(6f, 0f, 0f), Wiggle = 0.6f,
-        },
-        new(0.66f)
-        {
-            Lift = new(0f, -1.7f, -0.6f), Pelvis = new(-3f, 0f, 0f), Neck = new(5f, 0f, 0f), Head = new(-5f, 0f, 0f),
-            Tail = new(-15f, 0f, 0f), Ears = new(6f, 0f, 0f),
-        },
-        new(0.74f)
-        {
-            Lift = new(0f, 0.6f, 0.3f), Pelvis = new(-14f, 0f, 0f), Chest = new(-4f, 0f, 0f), Head = new(14f, 0f, 0f),
-            Tail = new(10f, 0f, 0f), Ears = new(-10f, 0f, 0f),
-            Paw = { [LF] = new(0f, 1.6f, 0.6f), [RF] = new(0f, 1.6f, 0.6f), [LH] = new(0f, 1.2f, 0.4f), [RH] = new(0f, 1.2f, 0.4f) },
-            Turn = { [LF] = new(45f, 0f, 0f), [RF] = new(45f, 0f, 0f), [LH] = new(55f, 0f, 0f), [RH] = new(55f, 0f, 0f) },
-        },
-        new(0.93f)
-        {
-            Lift = new(0f, 0.6f, 0f), Pelvis = new(-4f, 0f, 0f), Chest = new(2f, 0f, 0f), Head = new(6f, 0f, 0f),
-            Tail = new(20f, 0f, 0f), Ears = new(-15f, 0f, 0f),
-            Paw = { [LF] = new(0f, 1.5f, 0.9f), [RF] = new(0f, 1.5f, 0.9f), [LH] = new(0f, 1.4f, -1.2f), [RH] = new(0f, 1.4f, -1.2f) },
-            Turn = { [LF] = new(55f, 0f, 0f), [RF] = new(55f, 0f, 0f), [LH] = new(60f, 0f, 0f), [RH] = new(60f, 0f, 0f) },
-        },
-        new(1.08f)
-        {
-            Lift = new(0f, 0.2f, 0f), Pelvis = new(6f, 0f, 0f), Head = new(-4f, 0f, 0f), Tail = new(16f, 0f, 0f), Ears = new(-8f, 0f, 0f),
-            Paw = { [LF] = new(0f, 0.4f, 0.5f), [RF] = new(0f, 0.4f, 0.5f), [LH] = new(0f, 1.0f, -0.4f), [RH] = new(0f, 1.0f, -0.4f) },
-            Turn = { [LF] = new(-10f, 0f, 0f), [RF] = new(-10f, 0f, 0f), [LH] = new(30f, 0f, 0f), [RH] = new(30f, 0f, 0f) },
-        },
-        new(1.12f)
-        {
-            Pelvis = new(5f, 0f, 0f), Head = new(-3f, 0f, 0f), Tail = new(12f, 0f, 0f),
-            Paw = { [LH] = new(0f, 0.5f, -0.2f), [RH] = new(0f, 0.5f, -0.2f) },
-            Turn = { [LH] = new(15f, 0f, 0f), [RH] = new(15f, 0f, 0f) },
-        },
-        new(1.18f) { Lift = new(0f, -1.2f, 0f), Pelvis = new(3f, 0f, 0f), Neck = new(4f, 0f, 0f), Head = new(2f, 0f, 0f), Tail = new(6f, 0f, 0f) },
-        new(1.4f) { Lift = new(0f, -0.6f, 0f), Neck = new(2f, 0f, 0f) },
-        new(2.0f),
-    ], Takeoff: 0.74f, Landing: 1.12f, Height: 14f);
-
     /// <summary>It looks far to its left, then far to its right, then up for a moment, the ears turning first.</summary>
     public static readonly Gesture LookAround = new("Si guarda intorno", null,
     [
@@ -276,5 +215,5 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, floa
         new(4.0f),
     ]);
 
-    public static readonly Gesture[] All = [Stretch, Lick, Jump, LookAround];
+    public static readonly Gesture[] All = [Stretch, Lick, LookAround];
 }

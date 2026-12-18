@@ -93,7 +93,7 @@ public partial class PaperCat
     /// <summary>Moves the gait's numbers toward the wanted ones, and the step cycle on.</summary>
     private void StepGait(float dt)
     {
-        if (_plan.Count > 0 && _time >= _nextAt)
+        if (_plan.Count > 0 && _time >= _nextAt && !Leaping)
         {
             var next = Now(_plan.Dequeue());
             (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, next, 0f, 0.5f);
@@ -110,7 +110,9 @@ public partial class PaperCat
         if (_toGait.Rung == 2) _toGait = Trot();
         if (_fromGait.Rung == 2) _fromGait = Trot();
         _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
+        float before = _phase;
         _phase = HoldPhase ?? Mathf.PosMod(_phase + dt * _gait.Rate, 1f);
+        StepLeap(dt, before);
         Travelled += dt * _gait.Speed;
     }
 
@@ -157,16 +159,19 @@ public partial class PaperCat
                 up + swing * g.TailBack * Wave(lag + 0.4f), swing * (1f - g.TailBack) * Wave(lag), 0f));
         }
 
-        Leg(g, phase - g.Lands.X, front: false, "L", 1f);
-        Leg(g, phase - g.Lands.Y, front: true, "L", 1f);
-        Leg(g, phase - g.Lands.Z, front: false, "R", -1f);
-        Leg(g, phase - g.Lands.W, front: true, "R", -1f);
+        // A leap: the body flies, and the legs whose steps it skips swing long.
+        var leap = LeapShare();
+        if (leap is { } s) PoseLeap(s);
+        Leg(g, LeapPhase(g, g.Lands.X) ?? phase - g.Lands.X, front: false, "L", 1f, leap);
+        Leg(g, LeapPhase(g, g.Lands.Y) ?? phase - g.Lands.Y, front: true, "L", 1f, leap);
+        Leg(g, LeapPhase(g, g.Lands.Z) ?? phase - g.Lands.Z, front: false, "R", -1f, leap);
+        Leg(g, LeapPhase(g, g.Lands.W) ?? phase - g.Lands.W, front: true, "R", -1f, leap);
     }
 
     /// <summary>The longest a leg's bones were stretched to reach the floor (1: not at all), for checking.</summary>
     private float _stretch;
 
-    private void Leg(in Gait g, float phase, bool front, string side, float sign)
+    private void Leg(in Gait g, float phase, bool front, string side, float sign, float? leap = null)
     {
         phase = Mathf.PosMod(phase, 1f);
         string upper = (front ? "arm." : "thigh.") + side, lower = (front ? "forearm." : "shin.") + side;
@@ -189,6 +194,7 @@ public partial class PaperCat
             ? toes.Y + toeRadius * turn - turnedToes.Y
             : heel.Y + heelRadius * turn - turnedHeel.Y);
         var target = new Vector3(rest.X + (front ? g.Out.X : g.Out.Y) * sign, height, forward);
+        if (leap is { } s) target += LeapPaw(s, front);
 
 
         // The shoulder blade slides along the chest with its leg, as a cat's does, and rides up over the

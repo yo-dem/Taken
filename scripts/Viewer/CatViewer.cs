@@ -23,7 +23,6 @@ public partial class CatViewer : Node3D
         ("Corre", CatPose.Standing, Gait.Run, null),
         ("Si stiracchia", CatPose.Standing, null, Gesture.Stretch),
         ("Si lecca", CatPose.Sitting, null, Gesture.Lick),
-        ("Salta", CatPose.Standing, null, Gesture.Jump),
         ("Si guarda intorno", CatPose.Standing, null, Gesture.LookAround),
     ];
 
@@ -113,7 +112,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, TrotEdited = EditTrot, LickEdited = EditLick });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, TrotEdited = EditTrot, LickEdited = EditLick, LeapEdited = EditLeap });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
@@ -169,6 +168,12 @@ public partial class CatViewer : Node3D
                 ShowKeys();
                 return;
             }
+            if (key.Keycode == Key.J)
+            {
+                // J: a leap, while running.
+                _cat.Leap();
+                return;
+            }
             int n = (int)key.Keycode - (int)Key.Key1;
             if (n >= 0 && n < Actions.Length && !(Actions[n].Gesture is not null && _cat.Gesturing))
             {
@@ -185,6 +190,14 @@ public partial class CatViewer : Node3D
         if (_pose == trot) return;
         _pose = trot;
         ShowPose();
+    }
+
+    /// <summary>A slider of the leap moved: the cat runs, and leaps again and again while the sliders move.</summary>
+    private void EditLeap()
+    {
+        _pose = System.Array.FindIndex(Actions, a => a.Gait == Gait.Run);
+        _cat.TuneLeap();
+        ShowKeys();
     }
 
     /// <summary>A slider of the lick moved: the cat licks, and keeps licking while the sliders move.</summary>
@@ -245,6 +258,7 @@ public partial class CatViewer : Node3D
             if (i > 0) keys.Append("     ");
             keys.Append(i == _pose ? $"[{i + 1}  {Actions[i].Name}]" : $"{i + 1}  {Actions[i].Name}");
         }
+        if (Actions[_pose].Gait == Gait.Run) keys.Append("     J  Salta");
         keys.Append(_slow ? "     [L  Lento]" : "     L  Lento").Append("     P  Pavimento");
         _label.Text = keys.ToString();
     }

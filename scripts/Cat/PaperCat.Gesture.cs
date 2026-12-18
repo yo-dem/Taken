@@ -75,11 +75,10 @@ public partial class PaperCat
         var k = g.At(t);
         var home = new (Vector3 At, Quaternion Turn)[4];
         ReadPaws(home);
-        float air = g.Air(t);
 
         // The body, from the hips up.
         int hips = B("hips");
-        _skeleton.SetBonePosePosition(hips, _skeleton.GetBonePosePosition(hips) + (k.Lift + Vector3.Up * air) * PaperMesh.Cm);
+        _skeleton.SetBonePosePosition(hips, _skeleton.GetBonePosePosition(hips) + k.Lift * PaperMesh.Cm);
         float wiggle = k.Wiggle * Mathf.Sin(t * Mathf.Tau * 4.5f);
         float lick = k.Lick * Mathf.Sin(t * Mathf.Tau * g.LickRate);
         Bend("hips", k.Pelvis + new Vector3(0f, 7f * wiggle, 0f));
@@ -105,7 +104,7 @@ public partial class PaperCat
 
         for (int i = 0; i < 4; i++)
         {
-            var target = home[i].At + (k.Paw[i] + Vector3.Up * air) * PaperMesh.Cm;
+            var target = home[i].At + k.Paw[i] * PaperMesh.Cm;
             target = target.Lerp(atMouth + k.Paw[i] * PaperMesh.Cm, k.Mouth[i]);
             var turn = Quaternion.FromEuler(k.Turn[i] * (Mathf.Pi / 180f)) * home[i].Turn;
             PlacePaw(i, target, turn.Normalized());

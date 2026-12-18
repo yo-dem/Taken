@@ -15,7 +15,7 @@ public sealed class Face
     /// <summary>One slider. <c>Body</c>: it shapes the sculpted body, which takes a moment to rebuild.
     /// <c>Pose</c>: it bends the sitting pose. <c>Trot</c>: it shapes the trot, live.</summary>
     public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default,
-        bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false);
+        bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false, bool Leap = false);
 
     public static readonly Setting[] Settings =
     [
@@ -108,6 +108,14 @@ public sealed class Face
         new("trotRoll", "Zampette: quanto si piegano in aria", 5f, 70f, 15.68f, Trot: true),
         new("trotBounce", "Coda: rimbalzo", 0f, 14f, 0f, Trot: true),
         new("trotTailSwing", "Coda: oscilla di lato", 0f, 16f, 0f, Trot: true),
+
+        new("leapHeight", "Altezza (cm)", 2f, 20f, 9f, Leap: true),
+        new("leapPitch", "Corpo: su col muso, poi giù (gradi)", 0f, 25f, 10f, Leap: true),
+        new("leapHead", "Testa: resta dritta (quota)", 0f, 1f, 0.6f, Leap: true),
+        new("leapFront", "Zampe davanti: si allungano verso l'atterraggio (cm)", 0f, 2f, 1.5f, Leap: true),
+        new("leapHind", "Zampe dietro: si allungano indietro (cm)", 0f, 3f, 1.5f, Leap: true),
+        new("leapTuck", "Zampe: raccolte in aria (cm)", 0f, 3f, 1f, Leap: true),
+        new("leapTail", "Coda: si alza (gradi)", -10f, 30f, 10f, Leap: true),
 
         new("lickPawSide", "Zampa: di lato (+ verso la sua sinistra)", -2f, 2f, -0.57f, Lick: true),
         new("lickPawUp", "Zampa: altezza rispetto alla bocca", -2f, 2.5f, 0.3f, Lick: true),
