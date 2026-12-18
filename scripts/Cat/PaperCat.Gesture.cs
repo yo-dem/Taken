@@ -85,7 +85,10 @@ public partial class PaperCat
         Bend("hips", k.Pelvis + new Vector3(0f, 7f * wiggle, 0f));
         Bend("spine", k.Chest + new Vector3(0f, -4f * wiggle, 0f));
         Bend("neck", k.Neck);
-        Bend("head", k.Head + new Vector3(lick, 0f, 0f));
+        Bend("head", k.Head);
+        // The paw is held at the mouth as the head is between strokes: the head's stroke goes over it.
+        var head = _skeleton.GetBoneGlobalPose(B("head"));
+        Bend("head", new Vector3(lick, 0f, 0f));
         for (int i = 0; i < 4; i++) Bend("tail." + i, k.Tail * 0.25f + new Vector3(0f, -5f * wiggle, 0f));
         foreach (var (ear, sign) in new[] { ("ear.L", 1f), ("ear.R", -1f) })
         {
@@ -94,9 +97,11 @@ public partial class PaperCat
         }
 
         // The mouth, for a paw brought to it: the paw held a little in front, the pad toward the face.
-        var head = _skeleton.GetBoneGlobalPose(B("head"));
         var mouth = HeadCentre + new Vector3(0f, Face["noseHeight"] - 1.1f, Face["faceDepth"] * 0.95f + Face["muzzle"] * 0.7f);
-        var atMouth = head * ((mouth - HeadRest + g.MouthHold) * PaperMesh.Cm);
+        // Its own stroke, up and down along the face, a little behind the head's: tongue on paw.
+        float rubbing = g.Stroke > 0f ? k.Lick / g.Stroke : 0f;
+        float rub = g.PawRub * rubbing * Mathf.Sin(t * Mathf.Tau * g.LickRate - Mathf.DegToRad(g.PawShift));
+        var atMouth = head * ((mouth - HeadRest + g.MouthHold + new Vector3(0f, rub, 0f)) * PaperMesh.Cm);
 
         for (int i = 0; i < 4; i++)
         {

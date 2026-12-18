@@ -56,10 +56,13 @@ public sealed class GestureKey(float at)
 /// one it is in). A jump also says when the paws leave the floor, when they are back, and how high.
 /// </summary>
 public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, float Takeoff = 0f, float Landing = 0f, float Height = 0f,
-    float LoopFrom = 0f, float LoopTo = 0f, Vector3 MouthHold = default, float LickRate = 3.2f)
+    float LoopFrom = 0f, float LoopTo = 0f, Vector3 MouthHold = default, float LickRate = 3.2f,
+    float Stroke = 0f, float PawRub = 0f, float PawShift = 0f)
 {
     // LoopFrom, LoopTo: the stretch of time it can go round in while being tuned. MouthHold: where a paw
     // brought to the mouth is held, from the mouth (cm, head's axes). LickRate: licks a second.
+    // Stroke: the head's licking stroke (degrees); PawRub, PawShift: the paw's own stroke up and down
+    // (cm) and how far it runs behind the head's (degrees), so the tongue rubs the paw.
 
     public float Length => Keys[^1].At;
 
@@ -204,7 +207,7 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, floa
             new(down2) { Head = new(down / 16f, 0f, 0f) },
             new(done),
         ], LoopFrom: start, LoopTo: end, MouthHold: new(f["lickPawSide"], f["lickPawUp"], f["lickPawAhead"]),
-        LickRate: f["lickRate"]);
+        LickRate: f["lickRate"], Stroke: stroke, PawRub: f["lickPawRub"], PawShift: f["lickPawShift"]);
     }
 
     /// <summary>
