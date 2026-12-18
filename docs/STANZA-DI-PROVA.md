@@ -33,6 +33,8 @@ Le direzioni sono quelle della telecamera: avanti è "via da me".
 
 ## Cosa manca ancora
 
-- **Curve**: girando, il corpo ruota tutto insieme e le zampe appoggiate scivolano un poco di lato.
+- **Curve strette**: in curva le zampe appoggiate restano al loro posto finché possono (fino a 1 cm),
+  poi ruotano un poco su se stesse; petto, collo e testa si piegano dentro la curva
+  (`scripts/Cat/PaperCat.Turn.cs`). Nelle curve molto strette al passo le gambe si allungano appena.
 - **Salire**: niente gradini o blocchi su cui saltare; il salto c'è solo in corsa, in piano.
 - **Attesa**: da fermo il gatto respira e si guarda intorno, ma non fa ancora i gesti da solo.

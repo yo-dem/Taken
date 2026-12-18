@@ -104,6 +104,8 @@ public partial class TestRoom : Node3D
         < 9f => (new Vector2(0f, 1f), 3, t is > 7f and < 7.05f),
         < 13f => (new Vector2(0.7f, 0.7f).Normalized(), 3, false),
         < 15f => (new Vector2(0.7f, 0.7f).Normalized(), 2, false),
+        < 20f => (new Vector2(Mathf.Sin(t * 1.2f), Mathf.Cos(t * 1.2f)), 1, false), // round and round, walking
+        < 25f => (new Vector2(Mathf.Sin(t * 1.5f), Mathf.Cos(t * 1.5f)), 3, false), // and running
         _ => (Vector2.Zero, 0, false),
     };
 

@@ -128,6 +128,7 @@ public partial class PaperCat
         float before = _phase;
         _phase = HoldPhase ?? Mathf.PosMod(_phase + dt * _gait.Rate, 1f);
         StepLeap(dt, before);
+        StepTurn(dt);
         Travelled += dt * _gait.Speed;
     }
 
@@ -149,7 +150,8 @@ public partial class PaperCat
         float sway = -g.Sway * Wave(g.Lands.X - (1f - g.Duty) * 0.5f); // away from the lifted hind leg
         Move("hips", new(sway, bob - g.Crouch, 0f));
         Pose("hips", Euler(pelvis, twistHips, tip));
-        Pose("spine", Euler(chest - pelvis, twistChest - twistHips, -tip * 1.4f));
+        float bend = CurveBend; // into a curve: the chest, the neck and the head turn its way
+        Pose("spine", Euler(chest - pelvis, twistChest - twistHips + bend, -tip * 1.4f));
 
         // The head keeps looking ahead, whatever the body does under it.
         // Twice a cycle, lowest a share `late` of a cycle after the body's own dip: what hangs on the
@@ -157,8 +159,8 @@ public partial class PaperCat
         float dip = g.Duty * 0.5f;
         float After(float late) => Mathf.Cos((phase - dip - late) * 2f * Mathf.Tau);
         float nod = g.Nod * After(0.07f);
-        Pose("neck", Euler(g.NeckDown - chest * 0.4f + nod, -twistChest * 0.5f, tip * 0.2f));
-        Pose("head", Euler(-4f - g.NeckDown - chest * 0.6f - nod * 0.5f, -twistChest * 0.5f, tip * 0.2f));
+        Pose("neck", Euler(g.NeckDown - chest * 0.4f + nod, -twistChest * 0.5f + bend, tip * 0.2f));
+        Pose("head", Euler(-4f - g.NeckDown - chest * 0.6f - nod * 0.5f, -twistChest * 0.5f + bend * 1.5f, tip * 0.2f));
         float flop = g.Nod * 1.2f * After(0.12f);
         foreach (var ear in new[] { "ear.L", "ear.R" }) Pose(ear, Euler(-g.EarsBack + flop, 0f, 0f));
 
@@ -213,6 +215,9 @@ public partial class PaperCat
             ? toes.Y + toeRadius * turn - turnedToes.Y
             : heel.Y + heelRadius * turn - turnedHeel.Y);
         var target = new Vector3(rest.X + (front ? g.Out.X : g.Out.Y) * sign, height, forward);
+        int leg = (front ? 1 : 0) + (sign < 0f ? 2 : 0);
+        _pawWas[leg] = target;
+        target += _slip[leg]; // turning: where the turn has left it
         if (leap is { } s) target += LeapPaw(s, front);
 
 
