@@ -55,8 +55,12 @@ public sealed class GestureKey(float at)
 /// and ending at nothing, so it begins and finishes exactly in its pose (<see cref="Pose"/>, or the
 /// one it is in). A jump also says when the paws leave the floor, when they are back, and how high.
 /// </summary>
-public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, float Takeoff = 0f, float Landing = 0f, float Height = 0f)
+public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, float Takeoff = 0f, float Landing = 0f, float Height = 0f,
+    float LoopFrom = 0f, float LoopTo = 0f, Vector3 MouthHold = default, float LickRate = 3.2f)
 {
+    // LoopFrom, LoopTo: the stretch of time it can go round in while being tuned. MouthHold: where a paw
+    // brought to the mouth is held, from the mouth (cm, head's axes). LickRate: licks a second.
+
     public float Length => Keys[^1].At;
 
     /// <summary>The gesture at a moment: between two keys a smooth curve that never overshoots them.</summary>
@@ -147,43 +151,61 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys, floa
         new(5.6f),
     ]);
 
-    /// <summary>Sitting, it lifts the right front paw to its mouth, licks it with the eyes shut, and puts it down.</summary>
-    public static readonly Gesture Lick = new("Si lecca", CatPose.Sitting,
-    [
-        new(0f),
-        new(0.35f)
-        {
-            Head = new(6f, -6f, 3f), Neck = new(2f, -3f, 0f), Shut = 0.2f,
-            Paw = { [RF] = new(0f, 0.6f, 1.2f) }, Turn = { [RF] = new(40f, 0f, 0f) }, Mouth = { [RF] = 0.45f },
-        },
-        new(0.75f)
-        {
-            Head = new(16f, -14f, 8f), Neck = new(6f, -6f, 0f), Chest = new(0f, 0f, -2f), Shut = 0.7f,
-            Turn = { [RF] = new(95f, 15f, 0f) }, Mouth = { [RF] = 1f },
-        },
-        new(1.0f)
-        {
-            Head = new(16f, -14f, 8f), Neck = new(6f, -6f, 0f), Chest = new(0f, 0f, -2f), Shut = 0.92f, Lick = 1f,
-            Turn = { [RF] = new(95f, 15f, 0f) }, Mouth = { [RF] = 1f },
-        },
-        new(3.6f)
-        {
-            Head = new(18f, -14f, 8f), Neck = new(6f, -6f, 0f), Chest = new(0f, 0f, -2f), Shut = 0.92f, Lick = 1f,
-            Turn = { [RF] = new(95f, 15f, 0f) }, Mouth = { [RF] = 1f },
-        },
-        new(3.9f)
-        {
-            Head = new(12f, -12f, 6f), Neck = new(5f, -5f, 0f), Chest = new(0f, 0f, -2f), Shut = 0.5f,
-            Turn = { [RF] = new(95f, 15f, 0f) }, Mouth = { [RF] = 1f },
-        },
-        new(4.4f)
-        {
-            Head = new(4f, -4f, 2f), Neck = new(2f, -2f, 0f),
-            Paw = { [RF] = new(0f, 0.6f, 1.2f) }, Turn = { [RF] = new(40f, 0f, 0f) }, Mouth = { [RF] = 0.45f },
-        },
-        new(4.8f) { Head = new(1f, 0f, 0f) },
-        new(5.2f),
-    ]);
+    /// <summary>
+    /// Sitting, it lifts the right front paw to its mouth, licks it with the eyes shut, and puts it
+    /// down. Shaped by the lick's sliders; this one, with their defaults, names the gesture.
+    /// </summary>
+    public static readonly Gesture Lick = LickOf(new Face());
+
+    /// <summary>The lick as the settings have it.</summary>
+    public static Gesture LickOf(Face f)
+    {
+        float down = f["lickHeadDown"], turn = f["lickHeadTurn"], tilt = f["lickHeadTilt"], neck = f["lickNeck"];
+        float bend = f["lickPawBend"], twist = f["lickPawTurn"], lean = f["lickLean"], eyes = f["lickEyes"];
+        float raise = f["lickRaise"], licking = f["lickLength"], stroke = f["lickStroke"];
+        var arcPaw = new Vector3(0f, 0.6f, 1.2f); // on the way up and down, the paw passes ahead of the chest
+        var arcTurn = new Vector3(bend * 0.42f, 0f, 0f);
+        var atMouth = new Vector3(bend, twist, 0f);
+        Vector3 Head(float share) => new(down * share, -turn * share, tilt * share);
+        Vector3 Neck(float share) => new(neck * share, -turn * 0.43f * share, 0f);
+        var chest = new Vector3(0f, 0f, lean);
+
+        float up = raise, start = up + 0.25f, end = start + licking, after = end + 0.3f;
+        float back = after + 0.5f, down2 = back + 0.4f, done = down2 + 0.4f;
+        return new("Si lecca", CatPose.Sitting,
+        [
+            new(0f),
+            new(up * 0.47f)
+            {
+                Head = Head(0.375f), Neck = Neck(0.33f), Shut = eyes * 0.22f,
+                Paw = { [RF] = arcPaw }, Turn = { [RF] = arcTurn }, Mouth = { [RF] = 0.45f },
+            },
+            new(up) { Head = Head(1f), Neck = Neck(1f), Chest = chest, Shut = eyes * 0.76f, Turn = { [RF] = atMouth }, Mouth = { [RF] = 1f } },
+            new(start)
+            {
+                Head = Head(1f), Neck = Neck(1f), Chest = chest, Shut = eyes, Lick = stroke,
+                Turn = { [RF] = atMouth }, Mouth = { [RF] = 1f },
+            },
+            new(end)
+            {
+                Head = Head(1f), Neck = Neck(1f), Chest = chest, Shut = eyes, Lick = stroke,
+                Turn = { [RF] = atMouth }, Mouth = { [RF] = 1f },
+            },
+            new(after)
+            {
+                Head = Head(0.75f), Neck = Neck(0.83f), Chest = chest, Shut = eyes * 0.54f,
+                Turn = { [RF] = atMouth }, Mouth = { [RF] = 1f },
+            },
+            new(back)
+            {
+                Head = Head(0.25f), Neck = Neck(0.33f),
+                Paw = { [RF] = arcPaw }, Turn = { [RF] = arcTurn }, Mouth = { [RF] = 0.45f },
+            },
+            new(down2) { Head = new(down / 16f, 0f, 0f) },
+            new(done),
+        ], LoopFrom: start, LoopTo: end, MouthHold: new(f["lickPawSide"], f["lickPawUp"], f["lickPawAhead"]),
+        LickRate: f["lickRate"]);
+    }
 
     /// <summary>
     /// A jump straight up: it crouches with the rump waggling, springs off the hind legs with the front

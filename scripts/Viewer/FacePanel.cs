@@ -37,11 +37,13 @@ public partial class FacePanel : PanelContainer
         list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento", 12));
         Section(list, "Trotto  (lo mostra mentre trotta)", s => s.Trot);
         list.AddChild(Reset("Valori iniziali del trotto", s => s.Trot));
+        Section(list, "Si lecca  (continua finché regoli)", s => s.Lick);
+        list.AddChild(Reset("Valori iniziali della leccata", s => s.Lick));
         Section(list, "Posa seduta", s => s.Pose);
         list.AddChild(Reset("Valori iniziali della posa", s => s.Pose));
-        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot);
+        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
-        list.AddChild(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot));
+        list.AddChild(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick));
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
     }
@@ -51,6 +53,9 @@ public partial class FacePanel : PanelContainer
 
     /// <summary>Called when a slider of the trot moves, for the viewer to make the cat trot.</summary>
     public System.Action? TrotEdited;
+
+    /// <summary>Called when a slider of the lick moves, for the viewer to make the cat lick.</summary>
+    public System.Action? LickEdited;
 
     private void Section(VBoxContainer list, string title, System.Func<Face.Setting, bool> belongs)
     {
@@ -77,6 +82,7 @@ public partial class FacePanel : PanelContainer
                 _cat.Face.Save();
                 if (setting.Pose) PoseEdited?.Invoke();
                 else if (setting.Trot) TrotEdited?.Invoke(); // the cat reads it every frame
+                else if (setting.Lick) LickEdited?.Invoke();
                 else if (setting.Body)
                 {
                     _cat.RequestBody(preview: true); // coarse, at once, in the background
@@ -99,6 +105,7 @@ public partial class FacePanel : PanelContainer
             var first = System.Array.Find(Face.Settings, s => which(s));
             if (first.Pose) PoseEdited?.Invoke();
             else if (first.Trot) TrotEdited?.Invoke();
+            else if (first.Lick) LickEdited?.Invoke();
             else
             {
                 _cat.RebuildHead();

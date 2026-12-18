@@ -15,7 +15,7 @@ public sealed class Face
     /// <summary>One slider. <c>Body</c>: it shapes the sculpted body, which takes a moment to rebuild.
     /// <c>Pose</c>: it bends the sitting pose. <c>Trot</c>: it shapes the trot, live.</summary>
     public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default,
-        bool Body = false, bool Pose = false, bool Trot = false);
+        bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false);
 
     public static readonly Setting[] Settings =
     [
@@ -108,6 +108,22 @@ public sealed class Face
         new("trotRoll", "Zampette: quanto si piegano in aria", 5f, 70f, 15.68f, Trot: true),
         new("trotBounce", "Coda: rimbalzo", 0f, 14f, 0f, Trot: true),
         new("trotTailSwing", "Coda: oscilla di lato", 0f, 16f, 0f, Trot: true),
+
+        new("lickPawSide", "Zampa: di lato (+ verso la sua sinistra)", -2f, 2f, -0.3f, Lick: true),
+        new("lickPawUp", "Zampa: altezza rispetto alla bocca", -2f, 2.5f, 0.6f, Lick: true),
+        new("lickPawAhead", "Zampa: distanza davanti alla bocca", -0.5f, 3f, 1f, Lick: true),
+        new("lickPawBend", "Zampa: piega del polso", 0f, 150f, 95f, Lick: true),
+        new("lickPawTurn", "Zampa: girata verso il muso", -45f, 60f, 15f, Lick: true),
+        new("lickHeadDown", "Testa: quanto si china", -10f, 40f, 16f, Lick: true),
+        new("lickHeadTurn", "Testa: girata verso la zampa", -10f, 45f, 14f, Lick: true),
+        new("lickHeadTilt", "Testa: inclinata di lato", -25f, 25f, 8f, Lick: true),
+        new("lickNeck", "Collo: in avanti", -10f, 25f, 6f, Lick: true),
+        new("lickLean", "Corpo: si piega di lato", -8f, 8f, -2f, Lick: true),
+        new("lickStroke", "Leccate: ampiezza", 0f, 16f, 6f, Lick: true),
+        new("lickRate", "Leccate al secondo", 1f, 6f, 3.2f, Lick: true),
+        new("lickLength", "Leccate: quanto durano (secondi)", 0.5f, 6f, 2.6f, Lick: true),
+        new("lickRaise", "Zampa alla bocca: quanto ci mette (secondi)", 0.3f, 1.5f, 0.75f, Lick: true),
+        new("lickEyes", "Occhi: quanto chiusi", 0f, 1f, 0.92f, Lick: true),
     ];
 
     private readonly Dictionary<string, float> _values = [];

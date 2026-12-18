@@ -38,16 +38,36 @@ public partial class PaperCat
     private void StepGesture(float dt)
     {
         _gestureShut = 0f;
+        _tuning = Mathf.Max(0f, _tuning - dt);
         if (_waiting is not null && _blend >= 1f && !OnTheWay && _gait.Going <= 0f)
             (_gesture, _waiting, _gestureTime) = (_waiting, null, 0f);
         if (_gesture is null) return;
-        _gestureTime = HoldGesture is { } hold ? hold * _gesture.Length : _gestureTime + dt;
-        if (_gestureTime >= _gesture.Length && HoldGesture is null)
+        var g = Now(_gesture);
+        _gestureTime = HoldGesture is { } hold ? hold * g.Length : _gestureTime + dt;
+        // Being tuned: it goes round the middle of the gesture instead of finishing it.
+        if (_tuning > 0f && g.LoopTo > g.LoopFrom && _gestureTime > g.LoopTo)
+            _gestureTime = g.LoopFrom + (_gestureTime - g.LoopTo);
+        if (_gestureTime >= g.Length && HoldGesture is null)
         {
             _gesture = null;
             return;
         }
-        PoseGesture(_gesture, _gestureTime);
+        PoseGesture(g, _gestureTime);
+    }
+
+    /// <summary>A gesture as it is now: the lick is read from its sliders, the others are fixed.</summary>
+    private Gesture Now(Gesture g) => ReferenceEquals(g, Gesture.Lick) ? Gesture.LickOf(Face) : g;
+
+    private float _tuning;
+
+    /// <summary>
+    /// A slider of the lick moved: lick (sitting down first if need be), and keep licking while the
+    /// sliders keep moving.
+    /// </summary>
+    public void TuneLick()
+    {
+        _tuning = 1.5f;
+        if (!Gesturing) Play(Gesture.Lick);
     }
 
     private void PoseGesture(Gesture g, float t)
@@ -61,11 +81,11 @@ public partial class PaperCat
         int hips = B("hips");
         _skeleton.SetBonePosePosition(hips, _skeleton.GetBonePosePosition(hips) + (k.Lift + Vector3.Up * air) * PaperMesh.Cm);
         float wiggle = k.Wiggle * Mathf.Sin(t * Mathf.Tau * 4.5f);
-        float lick = k.Lick * Mathf.Sin(t * Mathf.Tau * 3.2f);
+        float lick = k.Lick * Mathf.Sin(t * Mathf.Tau * g.LickRate);
         Bend("hips", k.Pelvis + new Vector3(0f, 7f * wiggle, 0f));
         Bend("spine", k.Chest + new Vector3(0f, -4f * wiggle, 0f));
         Bend("neck", k.Neck);
-        Bend("head", k.Head + new Vector3(6f * lick, 0f, 0f));
+        Bend("head", k.Head + new Vector3(lick, 0f, 0f));
         for (int i = 0; i < 4; i++) Bend("tail." + i, k.Tail * 0.25f + new Vector3(0f, -5f * wiggle, 0f));
         foreach (var (ear, sign) in new[] { ("ear.L", 1f), ("ear.R", -1f) })
         {
@@ -76,7 +96,7 @@ public partial class PaperCat
         // The mouth, for a paw brought to it: the paw held a little in front, the pad toward the face.
         var head = _skeleton.GetBoneGlobalPose(B("head"));
         var mouth = HeadCentre + new Vector3(0f, Face["noseHeight"] - 1.1f, Face["faceDepth"] * 0.95f + Face["muzzle"] * 0.7f);
-        var atMouth = head * ((mouth - HeadRest + new Vector3(-0.3f, 0.6f, 1.0f)) * PaperMesh.Cm);
+        var atMouth = head * ((mouth - HeadRest + g.MouthHold) * PaperMesh.Cm);
 
         for (int i = 0; i < 4; i++)
         {
