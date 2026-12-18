@@ -45,14 +45,15 @@ public partial class PaperCat
 
     /// <summary>
     /// The gaits to go through from one to another, the last being the one wanted. Slowing down, every
-    /// one between; from standing still into a run, a trot first (no walk).
+    /// one between; between standing still and a run, a walk (no trot).
     /// </summary>
     private System.Collections.Generic.List<Gait> Way(Gait from, Gait to)
     {
         to = Now(to);
         int a = Rung(from), b = Rung(to);
         if (a == b) return to == from ? [] : [to];
-        if (a == 0 && b == 3) return [Step(2), Gait.Run];
+        if (a == 0 && b == 3) return [Gait.Walk, Gait.Run];
+        if (a == 3 && b == 0) return [Gait.Walk, Gait.Still];
         var way = new System.Collections.Generic.List<Gait>();
         for (int r = a + System.Math.Sign(b - a); ; r += System.Math.Sign(b - a))
         {

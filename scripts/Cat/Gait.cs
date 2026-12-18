@@ -104,11 +104,11 @@ public readonly record struct Gait
     /// <summary>Opposite legs together, with a little spring between one pair and the other.</summary>
     public static readonly Gait Trot = new()
     {
-        Rung = 2, Rate = 2.3f, Duty = 0.48f, Lands = new(0f, 0.54f, 0.5f, 1.04f), Sweep = 3.8f, Reach = new(0.2f, 0.2f),
-        Lift = new(1.4f, 1.1f), Out = new(-0.2f, 0.1f), Roll = new(30f, 40f),
-        Crouch = 0.45f, Bob = new(0.2f, 0f), Sway = 0.1f, Twist = 4.5f, Tip = 2f,
-        Scapula = 0.35f, Hike = 0.25f, Nod = 3.5f, Bounce = 6f,
-        NeckDown = 3f, TailBack = 0.15f, TailSwing = 7f, Going = 1f,
+        Rung = 2, Rate = 2.34f, Duty = 0.35f, Lands = new(0f, 0.54f, 0.5f, 1.04f), Sweep = 3.8f, Reach = new(0.2f, 0.2f),
+        Lift = new(1.4f, 1.092f), Out = new(-0.2f, 0.1f), Roll = new(11.76f, 15.68f),
+        Crouch = 0.45f, Bob = new(0.22f, 0f), Sway = 0.1f, Twist = 12f, Tip = 3f,
+        Scapula = 0.35f, Hike = 0.21f, Nod = 3.5f, Bounce = 0f,
+        NeckDown = 10.55f, TailBack = 0.15f, TailSwing = 0f, Going = 1f,
     };
 
     /// <summary>A bounding gallop: the hind legs push almost together, the front ones catch, the back works like a spring.</summary>
