@@ -106,6 +106,7 @@ public sealed record CatPose(
                 ["hips"] = new(pelvis, 0f, 0f),
                 ["spine"] = new(bend, 0f, 0f),
                 ["neck"] = new(neck + nape, 0f, 0f),
+                ["throat"] = new(-nape, 0f, 0f), // the throat stays where the neck alone would put it
                 ["head"] = new(-chest - neck - nape - f["sitHead"], 0f, 0f), // looks ahead whatever the back does
             },
             offsets, level);

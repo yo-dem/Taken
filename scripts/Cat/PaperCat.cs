@@ -32,6 +32,7 @@ public partial class PaperCat : Node3D
         ("spine", "hips", new(0f, 6.8f, -0.8f)),
         ("belly", "spine", new(0f, 3.0f, 0f)), // the belly's underside, drawn in when the cat sits
         ("neck", "spine", new(0f, 8.0f, 3.6f)),
+        ("throat", "neck", new(0f, 8.0f, 3.6f)), // the neck's front, kept from swinging out when the nape tucks in
         ("head", "neck", new(0f, 8.9f, 5.0f)),
         ("ear.L", "head", HeadCentre + new Vector3(3.4f, 3.4f, -0.4f)),
         ("ear.R", "head", HeadCentre + new Vector3(-3.4f, 3.4f, -0.4f)),
@@ -170,25 +171,38 @@ public partial class PaperCat : Node3D
         var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -16.8f), new Vector3(8f, 20f, 12f), step);
         var surface = Remesh.Simplify(fine, facets);
         var weights = new List<(int, float)[]>();
-        foreach (var v in surface.Vertices) weights.Add(Underside(v, s.Weights(v, 1.2f)));
+        foreach (var v in surface.Vertices) weights.Add(Throat(v, Underside(v, s.Weights(v, 1.2f))));
         p.Skinned(surface.Vertices, surface.Triangles, weights, _ => Paper);
         if (step <= 0.25f) GD.Print($"PaperCat: surface {fine.Triangles.Count / 3} -> {surface.Triangles.Count / 3} triangles.");
+    }
+
+    /// <summary>Hands the neck's hold on its front (the throat, under the chin) over to the throat bone.</summary>
+    private (int Bone, float Weight)[] Throat(Vector3 v, (int Bone, float Weight)[] weights)
+    {
+        float share = Mathf.SmoothStep(3.4f, 4.8f, v.Z) * (1f - Mathf.SmoothStep(8.6f, 10f, v.Y));
+
+        return Hand(weights, B("neck"), B("throat"), share);
     }
 
     /// <summary>Hands the spine's hold on the belly's underside over to the belly bone, more the lower the point.</summary>
     private (int Bone, float Weight)[] Underside(Vector3 v, (int Bone, float Weight)[] weights)
     {
         float share = 1f - Mathf.SmoothStep(2.8f, 4.8f, v.Y);
+        return Hand(weights, B("spine"), B("belly"), share);
+    }
+
+    /// <summary>Gives a share of one bone's hold on a point to another.</summary>
+    private static (int Bone, float Weight)[] Hand((int Bone, float Weight)[] weights, int from, int to, float share)
+    {
         if (share <= 0f) return weights;
-        int spine = B("spine");
         var all = new List<(int Bone, float Weight)>();
         foreach (var (bone, weight) in weights)
         {
-            if (bone != spine) all.Add((bone, weight));
+            if (bone != from) all.Add((bone, weight));
             else
             {
-                all.Add((B("belly"), weight * share));
-                if (share < 1f) all.Add((spine, weight * (1f - share)));
+                all.Add((to, weight * share));
+                if (share < 1f) all.Add((from, weight * (1f - share)));
             }
         }
         all.Sort((a, b) => b.Weight.CompareTo(a.Weight));
