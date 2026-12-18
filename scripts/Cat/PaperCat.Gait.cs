@@ -340,12 +340,23 @@ public partial class PaperCat
             var pole = first - along * first.Dot(along); // bends the way it bends now
             if (steady)
             {
-                // The way the leg bends in the pose it starts from, kept as the paw moves: a leg
-                // nearly straight never flips its elbow over from one frame to the next.
-                var line = (end - top.Origin).Normalized();
-                var bend = first - line * first.Dot(line);
-                bend -= along * bend.Dot(along);
-                if (bend.Length() > 1e-6f) pole = bend;
+                // A cat's elbow bends back and its knee forward, whatever the paw does. Only while the
+                // leg is all but straight (as standing) does it keep the posed bend, so the pose it
+                // starts and ends in is exact; it turns the cat's way before it shows, never flipping.
+                var side = i is 1 or 3 ? Vector3.Forward : Vector3.Back; // Godot's forward is the cat's back
+                side -= along * side.Dot(along);
+                float bent = Mathf.Sqrt(Mathf.Max(0f, a * a - reach * reach));
+                float turnTo = Mathf.SmoothStep(0.05f * PaperMesh.Cm, 0.25f * PaperMesh.Cm, bent);
+                // It turns round the leg, through the outside (away from the body), never across.
+                var u = side.Normalized();
+                var w = along.Cross(u);
+                if (w.Dot(top.Origin with { Y = 0f, Z = 0f }) < 0f) w = -w; // outward
+                // The standing front leg is all but straight, with the slightest bend forward: from
+                // there the elbow comes round the outside to the back. (Which way a straight leg
+                // bends cannot be read from it frame by frame: it would flicker.)
+                float from = i is 1 or 3 ? Mathf.Pi : 0f;
+                float angle = from * (1f - turnTo);
+                if (turnTo > 0f) pole = u * Mathf.Cos(angle) + w * Mathf.Sin(angle);
             }
             var knee = top.Origin + along * reach
                 + (pole.Length() > 1e-6f ? pole.Normalized() * Mathf.Sqrt(Mathf.Max(0f, a * a - reach * reach)) : Vector3.Zero);

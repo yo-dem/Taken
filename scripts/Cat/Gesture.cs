@@ -63,8 +63,8 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
     // brought to the mouth is held, from the mouth (cm, head's axes). LickRate: licks a second.
     // Stroke: the head's licking stroke (degrees); PawRub, PawShift: the paw's own stroke up and down
     // (cm) and how far it runs behind the head's (degrees), so the tongue rubs the paw.
-    // Steady: the legs keep the bend they start with and take up their full length gently (no elbow
-    // snapping over as a paw reaches far).
+    // Steady: the legs bend the cat's way (elbows back, knees forward) and take up their full length
+    // gently, so no joint snaps over as a paw reaches far.
 
     public float Length => Keys[^1].At;
 
