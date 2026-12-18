@@ -68,11 +68,17 @@ public sealed record CatPose(
         // The belly drawn in: hanging from the raised chest it would poke out between the front legs.
         var belly = Turn(new Vector2(0.15f, -1f) * f["sitBelly"], -chest);
 
+        // The nape drawn in: the neck turns further forward, the head kept exactly where it was, so the
+        // neck's bulk tucks under the head instead of making a hump behind it.
+        float nape = f["sitNape"];
+        var toHead = At("head") - At("neck") + new Vector2(-1.0f, -0.3f);
+        var headMove = Turn(toHead, -nape) - (At("head") - At("neck"));
+
         var offsets = new Dictionary<string, Vector3>
         {
             ["belly"] = new(0f, belly.X, belly.Y),
             ["hips"] = new(0f, hips.X - At("hips").X, hips.Y - At("hips").Y),
-            ["head"] = new(0f, -1.0f, -0.3f),
+            ["head"] = new(0f, headMove.X, headMove.Y),
             ["tail.0"] = new(0f, tail.X, tail.Y),
         };
         var level = new Dictionary<string, Vector3>();
@@ -99,8 +105,8 @@ public sealed record CatPose(
             {
                 ["hips"] = new(pelvis, 0f, 0f),
                 ["spine"] = new(bend, 0f, 0f),
-                ["neck"] = new(neck, 0f, 0f),
-                ["head"] = new(-chest - neck - f["sitHead"], 0f, 0f), // looks ahead whatever the back does
+                ["neck"] = new(neck + nape, 0f, 0f),
+                ["head"] = new(-chest - neck - nape - f["sitHead"], 0f, 0f), // looks ahead whatever the back does
             },
             offsets, level);
 

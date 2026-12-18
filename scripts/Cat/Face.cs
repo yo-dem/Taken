@@ -74,6 +74,7 @@ public sealed class Face
         new("sitHeight", "Corpo: altezza da terra", -1.5f, 2f, -0.3f, Pose: true),
         new("sitBelly", "Pancino: quanto rientra", 0f, 3.5f, 2f, Pose: true),
         new("sitNeck", "Collo: in avanti", -30f, 30f, 0f, Pose: true),
+        new("sitNape", "Nuca: rientra (testa ferma)", -10f, 45f, 20f, Pose: true),
         new("sitHead", "Testa: guarda in su", -30f, 45f, 0f, Pose: true),
         new("sitShoulderUp", "Spalle: altezza", -2f, 2f, 0f, Pose: true),
         new("sitShoulderForward", "Spalle: avanti", -2f, 2f, 0f, Pose: true),
