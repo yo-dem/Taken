@@ -23,10 +23,22 @@ public partial class PaperCat
     private static int Rung(Gait g) => g.Rung;
 
     /// <summary>The gait on a step of the ladder; the trot as its sliders have it.</summary>
-    private Gait Step(int rung) => rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Trot(), _ => Gait.Run };
+    private Gait Step(int rung) => rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Trot(), _ => Run() };
 
-    /// <summary>A gait as it is now: the trot is read from its sliders, the others are fixed.</summary>
-    private Gait Now(Gait g) => g.Rung == 2 ? Trot() : g;
+    /// <summary>A gait as it is now: the trot and the run are read from their sliders, the others are fixed.</summary>
+    private Gait Now(Gait g) => g.Rung switch { 2 => Trot(), 3 => Run(), _ => g };
+
+    /// <summary>The run, with its front paws a little out of step as its sliders have them.</summary>
+    private Gait Run()
+    {
+        var f = Face;
+        float gap = f["runFrontGap"];
+        return Gait.Run with
+        {
+            Lands = Gait.Run.Lands with { Y = 0.5f - gap * 0.5f, W = 0.5f + gap * 0.5f },
+            Lead = new(f["runLeadReach"], f["runLeadLift"]),
+        };
+    }
 
     /// <summary>The trot, from its settings.</summary>
     private Gait Trot()
@@ -52,7 +64,7 @@ public partial class PaperCat
         to = Now(to);
         int a = Rung(from), b = Rung(to);
         if (a == b) return to == from ? [] : [to];
-        if (a == 0 && b == 3) return [Gait.Walk, Gait.Run];
+        if (a == 0 && b == 3) return [Gait.Walk, to];
         if (a == 3 && b == 0) return [Gait.Walk, Gait.Still];
         var way = new System.Collections.Generic.List<Gait>();
         for (int r = a + System.Math.Sign(b - a); ; r += System.Math.Sign(b - a))
@@ -107,8 +119,8 @@ public partial class PaperCat
         }
         _gaitBlend = Mathf.Min(1f, _gaitBlend + dt / _gaitSeconds);
         // The trot's sliders take effect at once, even mid-step.
-        if (_toGait.Rung == 2) _toGait = Trot();
-        if (_fromGait.Rung == 2) _fromGait = Trot();
+        if (_toGait.Rung is 2 or 3) _toGait = Now(_toGait);
+        if (_fromGait.Rung is 2 or 3) _fromGait = Now(_fromGait);
         _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
         float before = _phase;
         _phase = HoldPhase ?? Mathf.PosMod(_phase + dt * _gait.Rate, 1f);
@@ -180,7 +192,7 @@ public partial class PaperCat
         phase = Mathf.PosMod(phase, 1f);
         string upper = (front ? "arm." : "thigh.") + side, lower = (front ? "forearm." : "shin.") + side;
         string paw = (front ? "hand." : "foot.") + side;
-        var (travel, lift, pitch) = PawPath(g, phase, front);
+        var (travel, lift, pitch) = PawPath(g, phase, front, lead: front && sign < 0f);
 
         // The paw's sole touches the floor with a round heel and round toes (side view: height, forward,
         // from the paw's joint). Tilted, it rolls on one of them; the joint goes where that puts it.
@@ -246,9 +258,9 @@ public partial class PaperCat
     /// Where a paw is at a point of its own cycle (0: it lands): how far forward of its standing place,
     /// how high, and how tilted (degrees, positive: heel up).
     /// </summary>
-    private static (float Travel, float Lift, float Pitch) PawPath(in Gait g, float phase, bool front)
+    private static (float Travel, float Lift, float Pitch) PawPath(in Gait g, float phase, bool front, bool lead = false)
     {
-        float reach = front ? g.Reach.X : g.Reach.Y, half = g.Sweep * 0.5f;
+        float reach = (front ? g.Reach.X : g.Reach.Y) + (lead ? g.Lead.X : 0f), half = g.Sweep * 0.5f;
         float push = g.Roll.X, hang = g.Roll.Y, toesUp = -g.Roll.X * 0.25f;
         if (phase < g.Duty)
         {
@@ -263,7 +275,7 @@ public partial class PaperCat
         float u2 = u * u, u3 = u2 * u;
         float travel = -half * (2f * u3 - 3f * u2 + 1f) + speed * (u3 - 2f * u2 + u)
             + half * (3f * u2 - 2f * u3) + speed * (u3 - u2);
-        float lift = (front ? g.Lift.X : g.Lift.Y) * Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Pow(u, 0.9f)), 1.2f);
+        float lift = ((front ? g.Lift.X : g.Lift.Y) + (lead ? g.Lead.Y : 0f)) * Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Pow(u, 0.9f)), 1.2f);
         float tilt = u < 0.3f
             ? Mathf.Lerp(push, hang, Mathf.SmoothStep(0f, 0.3f, u))
             : Mathf.Lerp(hang, toesUp, Mathf.SmoothStep(0.3f, 0.95f, u));
@@ -356,7 +368,7 @@ public partial class PaperCat
     public string CheckGaits()
     {
         var text = new System.Text.StringBuilder();
-        foreach (var (name, gait) in new[] { ("still", Gait.Still), ("walk", Gait.Walk), ("trot", Gait.Trot), ("run", Gait.Run),
+        foreach (var (name, gait) in new[] { ("still", Gait.Still), ("walk", Gait.Walk), ("trot", Gait.Trot), ("run", Run()),
             ("still-walk", Gait.Mix(Gait.Still, Gait.Walk, 0.5f)), ("walk-trot", Gait.Mix(Gait.Walk, Gait.Trot, 0.5f)),
             ("walk-run", Gait.Mix(Gait.Walk, Gait.Run, 0.5f)), ("trot-run", Gait.Mix(Gait.Trot, Gait.Run, 0.5f)) })
         {

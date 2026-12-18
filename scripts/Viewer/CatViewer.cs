@@ -112,7 +112,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, TrotEdited = EditTrot, LickEdited = EditLick, LeapEdited = EditLeap });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
@@ -189,6 +189,15 @@ public partial class CatViewer : Node3D
         int trot = System.Array.FindIndex(Actions, a => a.Gait == Gait.Trot);
         if (_pose == trot) return;
         _pose = trot;
+        ShowPose();
+    }
+
+    /// <summary>A slider of the run moved: the cat runs (it reads the sliders every frame).</summary>
+    private void EditRun()
+    {
+        int run = System.Array.FindIndex(Actions, a => a.Gait == Gait.Run);
+        if (_pose == run) return;
+        _pose = run;
         ShowPose();
     }
 

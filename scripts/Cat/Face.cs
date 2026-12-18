@@ -15,7 +15,7 @@ public sealed class Face
     /// <summary>One slider. <c>Body</c>: it shapes the sculpted body, which takes a moment to rebuild.
     /// <c>Pose</c>: it bends the sitting pose. <c>Trot</c>: it shapes the trot, live.</summary>
     public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default,
-        bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false, bool Leap = false);
+        bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false, bool Leap = false, bool Run = false);
 
     public static readonly Setting[] Settings =
     [
@@ -109,6 +109,9 @@ public sealed class Face
         new("trotBounce", "Coda: rimbalzo", 0f, 14f, 0f, Trot: true),
         new("trotTailSwing", "Coda: oscilla di lato", 0f, 16f, 0f, Trot: true),
 
+        new("runFrontGap", "Zampe davanti: la seconda tocca dopo la prima (quota del passo)", 0f, 0.25f, 0.14f, Run: true),
+        new("runLeadReach", "Zampa davanti destra: si allunga di più (cm)", 0f, 1.5f, 0.5f, Run: true),
+        new("runLeadLift", "Zampa davanti destra: si alza di più (cm)", 0f, 1f, 0.3f, Run: true),
         new("leapHeight", "Altezza (cm)", 2f, 20f, 5.95f, Leap: true),
         new("leapCrouch", "Prima dello stacco: quanto si raccoglie (cm)", 0f, 4f, 2.54f, Leap: true),
         new("leapPitch", "Corpo: su col muso, poi giù (gradi)", 0f, 40f, 25f, Leap: true),

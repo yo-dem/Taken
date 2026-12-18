@@ -57,6 +57,9 @@ public readonly record struct Gait
     /// <summary>The neck carried lower.</summary>
     public float NeckDown { get; init; }
 
+    /// <summary>The leading front paw (the right, the second to land) reaching further and lifting higher than the other.</summary>
+    public Vector2 Lead { get; init; }
+
     /// <summary>The ears laid back.</summary>
     public float EarsBack { get; init; }
 
@@ -146,6 +149,7 @@ public readonly record struct Gait
         Hike = Mathf.Lerp(a.Hike, b.Hike, t),
         Nod = Mathf.Lerp(a.Nod, b.Nod, t),
         Bounce = Mathf.Lerp(a.Bounce, b.Bounce, t),
+        Lead = a.Lead.Lerp(b.Lead, t),
         Going = Mathf.Lerp(a.Going, b.Going, t),
         Rung = t < 0.5f ? a.Rung : b.Rung,
     };

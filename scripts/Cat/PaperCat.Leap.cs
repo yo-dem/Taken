@@ -54,7 +54,7 @@ public partial class PaperCat
     public void TuneLeap()
     {
         _leapTuning = 2.5f;
-        if (_toGait.Rung != 3) Transition(CatPose.Standing, Gait.Run);
+        if (_toGait.Rung != 3) Transition(CatPose.Standing, Run());
     }
 
     private void StepLeap(float dt, float before)
