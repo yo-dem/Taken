@@ -13,8 +13,9 @@ namespace Taken.Cat;
 public sealed class Face
 {
     /// <summary>One slider. <c>Body</c>: it shapes the sculpted body, which takes a moment to rebuild.
-    /// <c>Pose</c>: it bends the sitting pose.</summary>
-    public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default, bool Body = false, bool Pose = false);
+    /// <c>Pose</c>: it bends the sitting pose. <c>Trot</c>: it shapes the trot, live.</summary>
+    public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default,
+        bool Body = false, bool Pose = false, bool Trot = false);
 
     public static readonly Setting[] Settings =
     [
@@ -88,6 +89,24 @@ public sealed class Face
         new("sitTailForward", "Coda: attacco in avanti", -1f, 2f, 0f, Pose: true),
         new("sitTailCurl", "Coda: quanto gira intorno", 0f, 1.4f, 1f, Pose: true),
         new("sitTailTip", "Coda: punta sollevata", 0f, 70f, 0f, Pose: true),
+
+        new("trotRate", "Passi al secondo (cicli)", 1.5f, 3.5f, 2.3f, Trot: true),
+        new("trotDuty", "Tempo a terra di ogni zampa", 0.35f, 0.65f, 0.48f, Trot: true),
+        new("trotDelay", "Diagonale: anteriore in ritardo", -0.12f, 0.12f, 0.04f, Trot: true),
+        new("trotSweep", "Lunghezza del passo", 1.5f, 5.5f, 3.8f, Trot: true),
+        new("trotLift", "Altezza delle zampe in aria", 0.4f, 2.6f, 1.4f, Trot: true),
+        new("trotCrouch", "Corpo: quanto più basso", 0f, 1.2f, 0.45f, Trot: true),
+        new("trotBob", "Corpo: molleggio su e giù", 0f, 0.7f, 0.2f, Trot: true),
+        new("trotSway", "Corpo: dondolio di lato", 0f, 0.5f, 0.1f, Trot: true),
+        new("trotTwist", "Spalle e anche: rotazione", 0f, 12f, 4.5f, Trot: true),
+        new("trotTip", "Anche: si abbassano dal lato in aria", 0f, 7f, 2f, Trot: true),
+        new("trotScapula", "Scapole: salgono sulla schiena", 0f, 0.8f, 0.35f, Trot: true),
+        new("trotHike", "Anche: salgono a ogni passo", 0f, 0.6f, 0.25f, Trot: true),
+        new("trotNeck", "Collo: più basso", -6f, 14f, 3f, Trot: true),
+        new("trotNod", "Testa: cenno a ogni passo", 0f, 9f, 3.5f, Trot: true),
+        new("trotRoll", "Zampette: quanto si piegano in aria", 10f, 70f, 40f, Trot: true),
+        new("trotBounce", "Coda: rimbalzo", 0f, 14f, 6f, Trot: true),
+        new("trotTailSwing", "Coda: oscilla di lato", 0f, 16f, 7f, Trot: true),
     ];
 
     private readonly Dictionary<string, float> _values = [];
@@ -132,9 +151,9 @@ public sealed class Face
         return copy;
     }
 
-    /// <summary>Back to the defaults: the sitting pose only, or the head and body only.</summary>
-    public void Reset(bool pose)
+    /// <summary>Back to the defaults, for the settings chosen.</summary>
+    public void Reset(Func<Setting, bool> which)
     {
-        foreach (var s in Settings) if (s.Pose == pose) _values.Remove(s.Key);
+        foreach (var s in Settings) if (which(s)) _values.Remove(s.Key);
     }
 }

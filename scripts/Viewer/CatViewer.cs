@@ -113,7 +113,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, TrotEdited = EditTrot });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
@@ -176,6 +176,15 @@ public partial class CatViewer : Node3D
                 ShowPose();
             }
         }
+    }
+
+    /// <summary>A slider of the trot moved: trot, if not trotting already (the cat follows the sliders by itself).</summary>
+    private void EditTrot()
+    {
+        int trot = System.Array.FindIndex(Actions, a => a.Gait == Gait.Trot);
+        if (_pose == trot) return;
+        _pose = trot;
+        ShowPose();
     }
 
     /// <summary>A slider of the sitting pose moved: sit down if not sitting, else follow it at once.</summary>

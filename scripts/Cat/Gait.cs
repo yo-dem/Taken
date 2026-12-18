@@ -78,6 +78,9 @@ public readonly record struct Gait
     /// <summary>The tail's bounce with each step, later still.</summary>
     public float Bounce { get; init; }
 
+    /// <summary>Its step on the ladder of gaits: 0 still, 1 walk, 2 trot, 3 run.</summary>
+    public int Rung { get; init; }
+
     /// <summary>0 standing still, 1 going: quiets the idle life.</summary>
     public float Going { get; init; }
 
@@ -92,7 +95,7 @@ public readonly record struct Gait
     /// <summary>One paw after another, left hind, left front, right hind, right front; always two or three down.</summary>
     public static readonly Gait Walk = new()
     {
-        Rate = 1.55f, Duty = 0.64f, Lands = WalkOrder, Sweep = 3.2f, Reach = new(0.1f, 0.2f),
+        Rung = 1, Rate = 1.55f, Duty = 0.64f, Lands = WalkOrder, Sweep = 3.2f, Reach = new(0.1f, 0.2f),
         Lift = new(1.1f, 0.8f), Out = new(-0.35f, -0.25f), Roll = new(26f, 36f),
         Crouch = 0.45f, Bob = new(0.12f, 0f), Sway = 0.22f, Twist = 4f, Tip = 2.5f,
         Scapula = 0.4f, Hike = 0.2f, Nod = 2f, Bounce = 3f, TailSwing = 6f, Going = 1f,
@@ -101,7 +104,7 @@ public readonly record struct Gait
     /// <summary>Opposite legs together, with a little spring between one pair and the other.</summary>
     public static readonly Gait Trot = new()
     {
-        Rate = 2.3f, Duty = 0.48f, Lands = new(0f, 0.5f, 0.5f, 1f), Sweep = 3.8f, Reach = new(0.2f, 0.2f),
+        Rung = 2, Rate = 2.3f, Duty = 0.48f, Lands = new(0f, 0.54f, 0.5f, 1.04f), Sweep = 3.8f, Reach = new(0.2f, 0.2f),
         Lift = new(1.4f, 1.1f), Out = new(-0.2f, 0.1f), Roll = new(30f, 40f),
         Crouch = 0.45f, Bob = new(0.2f, 0f), Sway = 0.1f, Twist = 4.5f, Tip = 2f,
         Scapula = 0.35f, Hike = 0.25f, Nod = 3.5f, Bounce = 6f,
@@ -111,7 +114,7 @@ public readonly record struct Gait
     /// <summary>A bounding gallop: the hind legs push almost together, the front ones catch, the back works like a spring.</summary>
     public static readonly Gait Run = new()
     {
-        Rate = 2.9f, Duty = 0.3f, Lands = new(0f, 0.45f, 0.1f, 0.55f), Sweep = 5f, Reach = new(0.5f, 0.5f),
+        Rung = 3, Rate = 2.9f, Duty = 0.3f, Lands = new(0f, 0.45f, 0.1f, 0.55f), Sweep = 5f, Reach = new(0.5f, 0.5f),
         Lift = new(1.9f, 1.3f), Out = new(-0.1f, 0.35f), Roll = new(34f, 42f),
         Crouch = 0.5f, Bob = new(0f, 0.6f), Rock = 6f, Flex = 11f,
         NeckDown = 8f, EarsBack = 16f, TailBack = 1f, TailSwing = 9f, Going = 1f,
@@ -144,5 +147,6 @@ public readonly record struct Gait
         Nod = Mathf.Lerp(a.Nod, b.Nod, t),
         Bounce = Mathf.Lerp(a.Bounce, b.Bounce, t),
         Going = Mathf.Lerp(a.Going, b.Going, t),
+        Rung = t < 0.5f ? a.Rung : b.Rung,
     };
 }

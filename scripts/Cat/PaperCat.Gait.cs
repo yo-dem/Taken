@@ -20,29 +20,43 @@ public partial class PaperCat
     private CatPose? _thenPose;
 
     // The ladder of gaits: from one to another the cat goes through each between.
-    private static readonly Gait[] Ladder = [Gait.Still, Gait.Walk, Gait.Trot, Gait.Run];
+    private static int Rung(Gait g) => g.Rung;
 
-    private static int Rung(Gait g)
+    /// <summary>The gait on a step of the ladder; the trot as its sliders have it.</summary>
+    private Gait Step(int rung) => rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Trot(), _ => Gait.Run };
+
+    /// <summary>A gait as it is now: the trot is read from its sliders, the others are fixed.</summary>
+    private Gait Now(Gait g) => g.Rung == 2 ? Trot() : g;
+
+    /// <summary>The trot, from its settings.</summary>
+    private Gait Trot()
     {
-        int i = System.Array.IndexOf(Ladder, g);
-        if (i >= 0) return i;
-        return g.Speed < Gait.Walk.Speed * 0.5f ? 0 : g.Speed < (Gait.Walk.Speed + Gait.Trot.Speed) * 0.5f ? 1
-            : g.Speed < (Gait.Trot.Speed + Gait.Run.Speed) * 0.5f ? 2 : 3;
+        var f = Face;
+        float delay = f["trotDelay"], lift = f["trotLift"], roll = f["trotRoll"];
+        return Gait.Trot with
+        {
+            Rate = f["trotRate"], Duty = f["trotDuty"], Lands = new(0f, 0.5f + delay, 0.5f, 1f + delay),
+            Sweep = f["trotSweep"], Lift = new(lift, lift * 0.78f), Roll = new(roll * 0.75f, roll),
+            Crouch = f["trotCrouch"], Bob = new(f["trotBob"], 0f), Sway = f["trotSway"], Twist = f["trotTwist"],
+            Tip = f["trotTip"], Scapula = f["trotScapula"], Hike = f["trotHike"], NeckDown = f["trotNeck"],
+            Nod = f["trotNod"], Bounce = f["trotBounce"], TailSwing = f["trotTailSwing"],
+        };
     }
 
     /// <summary>
     /// The gaits to go through from one to another, the last being the one wanted. Slowing down, every
     /// one between; from standing still into a run, a trot first (no walk).
     /// </summary>
-    private static System.Collections.Generic.List<Gait> Way(Gait from, Gait to)
+    private System.Collections.Generic.List<Gait> Way(Gait from, Gait to)
     {
+        to = Now(to);
         int a = Rung(from), b = Rung(to);
         if (a == b) return to == from ? [] : [to];
-        if (a == 0 && b == 3) return [Gait.Trot, Gait.Run];
+        if (a == 0 && b == 3) return [Step(2), Gait.Run];
         var way = new System.Collections.Generic.List<Gait>();
         for (int r = a + System.Math.Sign(b - a); ; r += System.Math.Sign(b - a))
         {
-            way.Add(r == b ? to : Ladder[r]);
+            way.Add(r == b ? to : Step(r));
             if (r == b) return way;
         }
     }
@@ -80,7 +94,7 @@ public partial class PaperCat
     {
         if (_plan.Count > 0 && _time >= _nextAt)
         {
-            var next = _plan.Dequeue();
+            var next = Now(_plan.Dequeue());
             (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, next, 0f, 0.5f);
             _nextAt = _time + 0.5f + Cycle(next);
         }
@@ -91,6 +105,9 @@ public partial class PaperCat
             _waiting = waiting;
         }
         _gaitBlend = Mathf.Min(1f, _gaitBlend + dt / _gaitSeconds);
+        // The trot's sliders take effect at once, even mid-step.
+        if (_toGait.Rung == 2) _toGait = Trot();
+        if (_fromGait.Rung == 2) _fromGait = Trot();
         _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
         _phase = HoldPhase ?? Mathf.PosMod(_phase + dt * _gait.Rate, 1f);
         Travelled += dt * _gait.Speed;

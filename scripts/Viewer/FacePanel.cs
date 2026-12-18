@@ -4,7 +4,7 @@ using Taken.Cat;
 namespace Taken.Viewer;
 
 /// <summary>
-/// Sliders for the kitten's sitting pose, face, body and legs, on the right of the viewer: every change shows at once
+/// Sliders for the kitten's sitting pose, trot, face, body and legs, on the right of the viewer: every change shows at once
 /// and is saved to cat_face.json. Tab hides or shows the panel.
 /// </summary>
 public partial class FacePanel : PanelContainer
@@ -35,17 +35,22 @@ public partial class FacePanel : PanelContainer
         scroll.AddChild(list);
 
         list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento", 12));
+        Section(list, "Trotto  (lo mostra mentre trotta)", s => s.Trot);
+        list.AddChild(Reset("Valori iniziali del trotto", s => s.Trot));
         Section(list, "Posa seduta", s => s.Pose);
-        list.AddChild(Reset("Valori iniziali della posa", pose: true));
-        Section(list, "Viso", s => !s.Pose && !s.Body);
+        list.AddChild(Reset("Valori iniziali della posa", s => s.Pose));
+        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
-        list.AddChild(Reset("Valori iniziali di viso e corpo", pose: false));
+        list.AddChild(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot));
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
     }
 
     /// <summary>Called when a slider of the sitting pose moves, for the viewer to show that pose.</summary>
     public System.Action? PoseEdited;
+
+    /// <summary>Called when a slider of the trot moves, for the viewer to make the cat trot.</summary>
+    public System.Action? TrotEdited;
 
     private void Section(VBoxContainer list, string title, System.Func<Face.Setting, bool> belongs)
     {
@@ -71,6 +76,7 @@ public partial class FacePanel : PanelContainer
                 _cat.Face[setting.Key] = (float)value;
                 _cat.Face.Save();
                 if (setting.Pose) PoseEdited?.Invoke();
+                else if (setting.Trot) TrotEdited?.Invoke(); // the cat reads it every frame
                 else if (setting.Body)
                 {
                     _cat.RequestBody(preview: true); // coarse, at once, in the background
@@ -84,13 +90,15 @@ public partial class FacePanel : PanelContainer
         }
     }
 
-    private Button Reset(string text, bool pose)
+    private Button Reset(string text, System.Func<Face.Setting, bool> which)
     {
         var reset = new Button { Text = text, FocusMode = FocusModeEnum.None };
         reset.Pressed += () =>
         {
-            _cat.Face.Reset(pose);
-            if (pose) PoseEdited?.Invoke();
+            _cat.Face.Reset(which);
+            var first = System.Array.Find(Face.Settings, s => which(s));
+            if (first.Pose) PoseEdited?.Invoke();
+            else if (first.Trot) TrotEdited?.Invoke();
             else
             {
                 _cat.RebuildHead();
