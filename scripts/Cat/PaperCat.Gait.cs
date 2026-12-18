@@ -160,8 +160,12 @@ public partial class PaperCat
         }
 
         // A leap: the body flies, and the legs whose steps it skips swing long.
-        var leap = LeapShare();
-        if (leap is { } s) PoseLeap(s);
+        float? leap = null;
+        if (LeapBody() is { } body)
+        {
+            PoseLeap(body.High, body.Pitch, body.Flight);
+            if (body.Flight >= 0f) leap = body.Flight;
+        }
         Leg(g, LeapPhase(g, g.Lands.X) ?? phase - g.Lands.X, front: false, "L", 1f, leap);
         Leg(g, LeapPhase(g, g.Lands.Y) ?? phase - g.Lands.Y, front: true, "L", 1f, leap);
         Leg(g, LeapPhase(g, g.Lands.Z) ?? phase - g.Lands.Z, front: false, "R", -1f, leap);

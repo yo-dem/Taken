@@ -110,7 +110,9 @@ public sealed class Face
         new("trotTailSwing", "Coda: oscilla di lato", 0f, 16f, 0f, Trot: true),
 
         new("leapHeight", "Altezza (cm)", 2f, 20f, 9f, Leap: true),
-        new("leapPitch", "Corpo: su col muso, poi giù (gradi)", 0f, 25f, 10f, Leap: true),
+        new("leapCrouch", "Prima dello stacco: quanto si raccoglie (cm)", 0f, 4f, 2f, Leap: true),
+        new("leapPitch", "Corpo: su col muso, poi giù (gradi)", 0f, 25f, 12f, Leap: true),
+        new("leapLand", "Atterraggio: quanto ammortizza (cm)", 0f, 3f, 1.2f, Leap: true),
         new("leapHead", "Testa: resta dritta (quota)", 0f, 1f, 0.6f, Leap: true),
         new("leapFront", "Zampe davanti: si allungano verso l'atterraggio (cm)", 0f, 2f, 1.5f, Leap: true),
         new("leapHind", "Zampe dietro: si allungano indietro (cm)", 0f, 3f, 1.5f, Leap: true),
