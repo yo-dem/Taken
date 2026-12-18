@@ -43,20 +43,23 @@ public partial class PaperCat
         bool fromGesture = _gesture is not null;
         (_gesture, _waiting) = (null, null);
         bool onLegs = pose == CatPose.Standing;
-        // A cat breaks into a run from a trot: a step or two of it first, then the run.
-        _thenGait = null;
-        if (gait == Gait.Run && _toGait != Gait.Run && _toGait != Gait.Trot)
+        _plan.Clear();
+        _thenPose = null;
+
+        // Already on its legs: change gait one step of the ladder at a time. Asked to sit (or anything
+        // else) while going, it first slows down to a stop, a gait at a time.
+        if (_pose == CatPose.Standing && _toPosition.Length > 0 && !fromGesture && (onLegs || _toGait.Going > 0f))
         {
-            gait = Gait.Trot;
-            (_thenGait, _thenAt) = (Gait.Run, _time + seconds + 0.45f);
-        }
-        if (onLegs && _pose == pose && _toPosition.Length > 0 && !fromGesture)
-        {
-            (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, gait ?? Gait.Still, 0f, seconds);
+            Climb(onLegs ? gait ?? Gait.Still : Gait.Still, seconds);
+            if (!onLegs) _thenPose = pose;
             return;
         }
-        _gait = _fromGait = _toGait = onLegs ? gait ?? Gait.Still : Gait.Still;
+
+        // Getting up from another pose: straight into the first gait on the way.
+        var way = Way(Gait.Still, onLegs ? gait ?? Gait.Still : Gait.Still);
+        _gait = _fromGait = _toGait = way.Count > 0 ? way[0] : Gait.Still;
         _gaitBlend = 1f;
+        Plan(way, seconds);
 
         int n = Bones.Length;
         bool first = _toPosition.Length == 0;

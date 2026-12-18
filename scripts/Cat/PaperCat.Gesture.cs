@@ -38,7 +38,7 @@ public partial class PaperCat
     private void StepGesture(float dt)
     {
         _gestureShut = 0f;
-        if (_waiting is not null && _blend >= 1f && _gaitBlend >= 1f && _gait.Going <= 0f)
+        if (_waiting is not null && _blend >= 1f && !OnTheWay && _gait.Going <= 0f)
             (_gesture, _waiting, _gestureTime) = (_waiting, null, 0f);
         if (_gesture is null) return;
         _gestureTime = HoldGesture is { } hold ? hold * _gesture.Length : _gestureTime + dt;

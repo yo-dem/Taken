@@ -13,9 +13,61 @@ public partial class PaperCat
     private float _gaitBlend = 1f, _gaitSeconds = 0.5f;
     private float _phase;
 
-    // A gait to change to next, and when (a run waits for a step or two of trot).
-    private Gait? _thenGait;
-    private float _thenAt;
+    // The gaits still to go through on the way to the one wanted, when the next is due, and a pose
+    // to take once stopped.
+    private readonly System.Collections.Generic.Queue<Gait> _plan = new();
+    private float _nextAt;
+    private CatPose? _thenPose;
+
+    // The ladder of gaits: from one to another the cat goes through each between.
+    private static readonly Gait[] Ladder = [Gait.Still, Gait.Walk, Gait.Trot, Gait.Run];
+
+    private static int Rung(Gait g)
+    {
+        int i = System.Array.IndexOf(Ladder, g);
+        if (i >= 0) return i;
+        return g.Speed < Gait.Walk.Speed * 0.5f ? 0 : g.Speed < (Gait.Walk.Speed + Gait.Trot.Speed) * 0.5f ? 1
+            : g.Speed < (Gait.Trot.Speed + Gait.Run.Speed) * 0.5f ? 2 : 3;
+    }
+
+    /// <summary>
+    /// The gaits to go through from one to another, the last being the one wanted. Slowing down, every
+    /// one between; from standing still into a run, a trot first (no walk).
+    /// </summary>
+    private static System.Collections.Generic.List<Gait> Way(Gait from, Gait to)
+    {
+        int a = Rung(from), b = Rung(to);
+        if (a == b) return to == from ? [] : [to];
+        if (a == 0 && b == 3) return [Gait.Trot, Gait.Run];
+        var way = new System.Collections.Generic.List<Gait>();
+        for (int r = a + System.Math.Sign(b - a); ; r += System.Math.Sign(b - a))
+        {
+            way.Add(r == b ? to : Ladder[r]);
+            if (r == b) return way;
+        }
+    }
+
+    /// <summary>Starts toward the first gait on the way to <paramref name="to"/>, the rest to follow.</summary>
+    private void Climb(Gait to, float seconds)
+    {
+        var way = Way(_toGait, to);
+        if (way.Count == 0) way.Add(to);
+        (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, way[0], 0f, seconds);
+        Plan(way, seconds);
+    }
+
+    // Queues all but the first gait of the way: each next once the one before has been reached and
+    // gone on for one full step cycle.
+    private void Plan(System.Collections.Generic.List<Gait> way, float seconds)
+    {
+        for (int i = 1; i < way.Count; i++) _plan.Enqueue(way[i]);
+        _nextAt = _time + seconds + Cycle(way.Count > 0 ? way[0] : Gait.Still);
+    }
+
+    private static float Cycle(Gait g) => g.Rate > 0f ? 1f / g.Rate : 0f;
+
+    /// <summary>True while the cat is still on its way to the gait, or the pose, asked for.</summary>
+    private bool OnTheWay => _plan.Count > 0 || _thenPose is not null || _gaitBlend < 1f;
 
     /// <summary>For checking: holds the step cycle at this point (0 to 1).</summary>
     public float? HoldPhase;
@@ -26,10 +78,17 @@ public partial class PaperCat
     /// <summary>Moves the gait's numbers toward the wanted ones, and the step cycle on.</summary>
     private void StepGait(float dt)
     {
-        if (_thenGait is { } next && _time >= _thenAt)
+        if (_plan.Count > 0 && _time >= _nextAt)
         {
+            var next = _plan.Dequeue();
             (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, next, 0f, 0.5f);
-            _thenGait = null;
+            _nextAt = _time + 0.5f + Cycle(next);
+        }
+        else if (_plan.Count == 0 && _thenPose is { } pose && _gaitBlend >= 1f)
+        {
+            var waiting = _waiting; // a gesture asked for waits through the stop
+            Transition(pose); // stopped: now it can sit
+            _waiting = waiting;
         }
         _gaitBlend = Mathf.Min(1f, _gaitBlend + dt / _gaitSeconds);
         _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
