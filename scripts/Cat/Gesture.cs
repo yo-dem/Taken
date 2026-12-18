@@ -57,12 +57,14 @@ public sealed class GestureKey(float at)
 /// </summary>
 public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
     float LoopFrom = 0f, float LoopTo = 0f, Vector3 MouthHold = default, float LickRate = 3.2f,
-    float Stroke = 0f, float PawRub = 0f, float PawShift = 0f)
+    float Stroke = 0f, float PawRub = 0f, float PawShift = 0f, bool Steady = false)
 {
     // LoopFrom, LoopTo: the stretch of time it can go round in while being tuned. MouthHold: where a paw
     // brought to the mouth is held, from the mouth (cm, head's axes). LickRate: licks a second.
     // Stroke: the head's licking stroke (degrees); PawRub, PawShift: the paw's own stroke up and down
     // (cm) and how far it runs behind the head's (degrees), so the tongue rubs the paw.
+    // Steady: the legs keep the bend they start with and take up their full length gently (no elbow
+    // snapping over as a paw reaches far).
 
     public float Length => Keys[^1].At;
 
@@ -100,51 +102,69 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
     private const int LH = GestureKey.LeftHind, LF = GestureKey.LeftFront, RH = GestureKey.RightHind, RF = GestureKey.RightFront;
 
     /// <summary>
-    /// A long stretch: the front paws slide forward and the chest sinks toward the floor, the rump
+    /// A long stretch: one front paw and then the other step forward and the chest sinks toward the floor, the rump
     /// stays up, eyes half shut; then the body comes forward over the front paws and a hind leg reaches
     /// out behind; then the front paws step back home.
     /// </summary>
     public static readonly Gesture Stretch = new("Si stiracchia", CatPose.Standing,
     [
         new(0f),
-        new(0.9f)
+        // One front paw and then the other is lifted and set down further forward, the chest sinking.
+        new(0.35f)
+        {
+            Lift = new(0f, 0.05f, 0f), Pelvis = new(2f, 0f, 0f), Chest = new(1f, 0f, 0f), Head = new(-3f, 0f, 0f),
+            Tail = new(3f, 0f, 0f), Paw = { [LF] = new(0.3f, 1.2f, 1.3f) },
+        },
+        new(0.65f)
+        {
+            Lift = new(0f, 0.12f, 0f), Pelvis = new(5f, 0f, 0f), Chest = new(2f, 0f, 0f),
+            Neck = new(-2f, 0f, 0f), Head = new(-7f, 0f, 0f), Tail = new(7f, 0f, 0f), Ears = new(-3f, 0f, 0f),
+            Shut = 0.2f, Paw = { [LF] = new(0.3f, 0f, 2.2f) },
+        },
+        new(1.0f)
+        {
+            Lift = new(0f, 0.2f, 0f), Pelvis = new(8f, 0f, 0f), Chest = new(3.5f, 0f, 0f),
+            Neck = new(-4f, 0f, 0f), Head = new(-13f, 0f, 0f), Tail = new(12f, 0f, 0f), Ears = new(-6f, 0f, 0f),
+            Shut = 0.35f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 1.2f, 1.3f) },
+        },
+        new(1.3f)
         {
             Lift = new(0f, 0.4f, 0f), Pelvis = new(17f, 0f, 0f), Chest = new(7f, 0f, 0f),
             Neck = new(-8f, 0f, 0f), Head = new(-26f, 0f, 0f), Tail = new(24f, 0f, 0f), Ears = new(-12f, 0f, 0f),
-            Shut = 0.7f, Paw = { [LF] = new(0.3f, 0f, 2.5f), [RF] = new(-0.3f, 0f, 2.5f) },
+            Shut = 0.7f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 0f, 2.2f) },
         },
-        new(2.0f)
+        new(2.4f)
         {
             Lift = new(0f, 0.5f, 0f), Pelvis = new(19f, 0f, 0f), Chest = new(8f, 0f, 0f),
             Neck = new(-9f, 0f, 0f), Head = new(-30f, 0f, 0f), Tail = new(30f, 0f, 0f), Ears = new(-14f, 0f, 0f),
-            Shut = 0.85f, Paw = { [LF] = new(0.3f, 0f, 2.7f), [RF] = new(-0.3f, 0f, 2.7f) },
+            Shut = 0.85f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 0f, 2.2f) },
         },
-        new(2.8f)
+        new(3.2f)
         {
             Lift = new(0f, -0.2f, 1.5f), Pelvis = new(1f, 0f, 0f), Head = new(-1f, 0f, 0f), Tail = new(8f, 0f, 0f),
-            Shut = 0.3f, Paw = { [LF] = new(0.3f, 0f, 2.7f), [RF] = new(-0.3f, 0f, 2.7f) },
+            Shut = 0.3f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 0f, 2.2f) },
         },
-        new(3.4f)
+        new(3.8f)
         {
             Lift = new(0.3f, -0.1f, 1.6f), Pelvis = new(0f, 0f, 3f), Head = new(-2f, 0f, 0f), Tail = new(14f, 0f, 0f),
-            Shut = 0.6f, Paw = { [LF] = new(0.3f, 0f, 2.7f), [RF] = new(-0.3f, 0f, 2.7f), [RH] = new(-0.2f, 1.6f, -3f) },
+            Shut = 0.6f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 0f, 2.2f), [RH] = new(-0.2f, 1.6f, -3f) },
             Turn = { [RH] = new(60f, 0f, 0f) },
         },
-        new(4.0f)
+        new(4.4f)
         {
             Lift = new(0.3f, -0.1f, 1.6f), Pelvis = new(0f, 0f, 3f), Head = new(-3f, 0f, 0f), Tail = new(16f, 0f, 0f),
-            Shut = 0.7f, Paw = { [LF] = new(0.3f, 0f, 2.7f), [RF] = new(-0.3f, 0f, 2.7f), [RH] = new(-0.2f, 1.8f, -3.3f) },
+            Shut = 0.7f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 0f, 2.2f), [RH] = new(-0.2f, 1.8f, -3.3f) },
             Turn = { [RH] = new(70f, 0f, 0f) },
         },
-        new(4.5f)
+        new(4.9f)
         {
             Lift = new(0f, 0f, 1.0f), Tail = new(8f, 0f, 0f),
-            Paw = { [LF] = new(0.3f, 0f, 2.7f), [RF] = new(-0.3f, 0f, 2.7f) },
+            Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 0f, 2.2f) },
         },
-        new(4.85f) { Lift = new(0f, 0f, 0.6f), Paw = { [LF] = new(0.3f, 0f, 2.7f), [RF] = new(-0.15f, 1.1f, 1.3f) } },
-        new(5.2f) { Lift = new(0f, 0f, 0.3f), Paw = { [LF] = new(0.15f, 1.1f, 1.3f) } },
-        new(5.6f),
-    ]);
+        new(5.25f) { Lift = new(0f, 0f, 0.9f), Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.15f, 1.1f, 1.3f) } },
+        new(5.6f) { Lift = new(0f, 0f, 0.5f), Paw = { [LF] = new(0.15f, 1.1f, 1.3f) } },
+        new(6f),
+    ], Steady: true);
 
     /// <summary>
     /// Sitting, it lifts the right front paw to its mouth, licks it with the eyes shut, and puts it

@@ -313,7 +313,7 @@ public partial class PaperCat
     }
 
     /// <summary>Moves a paw to a place and turn (model axes), its leg bending the way it bends now.</summary>
-    private void PlacePaw(int i, Vector3 target, Quaternion turn)
+    private void PlacePaw(int i, Vector3 target, Quaternion turn, bool steady = false)
     {
         {
             var (upper, lower, paw) = Legs[i];
@@ -323,10 +323,30 @@ public partial class PaperCat
             var (first, second, way) = (middle.Origin - top.Origin, end - middle.Origin, target - top.Origin);
             float a = first.Length(), b = second.Length(), distance = way.Length();
             float stretch = Mathf.Max(1f, distance / (a + b));
+            if (steady)
+            {
+                // Soft reach: the last tenth of the leg's length is taken up gently, so the elbow eases
+                // straight instead of snapping, and a paw asked a little beyond lengthens the leg only
+                // as much as it must.
+                float full = a + b, easy = 0.9f * full, soft = full - easy;
+                float reached = distance <= easy ? distance : easy + soft * (1f - Mathf.Exp(-(distance - easy) / soft));
+                // Only as the paw leaves its place: where it stands, the leg is exactly as posed.
+                float away = Mathf.SmoothStep(0f, 1f, (target - end).Length() / (1.5f * PaperMesh.Cm));
+                stretch = Mathf.Lerp(stretch, distance / reached, away);
+            }
             (a, b) = (a * stretch, b * stretch);
             var along = way / distance;
             float reach = Mathf.Clamp((a * a - b * b + distance * distance) / (2f * distance), -a, a);
             var pole = first - along * first.Dot(along); // bends the way it bends now
+            if (steady)
+            {
+                // The way the leg bends in the pose it starts from, kept as the paw moves: a leg
+                // nearly straight never flips its elbow over from one frame to the next.
+                var line = (end - top.Origin).Normalized();
+                var bend = first - line * first.Dot(line);
+                bend -= along * bend.Dot(along);
+                if (bend.Length() > 1e-6f) pole = bend;
+            }
             var knee = top.Origin + along * reach
                 + (pole.Length() > 1e-6f ? pole.Normalized() * Mathf.Sqrt(Mathf.Max(0f, a * a - reach * reach)) : Vector3.Zero);
 

@@ -107,7 +107,7 @@ public partial class PaperCat
             var target = home[i].At + k.Paw[i] * PaperMesh.Cm;
             target = target.Lerp(atMouth + k.Paw[i] * PaperMesh.Cm, k.Mouth[i]);
             var turn = Quaternion.FromEuler(k.Turn[i] * (Mathf.Pi / 180f)) * home[i].Turn;
-            PlacePaw(i, target, turn.Normalized());
+            PlacePaw(i, target, turn.Normalized(), g.Steady);
         }
         _gestureShut = k.Shut;
     }
