@@ -81,8 +81,10 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   meno di fronte, alta al massimo 1 blocco e sopra c'è spazio, il gatto si mette dritto davanti al
   blocco e salta: si raccoglie e spinge con le zampe dietro (le davanti si staccano per prime). Su
   un blocco intero (oltre 60 cm) il salto è in due: un primo arco fino a circa metà parete, dove si
-  raddrizza contro il muro con le zampe davanti in alto e quelle dietro appoggiate, si spinge via con
-  le zampe dietro e un secondo arco lo porta oltre il bordo. Su qualcosa di più basso basta un arco
+  raddrizza contro il muro con le quattro zampe raccolte; le zampe davanti si staccano per prime e si
+  protendono verso l'alto, quelle dietro si distendono spingendolo via, e un secondo arco lo porta
+  oltre il bordo. Le zampe davanti atterrano sul bordo, quelle dietro subito dietro di loro, poi le
+  davanti fanno un passo avanti. Su qualcosa di più basso basta un arco
   solo. Gli archi sono veri (la gravità); in volo le zampe davanti si allungano verso il bordo e
   quelle dietro si raccolgono; atterra sulle davanti, le dietro arrivano un attimo dopo, il corpo
   ammortizza. Se arrivava di corsa, la velocità si spegne mentre si raccoglie.
