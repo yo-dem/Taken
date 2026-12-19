@@ -37,7 +37,12 @@ public partial class PaperCat
         _descLean = Face["dropLeanTime"];
         _descHold = Face["dropHold"];
         _descOut = Face["dropOut"];
-        _descAt = Mathf.Max(0f, _jumpFace - 1f); // the hind paws, under the body, just short of the edge
+        // Leaning out, the body goes on until its shoulders, low and nose down, are clear of the edge
+        // (round the hips, the shoulders 6 cm ahead of them and 0.8 cm lower, the hips 3 cm behind the
+        // middle; the upper arms are thick): the hind paws, under the body, end just short of the edge.
+        float leanTilt = Mathf.DegToRad(Face["dropLean"]);
+        float shoulder = -3f + 6f * Mathf.Cos(leanTilt) - 0.8f * Mathf.Sin(leanTilt); // ahead of the middle
+        _descAt = Mathf.Max(0f, Mathf.Min(_jumpFace + 2f - shoulder, _jumpFace + 2.8f));
         // Tilted steep, the shoulders are lower than standing by this much (round the hips, 6 cm behind
         // them and 0.8 cm higher): the front paws reach the floor that much sooner.
         _descSteep = Face["dropSteep"];

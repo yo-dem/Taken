@@ -80,6 +80,8 @@ Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9*
 Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle zampe) e in
 `scripts/Game/CatController.cs` (`TryUp`, `TryDown`, `Carry`: cercare il blocco, guidare il corpo).
 
+- **Davanti a un muro o a un blocco:** se ci vai contro senza Spazio, il gatto rallenta in tempo e si
+  ferma a circa 22 cm (dove staccherebbe il salto), senza sbatterci; da lì Spazio fa il salto.
 - **Su:** vai verso un blocco e premi **Spazio**. Se la faccia del blocco è entro 1 m davanti, più o
   meno di fronte, alta al massimo mezzo blocco (50 cm) e sopra c'è spazio, il gatto si mette dritto davanti al
   blocco e salta. Da fermo salta solo da vicino (circa 22 cm dal muro, cursore «Stacco da fermo»):

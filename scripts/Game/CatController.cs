@@ -102,6 +102,16 @@ public partial class CatController : CharacterBody3D
             _pressing += dt;
         }
         else _pressing = 0f;
+
+        // A wall or a block ahead: going at it without Space, it slows in time to stop short of it,
+        // where it would jump from, never running into it. (Space there jumps up, if it can.)
+        float? wall = toward && !leap && _runUp <= 0f ? WallAhead(facing) : null;
+        float stopAt = Cat.Face["jumpTakeoff"] * PaperMesh.Cm;
+        // Once it has begun to slow for it, it goes on slowing (never speeding up again as it slows),
+        // until it turns away.
+        if (wall is { } w && w - stopAt < Stopping(Cat.Speed)) _braking = true;
+        else if (wall is null || wall > stopAt + Stopping(0.9f) + 0.3f) _braking = false;
+        if (_braking) rung = 0;
         if (leap || _pressing > 0.7f)
         {
             if (IsOnFloor() && (edge ? TryDown(facing) : TryUp(facing)))
@@ -139,6 +149,7 @@ public partial class CatController : CharacterBody3D
 
         var ahead = GlobalBasis.Z * speed;
         if (IsOnFloor() && Drop(0.05f) is not null) ahead = Vector3.Zero; // never over the edge by itself
+        if (wall is { } near && near <= stopAt) ahead = Vector3.Zero;      // nor into a wall
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
         MoveAndSlide();
@@ -148,14 +159,16 @@ public partial class CatController : CharacterBody3D
 
     private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
     private float _pressing;         // how long the player has pushed on toward an edge
-    private float _runUp;
+    private float _runUp;            // walking up to a block to jump onto it: how long it may still take
     private bool _held;              // a way asked for this frame
-    private bool _quick;             // just landed: off again at once, at full speed if asked            // walking up to a block to jump onto it: how long it may still take
+    private bool _braking;           // slowing to stop short of a wall ahead
+    private bool _quick;             // just landed: off again at once, at full speed if asked
     private Vector3 _jumpFrom;       // where the jump began
     private float _jumpYaw;
 
     /// <summary>The highest it jumps up onto (metres): half a block. And the furthest it jumps down.</summary>
     private const float HighestUp = 0.56f, DeepestDown = 2.2f;
+
 
     private static Vector3 Flat(Vector3 v) => new Vector3(v.X, 0f, v.Z).Normalized();
 
@@ -216,6 +229,18 @@ public partial class CatController : CharacterBody3D
         Begin(way, up, distance + 0.1f, distance);
         return true;
     }
+
+    /// <summary>How far ahead a wall is, low down, square enough across the way it faces (metres); none within reach.</summary>
+    private float? WallAhead(Vector3 facing)
+    {
+        var from = GlobalPosition + Vector3.Up * 0.04f;
+        var hit = Ray(from, from + facing * 1.5f);
+        if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-facing) < 0.55f) return null;
+        return ((Vector3)hit["position"] - GlobalPosition).Dot(facing);
+    }
+
+    /// <summary>How far it goes on, slowing down to a stop from a speed (metres), a gait at a time (measured with drive=wall and walltrot).</summary>
+    private static float Stopping(float speed) => speed > 0.01f ? 0.13f + 0.18f * speed : 0f;
 
     /// <summary>Down from the edge it stands at, if the floor below is no deeper than it can jump.</summary>
     private bool TryDown(Vector3 facing)

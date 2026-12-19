@@ -117,6 +117,16 @@ public partial class TestRoom : Node3D
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
             view.Distance = Shot.Number("camdist", 0.7f);
         }
+        if (Shot.Args.TryGetValue("drive", out var at) && at is "wall" or "walltrot")
+        {
+            // Running (or trotting) at the half block without Space: it stops short of it; then Space.
+            _player.Position = new Vector3(9.5f, 0f, 1.5f);
+            int gait = at == "wall" ? 3 : 2;
+            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), gait, t > 6f && t < 6.05f);
+            _player.View = null;
+            view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
+            view.Distance = Shot.Number("camdist", 0.7f);
+        }
         if (Shot.Args.TryGetValue("drive", out var run) && run == "jumprun")
         {
             // Running at the half block and the lone block behind it, Space held: up both, on running.
