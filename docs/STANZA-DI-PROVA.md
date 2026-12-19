@@ -50,8 +50,9 @@ testa. Le svolte prendono e perdono velocità gradualmente, senza partire e
 fermarsi di colpo. Il codice è in `scripts/Cat/PaperCat.Look.cs` (la testa) e in
 `scripts/Game/CatController.cs` (la svolta del corpo).
 
-Il giocatore usa solo trotto e corsa. La camminata resta solo come passaggio: il gatto la fa da sé
-partendo da fermo verso la corsa e frenando dalla corsa fino a fermarsi.
+Il giocatore usa solo trotto e corsa. Accelerando il gatto parte subito nell'andatura chiesta (da
+fermo alla corsa in poco più di mezzo secondo, per scappare); rallentando passa per le andature in
+mezzo, e frenando dalla corsa fino a fermarsi fa qualche passo di camminata.
 
 ## Quando lo lasci stare
 

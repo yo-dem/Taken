@@ -122,7 +122,7 @@ public sealed class Face
         new("jumpHangGap", "Arriva a pelo: corpo dalla parete (cm)", 0f, 8f, 2f, Jump: true),
         new("jumpHangPitch", "Appeso al bordo: muso in su (gradi)", 20f, 85f, 47.23f, Jump: true),
         new("jumpHaulTime", "Si tira su: durata (s)", 0.3f, 1.5f, 1.17f, Jump: true),
-        new("jumpHaulHead", "Si tira su: testa giù nello sforzo (cm)", 0f, 5f, 2.5f, Jump: true),
+        new("jumpHaulHead", "Si tira su: testa giù nello sforzo (cm)", 0f, 5f, 0.39f, Jump: true),
 
         new("trotRate", "Passi al secondo (cicli)", 1.5f, 3.5f, 2.47f, Trot: true),
         new("trotDuty", "Tempo a terra di ogni zampa", 0.3f, 0.65f, 0.3f, Trot: true),
