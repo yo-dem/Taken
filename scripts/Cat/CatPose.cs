@@ -136,28 +136,34 @@ public sealed record CatPose(
     public static CatPose Curl(Face f)
     {
         float yaw = f["curlRump"], roll = f["curlRoll"]; // the rump swung, so the curve sits round the middle
+        float sink = f["curlRumpDown"]; // the rump tipped down to the floor, the chest kept level
         var rotations = new Dictionary<string, Vector3>
         {
-            ["hips"] = new(0f, yaw, roll),
-            ["spine"] = new(0f, f["curlBody"], roll * 0.8f),
+            ["hips"] = new(-sink, yaw, roll),
+            ["spine"] = new(sink, f["curlBody"], roll * 0.8f),
             ["neck"] = new(f["curlNeckDown"], f["curlNeckTurn"], 0f),
-            ["head"] = new(-f["curlHeadLift"], f["curlHeadTurn"], f["curlHeadTilt"]),
         };
         foreach (var side in new[] { "L", "R" })
         {
-            // Front legs: the elbow under the chest, the forearm forward along the floor, the paw flat.
+            // Front legs: the elbow back under the chest, the forearm forward and a little inward along
+            // the floor, the paw flat on it with the toes forward, under the chin.
+            float inward = side == "L" ? -f["curlPawIn"] : f["curlPawIn"];
             rotations["arm." + side] = new(f["curlElbow"], 0f, 0f);
-            rotations["forearm." + side] = new(-f["curlElbow"] - f["curlForearm"], 0f, 0f);
-            rotations["hand." + side] = new(f["curlForearm"] - 92f, 0f, 0f);
+            rotations["forearm." + side] = new(-f["curlElbow"] - f["curlForearm"], inward, 0f);
+            rotations["hand." + side] = new(f["curlForearm"] + f["curlPawTilt"], 0f, 0f);
             // Hind legs folded as in sitting: knee forward, the shin back along the floor, the foot forward.
             rotations["thigh." + side] = new(-50f, 0f, 0f);
             rotations["shin." + side] = new(106f, 0f, 0f);
             rotations["foot." + side] = new(-146f, 0f, 0f);
         }
-        var level = new Dictionary<string, Vector3>();
+        // The head set in the model's own axes, whatever the neck does: turned to the side, the muzzle a
+        // little down with the chin on the paws, tipped over a little.
+        var level = new Dictionary<string, Vector3> { ["head"] = new(f["curlHeadLift"], f["curlHeadTurn"], f["curlHeadTilt"]) };
         float[] tailYaw = [-62f, -112f, -152f, -188f], tailDown = [-62f, -38f, -12f, -3f];
         for (int i = 0; i < 4; i++) level["tail." + i] = new(tailDown[i] * f["curlTailDown"], tailYaw[i] * f["curlTailWrap"] + yaw, 0f);
-        return new("Acciambellato", rotations, new() { ["hips"] = new(0f, -f["curlDown"], 0f) }, level);
+        var offsets = new Dictionary<string, Vector3> { ["hips"] = new(0f, -f["curlDown"], 0f) };
+        offsets["arm.L"] = offsets["arm.R"] = new(0f, -f["curlShoulderDown"], 0f);
+        return new("Acciambellato", rotations, offsets, level);
     }
 
     public static readonly CatPose[] All = [Standing, Sitting, Curled];
