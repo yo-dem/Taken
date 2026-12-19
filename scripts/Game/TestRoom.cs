@@ -117,6 +117,15 @@ public partial class TestRoom : Node3D
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
             view.Distance = Shot.Number("camdist", 0.7f);
         }
+        if (Shot.Args.TryGetValue("drive", out var run) && run == "jumprun")
+        {
+            // Running at the half block and the lone block behind it, Space held: up both, on running.
+            _player.Position = new Vector3(9.5f, 0f, 1.5f);
+            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), 3, t < 8f);
+            _player.View = null;
+            view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
+            view.Distance = Shot.Number("camdist", 0.7f);
+        }
         if (Shot.Args.ContainsKey("drive")) _hint.Visible = false;
     }
 

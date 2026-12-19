@@ -95,10 +95,12 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
 - **Giù:** arrivato al bordo si ferma e non cade. Per saltare giù premi **Spazio**, oppure continua a
   spingere verso il vuoto per quasi un secondo. Salta giù fino a 2,2 m.
-- Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio.
+- Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio. Se
+  intanto tieni premuta una direzione, appena è sopra riparte subito, senza assestarsi.
 
 Nel visualizzatore il tasto **B** fa il salto sul posto: il gatto resta fermo e sono il blocco
 (trasparente) e il pavimento a muoversi intorno a lui. La
 sezione «Salto sui blocchi» del pannello lo regola. Per provarlo nella stanza senza mani:
 `drive=jump jumplog=1` (su un mezzo blocco da fermo, da lì sul blocco, giù dal bordo opposto, poi
-al trotto verso il blocco con Spazio premuto: troppo alto, non salta).
+al trotto verso il blocco con Spazio premuto: troppo alto, non salta). `drive=jumprun`: di corsa verso il mezzo
+blocco con Spazio premuto, su entrambi e via di corsa.

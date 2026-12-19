@@ -60,7 +60,7 @@ public partial class CatController : CharacterBody3D
         // A jump carries the cat by itself, from start to landing: the controls wait.
         if (Cat.Jumping || _jumped)
         {
-            Carry(dt);
+            Carry(dt, way.LengthSquared() > 0.01f);
             return;
         }
 
@@ -118,8 +118,9 @@ public partial class CatController : CharacterBody3D
         if (rung != _rung)
         {
             _rung = rung;
-            Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run });
+            Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run }, _quick ? 0.25f : 0.6f);
         }
+        _quick = false;
         if (leap) Cat.Leap();
 
         // Turning toward the way wanted, faster when slow: a cat turns on the spot more easily. The
@@ -146,7 +147,8 @@ public partial class CatController : CharacterBody3D
 
     private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
     private float _pressing;         // how long the player has pushed on toward an edge
-    private float _runUp;            // walking up to a block to jump onto it: how long it may still take
+    private float _runUp;
+    private bool _quick;             // just landed: off again quickly, its legs already under it            // walking up to a block to jump onto it: how long it may still take
     private Vector3 _jumpFrom;       // where the jump began
     private float _jumpYaw;
 
@@ -237,12 +239,15 @@ public partial class CatController : CharacterBody3D
     }
 
     /// <summary>Carries the cat along its jump, turned square to it while it gathers.</summary>
-    private void Carry(float dt)
+    private void Carry(float dt, bool going)
     {
+        // Up on top and asked to go on: it goes, rather than settle first.
+        if (going) Cat.EndJump();
         if (!Cat.Jumping)
         {
-            // Landed: on the floor again, from the next frame moved as ever.
+            // Landed: on the floor again, from the next frame moved as ever, quick into its gait.
             _jumped = false;
+            _quick = true;
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"LANDED {_time:0.00}s at={GlobalPosition}");
             Velocity = Vector3.Zero;
             MoveAndSlide();

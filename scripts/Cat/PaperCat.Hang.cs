@@ -29,6 +29,15 @@ public partial class PaperCat
     // And a front paw from its shoulder: standing it is 5.1 cm.
     private const float FrontReach = 6.5f;
 
+    /// <summary>Up on top, all four paws in their places, only settling: it can go on from here.</summary>
+    public bool JumpSettling => Jumping && Hangs && _jumpT >= Before + _flight + _haul;
+
+    /// <summary>Ends the jump where it is (only while settling: the body is standing by then).</summary>
+    public void EndJump()
+    {
+        if (JumpSettling) _jumpT = -1f;
+    }
+
     /// <summary>Up onto something with a face to it: the jump that barely makes it.</summary>
     private bool Hangs => _jumpUp > 0f && _jumpFace >= 0f;
 
