@@ -108,9 +108,9 @@ public sealed class Face
         new("curlPawTilt", "Zampe davanti: punta della zampa giù (gradi)", -30f, 40f, 6.19f, Curl: true),
         new("curlTailWrap", "Coda: quanto avvolge (volte)", 0f, 1.6f, 0.97f, Curl: true),
         new("curlTailDown", "Coda: quanto scende a terra (volte)", 0f, 1.6f, 0.98f, Curl: true),
-        new("curlBelly", "Pancino: scende a terra (cm)", -2f, 3f, 0f, Curl: true),
-        new("curlSeat", "Sedere: riempie il vuoto sotto (cm)", -1f, 3f, 2.5f, Curl: true),
-        new("curlRumpSize", "Sedere: più grande (volte)", 1f, 1.6f, 1.2f, Curl: true),
+        new("curlBelly", "Pancino: scende a terra (cm)", -2f, 3f, -0.05f, Curl: true),
+        new("curlSeat", "Sedere: riempie il vuoto sotto (cm)", -1f, 3f, -0.81f, Curl: true),
+        new("curlRumpSize", "Sedere: più grande (volte)", 1f, 1.6f, 1.4f, Curl: true),
 
         new("trotRate", "Passi al secondo (cicli)", 1.5f, 3.5f, 2.47f, Trot: true),
         new("trotDuty", "Tempo a terra di ogni zampa", 0.3f, 0.65f, 0.3f, Trot: true),

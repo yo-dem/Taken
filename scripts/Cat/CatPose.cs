@@ -154,11 +154,12 @@ public sealed record CatPose(
             // Hind legs folded as in sitting: knee forward, the shin back along the floor, the foot forward.
             rotations["thigh." + side] = new(-50f, 0f, 0f);
             rotations["shin." + side] = new(106f, 0f, 0f);
-            rotations["foot." + side] = new(-146f, 0f, 0f);
         }
         // The head set in the model's own axes, whatever the neck does: turned to the side, the muzzle a
         // little down with the chin on the paws, tipped over a little.
         var level = new Dictionary<string, Vector3> { ["head"] = new(f["curlHeadLift"], f["curlHeadTurn"], f["curlHeadTilt"]) };
+        // The hind paws flat on the floor, toes forward: folded under the body by the ankle alone they would point up and crumple.
+        level["foot.L"] = level["foot.R"] = new(0f, yaw, 0f);
         float[] tailYaw = [-62f, -112f, -152f, -188f], tailDown = [-62f, -38f, -12f, -3f];
         for (int i = 0; i < 4; i++) level["tail." + i] = new(tailDown[i] * f["curlTailDown"], tailYaw[i] * f["curlTailWrap"] + yaw, 0f);
         var offsets = new Dictionary<string, Vector3> { ["hips"] = new(0f, -f["curlDown"], 0f) };
