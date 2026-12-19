@@ -71,6 +71,22 @@ public partial class CatController : CharacterBody3D
         var wanted = forward * way.Y + right * way.X;
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         bool still = wanted.LengthSquared() < 1e-4f;
+
+        // Trotting up to a block to jump onto it, from too far to jump at once: on toward it, until
+        // close enough to jump; steering away, or taking too long, gives it up (and a moment passes
+        // before Space can start another).
+        if (_runUp > 0f)
+        {
+            _runUp -= dt;
+            var ahead0 = Flat(GlobalBasis.Z);
+            if (_runUp <= 0f || (!still && wanted.Normalized().Dot(ahead0) < 0.5f)) _runUp = -0.3f;
+            else
+            {
+                if (still) (wanted, still, rung) = (ahead0, false, 2);
+                leap = true;
+            }
+        }
+        else if (_runUp < 0f) _runUp = Mathf.Min(0f, _runUp + dt);
         if (still && !leap) Idle.Step(dt);
         else Idle.Wake();
 
@@ -92,7 +108,7 @@ public partial class CatController : CharacterBody3D
                 _pressing = 0f;
                 return;
             }
-            if (edge) leap = false; // no running leap off an edge
+            if (edge || _runUp > 0f) leap = false; // no running leap off an edge, nor on the way to a block
         }
 
         // The head: where it is steered, or where the player looks.
@@ -130,6 +146,7 @@ public partial class CatController : CharacterBody3D
 
     private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
     private float _pressing;         // how long the player has pushed on toward an edge
+    private float _runUp;            // walking up to a block to jump onto it: how long it may still take
     private Vector3 _jumpFrom;       // where the jump began
     private float _jumpYaw;
 
@@ -179,6 +196,16 @@ public partial class CatController : CharacterBody3D
         if (up < 0.08f || up > HighestUp) return false;
         var landing = over + Vector3.Up * (up + 0.02f);
         if (Ray(landing, landing + Vector3.Up * 0.22f).Count > 0) return false; // no room on top
+
+        // Too far to jump from here at the speed it goes: a cat walks up close first, it never springs
+        // at a wall from afar. Coming at speed it starts further out: its speed slides it on as it gathers.
+        float takeoff = Cat.Face["jumpTakeoff"] * PaperMesh.Cm;
+        if (distance > takeoff + Cat.Speed * 0.25f + 0.02f)
+        {
+            if (_runUp == 0f) _runUp = 2.5f;
+            return false;
+        }
+        _runUp = 0f;
         Begin(way, up, distance + 0.1f, distance);
         return true;
     }
@@ -196,7 +223,10 @@ public partial class CatController : CharacterBody3D
         _jumpFrom = GlobalPosition;
         _jumpYaw = Mathf.Atan2(way.X, way.Z);
         Idle.Wake();
-        float coming = Mathf.Min(Cat.Speed, Mathf.Max(0f, ahead - 0.25f) * 2f / 0.5f);
+        // The speed it comes with slides it on while it gathers, never closer to the face than where
+        // it would take off from standing.
+        float near = face >= 0f ? face - Cat.Face["jumpTakeoff"] * PaperMesh.Cm : ahead - 0.25f;
+        float coming = Mathf.Min(Cat.Speed, Mathf.Max(0f, near) * 2f / 0.5f);
         Cat.Jump(up, ahead, coming, face);
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"JUMP {_time:0.00}s up={up:0.00} ahead={ahead:0.00} coming={coming:0.00} from={GlobalPosition}");
         _rung = -1; // after the landing it takes up whatever gait is asked for

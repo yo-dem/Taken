@@ -100,10 +100,10 @@ public partial class PaperCat
         t -= Before;
         if (t < _flight1)
         {
-            // Up the wall: rising to the top of the arc just as it meets it.
+            // Up the wall: rising to the top of the arc just as it meets it, at an even speed toward
+            // it, as anything thrown (from close by, mostly up: the speed is in the legs' push upward).
             float rise = Mathf.Sqrt(2f * Gravity * _wallUp);
-            float near = 1f - (1f - t / _flight1) * (1f - t / _flight1); // it closes on the wall early, and eases in
-            return new Vector3(0f, rise * t - Gravity * t * t * 0.5f, Slide + (_wallAhead - Slide) * near);
+            return new Vector3(0f, rise * t - Gravity * t * t * 0.5f, Slide + (_wallAhead - Slide) * t / _flight1);
         }
         t -= _flight1;
         if (t < _kick)

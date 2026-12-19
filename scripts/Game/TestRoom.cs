@@ -131,20 +131,20 @@ public partial class TestRoom : Node3D
         };
     }
 
-    // Up onto the lone block from standing, on to its far edge, a stop, pushing on: down. Back at a run
-    // and up again; then off its side.
+    // Up onto the lone block from standing, 0.7 m off: it walks up close, then jumps. On to its far
+    // edge, a stop, pushing on: down. Back at a trot and up again; then off its side.
     private static (Vector2, int, bool) JumpDrive(float t) => t switch
     {
         < 1f => (Vector2.Zero, 0, false),
         < 1.05f => (Vector2.Zero, 0, true),             // up, from standing
-        < 2.5f => (Vector2.Zero, 0, false),
-        < 6f => (new Vector2(0f, 1f), 3, false),        // to the far edge: it stops there; pushing on, down
-        < 7.4f => (Vector2.Zero, 0, false),
-        < 8.6f => (new Vector2(0f, 1f), 3, false),      // away a little,
-        < 9.6f => (new Vector2(0f, -1f), 2, false),     // then back at a trot,
-        < 11.5f => (new Vector2(0f, -1f), 2, true),     // up as soon as it can reach
-        < 13f => (Vector2.Zero, 0, false),
-        < 15.5f => (new Vector2(-1f, 0f), 3, false),    // off its side
+        < 5.5f => (Vector2.Zero, 0, false),
+        < 9f => (new Vector2(0f, 1f), 3, false),        // to the far edge: it stops there; pushing on, down
+        < 10.4f => (Vector2.Zero, 0, false),
+        < 11.6f => (new Vector2(0f, 1f), 3, false),     // away a little,
+        < 12.6f => (new Vector2(0f, -1f), 2, false),    // then back at a trot,
+        < 14.5f => (new Vector2(0f, -1f), 2, true),     // up as soon as it can reach
+        < 16f => (Vector2.Zero, 0, false),
+        < 18.5f => (new Vector2(-1f, 0f), 3, false),    // off its side
         _ => (Vector2.Zero, 0, false),
     };
 

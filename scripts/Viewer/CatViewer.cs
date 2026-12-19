@@ -145,7 +145,8 @@ public partial class CatViewer : Node3D
     private void HoldJumpAt()
     {
         float up = Shot.Number("jumpup", 1f);
-        _cat.Jump(up, up > 0f ? 0.8f : 0.3f, 0f, up > 0f ? 0.7f : -1f);
+        float face = _cat.Face["jumpTakeoff"] * PaperMesh.Cm;
+        _cat.Jump(up, up > 0f ? face + 0.1f : 0.3f, 0f, up > 0f ? face : -1f);
         _cat.HoldJump = Shot.Number("jumpat", 0f);
     }
 
@@ -261,7 +262,8 @@ public partial class CatViewer : Node3D
     private void JumpInPlace()
     {
         _pose = 0;
-        _cat.Jump(1f, 0.8f, 0f, 0.7f);
+        float face = _cat.Face["jumpTakeoff"] * PaperMesh.Cm; // where it would take off from standing
+        _cat.Jump(1f, face + 0.1f, 0f, face);
         ShowKeys();
     }
 
