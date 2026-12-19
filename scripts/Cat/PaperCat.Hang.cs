@@ -131,11 +131,14 @@ public partial class PaperCat
             float tilt;
             if (isFront)
             {
-                // In the air reaching up for the edge, then on it; stepping on when the body comes over.
+                // In the air both stretched out straight ahead of the body, flying, then down onto the
+                // edge; stepping on when the body comes over.
                 var held = Model(edge);
                 if (flying)
                 {
-                    target = Body(new Vector3(0f, tuck * 0.4f * s, reach * s)).Lerp(held, Mathf.SmoothStep(0.55f, 1f, s));
+                    var shoulder = _skeleton.GetBoneGlobalPose(B(right ? "arm.R" : "arm.L")).Origin;
+                    var flyingAhead = shoulder + bodyTurn * new Vector3(0f, 0.2f, 1f).Normalized() * 9f * PaperMesh.Cm; // beyond its reach: straight
+                    target = Body(new Vector3(0f, 2.5f, 1f)).Lerp(flyingAhead, Mathf.SmoothStep(0f, 0.3f, s)).Lerp(held, Mathf.SmoothStep(0.65f, 1f, s));
                     facing = turned * turn;
                     tilt = -10f * (1f - s);
                 }
@@ -149,15 +152,13 @@ public partial class PaperCat
             }
             else if (flying)
             {
-                // Stretched back from the push, then both swung forward, the legs straight out toward
-                // the face, reaching for it; then onto it.
-                var hip = _skeleton.GetBoneGlobalPose(B(right ? "thigh.R" : "thigh.L")).Origin;
-                target = hip + new Vector3(0f, -0.45f, 1f).Normalized() * 9f * PaperMesh.Cm; // beyond its reach: straight
-                facing = upright * turn;
-                float stretched = 1f - Mathf.SmoothStep(0f, 0.35f, s);
+                // Stretched out from the push, drawn in under the body, then onto the face.
+                target = Body(new Vector3(0f, tuck * arc, 0f));
+                facing = turned * turn;
+                float stretched = 1f - Mathf.SmoothStep(0f, 0.55f, s);
                 target = target.Lerp(sinceOff * at, stretched);
                 facing = facing.Slerp(sinceOff.Basis.GetRotationQuaternion() * turn, stretched);
-                float onFace = Mathf.SmoothStep(0.75f, 1f, s);
+                float onFace = Mathf.SmoothStep(0.7f, 1f, s);
                 target = target.Lerp(Model(new Vector3(0f, low, _jumpFace)), onFace);
                 facing = facing.Slerp(upright * turn, onFace);
                 tilt = 35f * (1f - Mathf.SmoothStep(0f, 0.4f, s));
