@@ -8,15 +8,16 @@ namespace Taken.Game;
 /// What the kitten does by itself while the player leaves it alone: a little story, never the same twice,
 /// more settled the longer it goes on.
 /// <list type="number">
-/// <item>Alert, standing: it breathes, looks round, perhaps shakes its head, looks round again.</item>
-/// <item>Settling: perhaps a stretch, then it sits down.</item>
-/// <item>Washing, sitting: one to three bouts, each on one side (licks that paw, wipes it over its head,
-/// licks it again), the next bout on the other side; between bouts it looks round, shakes its head, or
-/// just sits.</item>
-/// <item>Resting: it sits on, and looks round once more.</item>
+/// <item>Alert, standing: it breathes, looks round, perhaps shakes its head (in either order).</item>
+/// <item>Settling: perhaps a stretch, then it sits down, perhaps looks round.</item>
+/// <item>Washing, sitting: a bout on one side (licks that paw, wipes it over its head), perhaps a second
+/// on the other side.</item>
+/// <item>Resting: it sits on, perhaps looks round once more.</item>
 /// <item>Going to sleep: straight down from sitting, or first up for a last stretch; then it curls up and
 /// sleeps until woken.</item>
 /// </list>
+/// Never a tic: each kind of gesture comes once, and at most two kinds come a second time; then the
+/// story goes on.
 /// The player moving it stops all this at once, gently, and the story starts over next time.
 /// </summary>
 public sealed class CatIdle(PaperCat cat, ulong? seed = null)
@@ -84,66 +85,75 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
 
     // ----- The story -----
 
+    // How many times each kind of gesture has come in this story, and how many kinds came twice.
+    private readonly Dictionary<string, int> _done = new();
+    private int _twice;
+
+    /// <summary>Whether a kind of gesture may come (again): once each, a second time for two kinds at most.</summary>
+    private bool Can(string kind) => _done.GetValueOrDefault(kind) switch { 0 => true, 1 => _twice < 2, _ => false };
+
+    /// <summary>The gesture, if its kind may still come.</summary>
+    private bool Try(string kind, Gesture g)
+    {
+        if (!Can(kind)) return false;
+        int n = _done.GetValueOrDefault(kind);
+        if (n == 1) _twice++;
+        _done[kind] = n + 1;
+        Do(g);
+        return true;
+    }
+
     private void Tell()
     {
-        // Alert: a few beats standing.
-        Pause("sta fermo", 2f, 4f);
-        int beats = _rng.RandiRange(2, 4);
-        bool shook = false;
-        int looks = 0; // looking round three times running would look like a tic
-        for (int i = 0; i < beats; i++)
-        {
-            float roll = _rng.Randf();
-            if (!shook && i > 0 && roll < 0.35f) { Do(Gesture.Shake); shook = true; looks = 0; }
-            else if (roll < 0.75f && looks < 2) { Do(Gesture.LookAround); looks++; }
-            Pause("sta fermo", 2.5f, 6f);
-        }
+        _done.Clear();
+        _twice = 0;
 
-        // Settling down.
-        if (Chance(0.55f)) { Do(Gesture.Stretch); Pause("sta fermo", 1f, 2f); }
+        // Alert, then settling: it looks round, perhaps shakes its head, perhaps stretches, in any order;
+        // then it sits down.
+        Pause("sta fermo", 2f, 4f);
+        var standing = new List<(string Kind, Gesture Gesture)> { ("look", Gesture.LookAround) };
+        if (Chance(0.5f)) standing.Add(("shake", Gesture.Shake));
+        if (Chance(0.55f)) standing.Add(("stretch", Gesture.Stretch));
+        for (int i = standing.Count - 1; i > 0; i--)
+        {
+            int j = _rng.RandiRange(0, i);
+            (standing[i], standing[j]) = (standing[j], standing[i]);
+        }
+        foreach (var (kind, gesture) in standing)
+            if (Try(kind, gesture)) Pause("sta fermo", 2f, 5f);
         Go("si siede", CatPose.Sitting, 0.8f);
         Pause("sta seduto", 2f, 4f);
-        if (Chance(0.5f)) { Do(Gesture.LookAround); Pause("sta seduto", 2f, 4f); }
+        if (Chance(0.4f) && Try("look", Gesture.LookAround)) Pause("sta seduto", 2f, 4f);
 
-        // Washing: one or two bouts, now and then three, side after side.
+        // Washing: a bout on one side, perhaps a second on the other.
         bool left = Chance(0.5f);
-        int bouts = Chance(0.2f) ? 3 : _rng.RandiRange(1, 2);
-        for (int b = 0; b < bouts; b++)
+        Bout(left);
+        if (Chance(0.5f) && Can("wash"))
         {
-            Bout(left);
-            left = !left;
-            if (b == bouts - 1) break;
-            float roll = _rng.Randf();
-            if (roll < 0.35f) Do(Gesture.LookAround);
-            else if (roll < 0.55f) Do(Gesture.Shake); // a shake after washing, to settle the fur
-            Pause("sta seduto", 2f, 5f);
+            if (Chance(0.3f) && Try("shake", Gesture.Shake)) Pause("sta seduto", 1.5f, 3f); // to settle the fur
+            Bout(!left);
         }
 
-        // Resting, and a last look round.
+        // Resting, perhaps a last look round.
         Pause("sta seduto", 3f, 6f);
-        Do(Gesture.LookAround);
-        Pause("sta seduto", 3f, 7f);
+        if (Try("look", Gesture.LookAround)) Pause("sta seduto", 3f, 7f);
 
         // Off to sleep: from sitting, or up for a last stretch first.
-        if (Chance(0.4f))
+        if (Chance(0.4f) && Can("stretch"))
         {
             Go("si alza", CatPose.Standing, 0.8f);
-            Do(Gesture.Stretch);
+            Try("stretch", Gesture.Stretch);
             Pause("sta fermo", 0.5f, 1.2f);
         }
         Go("si acciambella e dorme", CatPose.Curled, 2.2f); // lies down slowly, and falls asleep
         if (Log) GD.Print("IDLE STORY: " + string.Join(" > ", System.Linq.Enumerable.Select(_story, b => b.Doing)));
     }
 
-    /// <summary>A washing bout on one side: licks the paw, wipes it over its head, maybe licks it once more.</summary>
+    /// <summary>A washing bout on one side, one thing in the story: licks the paw, then wipes it over its head.</summary>
     private void Bout(bool left)
     {
-        var lick = left ? Gesture.LickLeft : Gesture.Lick;
-        var wash = left ? Gesture.WashLeft : Gesture.Wash;
-        Do(lick);
-        if (Chance(0.35f)) Do(lick); // a second go
-        Do(wash);
-        if (Chance(0.3f)) Do(lick); // and a last lick to finish
+        if (!Try("wash", left ? Gesture.LickLeft : Gesture.Lick)) return;
+        Do(left ? Gesture.WashLeft : Gesture.Wash);
         Pause("sta seduto", 1.5f, 3f);
     }
 

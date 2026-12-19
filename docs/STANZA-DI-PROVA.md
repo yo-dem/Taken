@@ -59,17 +59,17 @@ mezzo, e frenando dalla corsa fino a fermarsi fa qualche passo di camminata.
 Se non tocchi i comandi, il gatto racconta da sé una piccola storia, ogni volta diversa e sempre più
 tranquilla (`scripts/Game/CatIdle.cs`). Dura circa uno o due minuti:
 
-1. **Vigile, in piedi:** respira, si guarda intorno, a volte scuote la testa, si guarda di nuovo
-   intorno (mai tre volte di fila).
-2. **Si sistema:** a volte si stiracchia, poi si siede.
-3. **Si lava:** una o due volte (di rado tre), ogni volta da un lato: si lecca la zampa, se la passa
-   sulla testa, a volte la rilecca; la volta dopo usa l'altra zampa. Tra una e l'altra si guarda
-   intorno, si scrolla o resta seduto.
-4. **Si riposa:** resta seduto e si guarda intorno un'ultima volta.
+1. **Vigile, in piedi:** respira, si guarda intorno, a volte scuote la testa, a volte si stiracchia,
+   in ordine qualsiasi.
+2. **Si sistema:** si siede, a volte si guarda intorno.
+3. **Si lava:** si lecca una zampa e se la passa sulla testa; a volte rifà lo stesso con l'altra.
+4. **Si riposa:** resta seduto, a volte si guarda intorno un'ultima volta.
 5. **Si addormenta:** si acciambella direttamente da seduto, oppure prima si alza e si stiracchia;
    poi dorme (occhi chiusi, respiro lento) finché non lo muovi.
 
-Tra un gesto e l'altro ci sono pause di qualche secondo. Per vedere la storia scritta nella console:
+Ogni gesto viene una volta; al massimo due gesti tornano una seconda volta, poi la storia va avanti
+(leccata e passata sulla testa contano come un gesto solo). Tra un gesto e l'altro ci sono pause di
+qualche secondo. Per vedere la storia scritta nella console:
 `drive=1 idlelog=1` (aggiungi `idleseed=<numero>` per un'altra storia).
 
 Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9** si scrolla,
@@ -93,8 +93,10 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   raddrizza, le zampe davanti fanno un passo avanti e quelle dietro salgono sopra
   (`scripts/Cat/PaperCat.Hang.cs`; cursori «Arriva a pelo», «Appeso al bordo», «Si tira su»).
   Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
-- **Giù:** arrivato al bordo si ferma e non cade. Per saltare giù premi **Spazio**, oppure continua a
-  spingere verso il vuoto per quasi un secondo. Salta giù fino a 2,2 m.
+- **Giù:** se arriva di corsa al bordo e continui a spingere avanti, salta giù senza frenare e
+  continua a correre (se sotto c'è spazio per atterrare). Al trotto, o se sotto non c'è posto, si
+  ferma sul bordo e non cade: per saltare giù premi **Spazio**, oppure continua a spingere verso il
+  vuoto per quasi un secondo. Salta giù fino a 2,2 m.
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio. Se
   intanto tieni premuta una direzione, appena ha le quattro zampe sopra riparte subito, a piena
   velocità in poco più di un decimo di secondo, senza assestarsi.

@@ -25,7 +25,11 @@ public partial class PaperCat
     /// <summary>The jump going on, for showing what it jumps onto: how far up, and the face ahead (metres; negative: none).</summary>
     public (float Up, float Face) JumpGoal => (_jumpUp * PaperMesh.Cm, _jumpFace * PaperMesh.Cm);
 
-    private float Before => JumpGather + JumpPush;
+    // How long it gathers and pushes off: shorter going down on the run, where it never stops.
+    private float _gather = JumpGather, _push = JumpPush;
+    private bool _onTheRun;
+
+    private float Before => _gather + _push;
     private float JumpLength => Before + _flight + (Hangs ? _haul + HangSettle : JumpLand);
 
     /// <summary>
@@ -34,8 +38,12 @@ public partial class PaperCat
     /// what it jumps onto is (metres; negative: no face, as jumping down). <paramref name="coming"/>:
     /// the speed it is going at (metres a second), run out while it gathers.
     /// </summary>
-    public void Jump(float up, float ahead, float coming = 0f, float face = -1f)
+    public void Jump(float up, float ahead, float coming = 0f, float face = -1f, bool onTheRun = false)
     {
+        // Down off an edge on the run: no stop to gather, a quick crouch in its stride and off, the
+        // speed carried on through the air.
+        _onTheRun = onTheRun && up < 0f;
+        (_gather, _push) = _onTheRun ? (0.08f, 0.1f) : (JumpGather, JumpPush);
         _jumpUp = up / PaperMesh.Cm;
         _jumpComing = coming / PaperMesh.Cm;
         _jumpAhead = ahead / PaperMesh.Cm;
@@ -43,6 +51,7 @@ public partial class PaperCat
         // Up, it clears the edge with room to spare; down, a little hop out, then the fall.
         _apex = Mathf.Max(0f, _jumpUp) + (_jumpUp > 0f ? 14f : 5f);
         _flight = Mathf.Sqrt(2f * _apex / Gravity) + Mathf.Sqrt(2f * (_apex - _jumpUp) / Gravity);
+        if (_onTheRun) _jumpAhead = Slide + _jumpComing * _flight;
         StartHang();
         _jumpT = 0f;
 
@@ -61,11 +70,11 @@ public partial class PaperCat
         _gaitBlend = 1f;
         _pose = CatPose.Standing;
         _blend = 0f;
-        _blendSeconds = JumpGather * 0.8f;
+        _blendSeconds = _gather * 0.8f;
     }
 
     /// <summary>How far it slides on while gathering, coming in at speed (cm).</summary>
-    private float Slide => _jumpComing * Before * 0.5f;
+    private float Slide => _jumpComing * Before * (_onTheRun ? 1f : 0.5f);
 
     /// <summary>Where the jump has carried the cat from where it began (metres, its own axes: up, ahead).</summary>
     public Vector3 JumpCarry => Jumping ? CarryAt(_jumpT) * PaperMesh.Cm : Vector3.Zero;
@@ -75,8 +84,8 @@ public partial class PaperCat
     {
         if (t < Before)
         {
-            // Running out the speed it came in with, slower and slower.
-            return new Vector3(0f, 0f, _jumpComing * (t - t * t / (2f * Before)));
+            // Running out the speed it came in with, slower and slower (on the run, never slower).
+            return new Vector3(0f, 0f, _onTheRun ? _jumpComing * t : _jumpComing * (t - t * t / (2f * Before)));
         }
         if (Hangs) return HangCarry(t - Before);
         float f = Mathf.Min(t - Before, _flight);
@@ -125,10 +134,10 @@ public partial class PaperCat
         Vector3 front = Vector3.Zero, hind = Vector3.Zero;
         var pushed = new Vector3(0f, 2.5f, 1f); // the front paws as the hind legs start to push
         float flightFrom = Before;
-        if (t < JumpGather)
+        if (t < _gather)
         {
             // Gathering: low over the paws, the rump lowest, looking where it is going.
-            float u = Mathf.SmoothStep(0f, 1f, t / JumpGather);
+            float u = Mathf.SmoothStep(0f, 1f, t / _gather);
             high = -crouch * u;
             pitch = gatherPitch * u;
             gaze = look * u;
@@ -137,7 +146,7 @@ public partial class PaperCat
         {
             // The push: the front paws leave first, the hind legs drive the body up, faster and
             // faster, the nose coming up; the hind paws roll onto their toes.
-            float u = (t - JumpGather) / JumpPush;
+            float u = (t - _gather) / _push;
             high = Mathf.Lerp(-crouch, 1.5f, u * u);
             pitch = Mathf.Lerp(gatherPitch, noseUp, Mathf.SmoothStep(0f, 1f, u));
             gaze = look;
