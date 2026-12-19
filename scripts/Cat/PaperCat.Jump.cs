@@ -273,6 +273,7 @@ public partial class PaperCat
         var sinceKick = carry * kickedOff.AffineInverse();
         var atKick = CarryAt(flightFrom);
         var upright = Euler(wallPitch, 0f, 0f); // a paw against the wall
+        var bodyTurn = _skeleton.GetBoneGlobalPose(B("spine")).Basis.GetRotationQuaternion();
         for (int i = 0; i < 4; i++)
         {
             bool isFront = i is 1 or 3;
@@ -303,7 +304,7 @@ public partial class PaperCat
             }
             if (landing > 0f) target = target.Lerp(at + landed * PaperMesh.Cm, isFront ? landing : landingHind);
             target += Vector3.Up * (isFront ? 0f : hindLate) * PaperMesh.Cm;
-            PlacePaw(i, target, Euler(isFront ? frontTilt : hindTilt, 0f, 0f) * facing, steady: true);
+            PlacePaw(i, target, Euler(isFront ? frontTilt : hindTilt, 0f, 0f) * facing, steady: true, body: bodyTurn);
         }
     }
 }

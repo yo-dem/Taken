@@ -326,7 +326,7 @@ public partial class PaperCat
     }
 
     /// <summary>Moves a paw to a place and turn (model axes), its leg bending the way it bends now.</summary>
-    private void PlacePaw(int i, Vector3 target, Quaternion turn, bool steady = false)
+    private void PlacePaw(int i, Vector3 target, Quaternion turn, bool steady = false, Quaternion? body = null)
     {
         {
             var (upper, lower, paw) = Legs[i];
@@ -357,6 +357,8 @@ public partial class PaperCat
                 // leg is all but straight (as standing) does it keep the posed bend, so the pose it
                 // starts and ends in is exact; it turns the cat's way before it shows, never flipping.
                 var side = i is 1 or 3 ? Vector3.Forward : Vector3.Back; // Godot's forward is the cat's back
+                // Back and forward are the body's own, when it is tilted far (rearing up a wall).
+                if (body is { } tilt) side = tilt * side;
                 side -= along * side.Dot(along);
                 float bent = Mathf.Sqrt(Mathf.Max(0f, a * a - reach * reach));
                 float turnTo = Mathf.SmoothStep(0.05f * PaperMesh.Cm, 0.25f * PaperMesh.Cm, bent);
