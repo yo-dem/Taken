@@ -56,7 +56,7 @@ public partial class FacePanel : PanelContainer
         Section(list, "Acciambellato  (lo mostra mentre dorme)", s => s.Curl);
         Add(Reset("Valori iniziali dell'acciambellato", s => s.Curl));
         _group = Jumping;
-        Section(list, "Salto sui blocchi  (B: salta sul posto finché regoli)", s => s.Jump);
+        Section(list, "Salto sui blocchi  (B: salta su, N: scende, sul posto finché regoli)", s => s.Jump);
         Add(Reset("Valori iniziali del salto sui blocchi", s => s.Jump));
         _group = "face";
         Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump);

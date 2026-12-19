@@ -197,9 +197,10 @@ public partial class CatViewer : Node3D
                 ShowKeys();
                 return;
             }
-            if (key.Keycode == Key.B)
+            if (key.Keycode is Key.B or Key.N)
             {
-                // B: a jump up onto a block, in place.
+                // B: a jump up onto a block, in place; N: down off one.
+                _down = key.Keycode == Key.N;
                 JumpInPlace();
                 _panel?.Only(FacePanel.Jumping);
                 if (_panel is not null) _panel.Visible = true;
@@ -265,11 +266,13 @@ public partial class CatViewer : Node3D
     {
         _pose = 0;
         float face = _cat.Face["jumpTakeoff"] * PaperMesh.Cm; // where it would take off from standing
-        _cat.Jump(0.5f, face + 0.1f, 0f, face);
+        if (_down) _cat.Jump(-0.5f, 0.3f, 0f, 0.04f); // the edge just ahead of it
+        else _cat.Jump(0.5f, face + 0.1f, 0f, face);
         ShowKeys();
     }
 
     private float _jumpTuning;
+    private bool _down; // the jump in place is down off a block (N), not up onto one (B)
 
     /// <summary>A slider of the jump moved: it jumps, and keeps jumping while the sliders move.</summary>
     private void EditJump()
@@ -360,7 +363,7 @@ public partial class CatViewer : Node3D
             keys.Append(i == _pose ? $"[{label}  {Actions[i].Name}]" : $"{label}  {Actions[i].Name}");
         }
         if (Actions[_pose].Gait == Gait.Run) keys.Append("     J  Salta");
-        keys.Append("     B  Salta su un blocco");
+        keys.Append("     B  Salta su un blocco     N  Scende");
         keys.Append(_slow ? "     [L  Lento]" : "     L  Lento").Append("     P  Pavimento");
         _label.Text = keys.ToString();
     }
