@@ -18,7 +18,10 @@ public partial class PaperCat
     private const float HangSettle = 0.28f;
     // When, through the haul, the hind legs push it up off the face together, and when the hind paws
     // leave it: the legs straighten first.
-    private const float HopFrom = 0.3f, HopTo = 0.56f, HindOff = 0.4f;
+    private const float HopFrom = 0.04f, HopTo = 0.5f, HindOff = 0.2f;
+    // How much higher the arc would have gone (cm): it catches the edge still rising, and goes on up
+    // with what is left of its speed, never stopping.
+    private const float StillRising = 2.5f;
     // The furthest a hind paw goes from its hip (cm): as far as in the push off the floor.
     private const float HindReach = 7.4f;
     // How far below the top the body (its paws' level) is as the chest comes over the edge (cm).
@@ -38,7 +41,9 @@ public partial class PaperCat
         if (!Hangs) return;
         _hangUp = Mathf.Max(4f, _jumpUp - Face["jumpHang"]);
         _hangZ = Mathf.Max(Slide, _jumpFace - Face["jumpHangGap"]);
-        _flight = Mathf.Sqrt(2f * _hangUp / Gravity); // it reaches the edge at the top of the arc
+        // It reaches the edge a little before the top of its arc.
+        float rise = Mathf.Sqrt(2f * Gravity * (_hangUp + StillRising));
+        _flight = (rise - Mathf.Sqrt(rise * rise - 2f * Gravity * _hangUp)) / Gravity;
         _haul = Face["jumpHaulTime"];
         _hangEnd = _jumpFace + OverEdge - HindAt;
     }
@@ -48,20 +53,22 @@ public partial class PaperCat
     {
         if (t < _flight)
         {
-            // Up the face on a true arc, slowing to a stop just as the front paws reach the edge.
-            float rise = Mathf.Sqrt(2f * Gravity * _hangUp);
+            // Up the face on a true arc, slowing as the front paws reach the edge.
+            float rise = Mathf.Sqrt(2f * Gravity * (_hangUp + StillRising));
             return new Vector3(0f, rise * t - Gravity * t * t * 0.5f, Slide + (_hangZ - Slide) * t / _flight);
         }
         float h = Mathf.Min(1f, (t - _flight) / _haul);
-        // Caught: it sags into its arms a little; then it pulls itself up, a little over the edge's
-        // height, and on over it, settling onto the top.
-        float sag = 0.8f * Mathf.Sin(Mathf.Pi * Mathf.Clamp(h / 0.15f, 0f, 1f));
-        // The hop: both hind legs drive it up, quick, the front legs pulling.
-        float hop = Mathf.Clamp((h - HopFrom) / (HopTo - HopFrom), 0f, 1f);
+        // Caught still rising, it goes straight on up: the hind legs drive, the front ones pull, the
+        // speed it came with carried on into the pull and easing off as the chest reaches the edge.
         // Not up above the edge: the chest slides over it low, close to the top, and only as the hind
         // paws come up does the body rise onto it.
-        float y = _hangUp + (_jumpUp - LowOver - _hangUp) * Mathf.SmoothStep(0f, 1f, hop) + LowOver * Mathf.SmoothStep(0.55f, 0.95f, h) - sag;
-        float z = _hangZ + (_hangEnd - _hangZ) * Mathf.SmoothStep(0.35f, 1f, h);
+        float u = Mathf.Clamp(h / HopTo, 0f, 1f);
+        float gain = _jumpUp - LowOver - _hangUp;
+        float speed = Mathf.Sqrt(2f * Gravity * StillRising) * HopTo * _haul; // cm per the whole pull
+        speed = Mathf.Clamp(speed, 0f, 2.5f * Mathf.Max(0f, gain));     // never past the edge and back
+        float y = _hangUp + (u * u * u - 2f * u * u + u) * speed + (-2f * u * u * u + 3f * u * u) * gain // Hermite: on with its speed, to rest
+            + LowOver * Mathf.SmoothStep(0.35f, 0.95f, h);
+        float z = _hangZ + (_hangEnd - _hangZ) * Mathf.SmoothStep(0.08f, 1f, h); // on over the edge from the first
         return new Vector3(0f, y, z);
     }
 
@@ -109,7 +116,7 @@ public partial class PaperCat
         // In the effort of hauling itself up the head goes down low, the neck bent, the eyes still on
         // where it is going: down a little as it gathers for the hop, lowest as the legs drive, then
         // forward and up again as the body comes over. A nod as it catches the edge.
-        float effort = flying ? 0f : Mathf.SmoothStep(0.12f, HopFrom + 0.05f, h) * (1f - Mathf.SmoothStep(HopTo, 0.85f, h));
+        float effort = flying ? 0f : Mathf.SmoothStep(0f, 0.25f, h) * (1f - Mathf.SmoothStep(HopTo, 0.85f, h));
         float nod = flying ? 0f : 0.35f * Mathf.Sin(Mathf.Pi * Mathf.Clamp(h / 0.15f, 0f, 1f));
         float down = Face["jumpHaulHead"] * (effort + nod); // cm
         Pose("neck", Euler(-pitch * 0.7f + gaze + down * 6f, 0f, 0f));
