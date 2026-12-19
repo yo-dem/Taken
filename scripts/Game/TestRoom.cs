@@ -21,6 +21,16 @@ public partial class TestRoom : Node3D
         (9, 5, 1),
     ];
 
+    // Half blocks, the highest a kitten jumps onto: (x, z) and the level they lie on (in blocks). Steps
+    // up onto the blocks: before the lone block, up the corner of fallen blocks to its top, before the
+    // low wall.
+    private static readonly (int X, int Z, int Level)[] HalfBlocks =
+    [
+        (9, 4, 0),
+        (5, 3, 0), (3, 3, 1),
+        (5, 9, 0),
+    ];
+
     private Label _hint = null!;
     private CatController _player = null!;
 
@@ -70,6 +80,7 @@ public partial class TestRoom : Node3D
         var stone = Grey(0.62f);
         foreach (var (x, z, high) in Blocks)
             for (int y = 0; y < high; y++) Block(x, y, z, stone);
+        foreach (var (x, z, level) in HalfBlocks) HalfBlock(x, level, z, stone);
 
         _player = new CatController { Name = "Player", Position = new Vector3(Size / 2f, 0f, Size / 2f) };
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7; // the same idle choices every run
@@ -84,7 +95,7 @@ public partial class TestRoom : Node3D
         var hud = new CanvasLayer();
         _hint = new Label
         {
-            Text = "WASD, tasto destro / levetta: corre    Shift: trotta    Spazio (A): salta mentre corre\n"
+            Text = "WASD, tasto destro / levetta: corre    Shift: trotta    Spazio (A): salta su un mezzo blocco, o mentre corre\n"
                 + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),
@@ -98,8 +109,9 @@ public partial class TestRoom : Node3D
         if (Shot.Args.ContainsKey("drive")) _player.Driver = Drive;
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "jump")
         {
-            // Square to the lone block, its face 0.7 m ahead; the controls read without the camera.
-            _player.Position = new Vector3(9.5f, 0f, 4.3f);
+            // Square to the half block before the lone block, its face 0.7 m ahead; the controls read
+            // without the camera.
+            _player.Position = new Vector3(9.5f, 0f, 3.3f);
             _player.Driver = JumpDrive;
             _player.View = null;
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
@@ -131,20 +143,21 @@ public partial class TestRoom : Node3D
         };
     }
 
-    // Up onto the lone block from standing, 0.7 m off: it walks up close, then jumps. On to its far
-    // edge, a stop, pushing on: down. Back at a trot and up again; then off its side.
+    // Up onto the half block from standing, 0.7 m off: it walks up close, then jumps; from it up onto
+    // the lone block. On to its far edge, a stop, pushing on: down, a whole block. Back at a trot toward
+    // the lone block, Space held: too high, it does not jump.
     private static (Vector2, int, bool) JumpDrive(float t) => t switch
     {
         < 1f => (Vector2.Zero, 0, false),
-        < 1.05f => (Vector2.Zero, 0, true),             // up, from standing
-        < 5.5f => (Vector2.Zero, 0, false),
-        < 9f => (new Vector2(0f, 1f), 3, false),        // to the far edge: it stops there; pushing on, down
-        < 10.4f => (Vector2.Zero, 0, false),
-        < 11.6f => (new Vector2(0f, 1f), 3, false),     // away a little,
-        < 12.6f => (new Vector2(0f, -1f), 2, false),    // then back at a trot,
-        < 14.5f => (new Vector2(0f, -1f), 2, true),     // up as soon as it can reach
-        < 17f => (Vector2.Zero, 0, false),
-        < 19.5f => (new Vector2(-1f, 0f), 3, false),    // off its side
+        < 1.05f => (Vector2.Zero, 0, true),             // up onto the half block, from standing
+        < 5f => (Vector2.Zero, 0, false),
+        < 5.05f => (Vector2.Zero, 0, true),             // up onto the lone block
+        < 9f => (Vector2.Zero, 0, false),
+        < 12.5f => (new Vector2(0f, 1f), 3, false),     // to the far edge: it stops there; pushing on, down
+        < 14f => (Vector2.Zero, 0, false),
+        < 15f => (new Vector2(0f, 1f), 3, false),       // away a little,
+        < 16f => (new Vector2(0f, -1f), 2, false),      // then back at a trot,
+        < 18f => (new Vector2(0f, -1f), 2, true),       // Space: too high, no jump
         _ => (Vector2.Zero, 0, false),
     };
 
@@ -155,6 +168,19 @@ public partial class TestRoom : Node3D
     };
 
     private static readonly Dictionary<Material, BoxMesh> Meshes = [];
+    private static readonly Dictionary<Material, BoxMesh> HalfMeshes = [];
+
+    /// <summary>A block half as high, lying on a level (blocks up).</summary>
+    private void HalfBlock(int x, int level, int z, StandardMaterial3D material)
+    {
+        var size = new Vector3(1f, 0.5f, 1f);
+        if (!HalfMeshes.TryGetValue(material, out var mesh))
+            HalfMeshes[material] = mesh = new BoxMesh { Size = size, Material = material };
+        var body = new StaticBody3D { Position = new Vector3(x + 0.5f, level + 0.25f, z + 0.5f) };
+        body.AddChild(new MeshInstance3D { Mesh = mesh });
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        AddChild(body);
+    }
 
     private void Block(int x, int y, int z, StandardMaterial3D material)
     {

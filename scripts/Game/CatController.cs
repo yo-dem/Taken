@@ -150,25 +150,28 @@ public partial class CatController : CharacterBody3D
     private Vector3 _jumpFrom;       // where the jump began
     private float _jumpYaw;
 
-    /// <summary>The highest it jumps up onto (metres): one block. And the furthest it jumps down.</summary>
-    private const float HighestUp = 1.06f, DeepestDown = 2.2f;
+    /// <summary>The highest it jumps up onto (metres): half a block. And the furthest it jumps down.</summary>
+    private const float HighestUp = 0.56f, DeepestDown = 2.2f;
 
     private static Vector3 Flat(Vector3 v) => new Vector3(v.X, 0f, v.Z).Normalized();
 
     private Godot.Collections.Dictionary Ray(Vector3 from, Vector3 to)
     {
-        var query = PhysicsRayQueryParameters3D.Create(from, to);
+        using var query = PhysicsRayQueryParameters3D.Create(from, to); // freed at once: many a frame
         query.Exclude = [GetRid()];
         return GetWorld3D().DirectSpaceState.IntersectRay(query);
     }
 
     /// <summary>
     /// How far the floor drops (metres, negative) a little ahead, along the way it faces; none if the
-    /// floor goes on there (a step it can walk down is no drop).
+    /// floor goes on there (a step it can walk down is no drop), nor if something stands in the way
+    /// there (a wall going up is no drop).
     /// </summary>
     private float? Drop(float ahead)
     {
         var at = GlobalPosition + Flat(GlobalBasis.Z) * ahead;
+        var low = Vector3.Up * 0.04f;
+        if (Ray(GlobalPosition + low, at + low).Count > 0) return null;
         var hit = Ray(at + Vector3.Up * 0.05f, at + Vector3.Down * 0.08f);
         if (hit.Count > 0) return null;
         hit = Ray(at + Vector3.Up * 0.05f, at + Vector3.Down * 3f);
@@ -177,7 +180,7 @@ public partial class CatController : CharacterBody3D
 
     /// <summary>
     /// Something it can jump up onto, ahead: the face of a block within reach, roughly the way it faces,
-    /// its top no higher than one block, with room on top. It turns square to the face and jumps.
+    /// its top no higher than half a block, with room on top. It turns square to the face and jumps.
     /// </summary>
     private bool TryUp(Vector3 facing)
     {
@@ -202,7 +205,7 @@ public partial class CatController : CharacterBody3D
         float takeoff = Cat.Face["jumpTakeoff"] * PaperMesh.Cm;
         if (distance > takeoff + Cat.Speed * 0.25f + 0.02f)
         {
-            if (_runUp == 0f) _runUp = 2.5f;
+            if (_runUp == 0f) _runUp = 4f;
             return false;
         }
         _runUp = 0f;

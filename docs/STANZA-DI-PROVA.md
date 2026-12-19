@@ -11,7 +11,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
 | tasto destro del mouse | | corre avanti, come W |
 | + Shift | levetta spinta in parte, o dorsale destro | trotta |
-| Spazio | A | salta su un blocco davanti; senza blocco, mentre corre, il salto in corsa; sul bordo, salta giù |
+| Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta giù |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
 | Esc | | lascia il mouse |
 | rotella | | visuale più vicina o più lontana |
@@ -22,7 +22,8 @@ Le direzioni sono quelle della telecamera: avanti è "via da me".
 
 - `scripts/Game/TestRoom.cs`: costruisce la stanza dal codice. Ogni blocco è uno `StaticBody3D` con
   un `MeshInstance3D` (la forma che si vede) e una `CollisionShape3D` (quella che urta). La lista
-  `Blocks` dice dove stanno blocchi e colonne: si può cambiare per provare altre stanze.
+  `Blocks` dice dove stanno blocchi e colonne, `HalfBlocks` i mezzi blocchi (alti 50 cm, a terra o
+  sopra un blocco) che fanno da gradini: si possono cambiare per provare altre stanze.
 - `scripts/Game/CatController.cs`: il gatto come `CharacterBody3D`. I comandi scelgono direzione e
   andatura; il corpo avanza **esattamente** alla velocità con cui le zampe spingono il pavimento,
   così una zampa appoggiata non scivola. `MoveAndSlide()` fa il resto (muri, pavimento).
@@ -36,8 +37,9 @@ Le direzioni sono quelle della telecamera: avanti è "via da me".
 - **Curve strette**: in curva le zampe appoggiate restano al loro posto finché possono (fino a 1 cm),
   poi ruotano un poco su se stesse; petto, collo e testa si piegano dentro la curva
   (`scripts/Cat/PaperCat.Turn.cs`). Nelle curve molto strette al passo le gambe si allungano appena.
-- **Arrampicarsi**: niente appigli né salti oltre 1 blocco: per salire più in alto servono appoggi intermedi.
-- **Attesa**: da fermo il gatto respira e si guarda intorno, ma non fa ancora i gesti da solo.
+- **Arrampicarsi**: niente appigli. Il gatto salta al massimo mezzo blocco: un blocco intero si sale a
+  gradini (un mezzo blocco, poi il blocco). Se servirà, l'arrampicata verrà come gesto a parte, dove
+  il livello offre a cosa aggrapparsi (una tenda, una corda, un muro rovinato).
 
 ## Dove guarda
 
@@ -78,20 +80,15 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
 `scripts/Game/CatController.cs` (`TryUp`, `TryDown`, `Carry`: cercare il blocco, guidare il corpo).
 
 - **Su:** vai verso un blocco e premi **Spazio**. Se la faccia del blocco è entro 1 m davanti, più o
-  meno di fronte, alta al massimo 1 blocco e sopra c'è spazio, il gatto si mette dritto davanti al
+  meno di fronte, alta al massimo mezzo blocco (50 cm) e sopra c'è spazio, il gatto si mette dritto davanti al
   blocco e salta. Da fermo salta solo da vicino (circa 22 cm dal muro, cursore «Stacco da fermo»):
   se è più lontano prima ci va trotterellando, e si ferma se lo giri da un'altra parte; arrivando di
-  corsa stacca più lontano, perché la velocità lo porta avanti mentre si raccoglie. Il salto: si raccoglie e spinge con le zampe dietro (le davanti si staccano per prime). Su
-  un blocco intero (oltre 60 cm) il salto è in due: un primo arco fino a circa metà parete, dove si
-  raddrizza contro il muro con le quattro zampe raccolte; poi sale la parete con due spinte (ogni volta
-  le zampe davanti si spostano più in alto, quelle dietro lo spingono su distendendosi e poi lo
-  raggiungono; cursori «Sul muro: quanto sale / durata di ogni spinta»); infine le zampe davanti si
-  staccano e si protendono verso l'alto, quelle dietro lo spingono via, e un ultimo arco lo porta
-  oltre il bordo. Le zampe davanti atterrano sul bordo, quelle dietro subito dietro di loro, poi le
-  davanti fanno un passo avanti. Su qualcosa di più basso basta un arco
-  solo. Gli archi sono veri (la gravità); in volo le zampe davanti si allungano verso il bordo e
-  quelle dietro si raccolgono; atterra sulle davanti, le dietro arrivano un attimo dopo, il corpo
-  ammortizza. Se arrivava di corsa, la velocità si spegne mentre si raccoglie.
+  corsa stacca più lontano, perché la velocità lo porta avanti mentre si raccoglie.
+  Il salto: si raccoglie e spinge con le zampe dietro (le davanti si staccano per prime), vola su un
+  arco vero (la gravità); in volo le zampe davanti si allungano verso il bordo e quelle dietro si
+  raccolgono. Le zampe davanti atterrano sul bordo, quelle dietro subito dietro di loro, il corpo
+  ammortizza, poi le davanti fanno un passo avanti. Se arrivava di corsa, la velocità si spegne
+  mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
 - **Giù:** arrivato al bordo si ferma e non cade. Per saltare giù premi **Spazio**, oppure continua a
   spingere verso il vuoto per quasi un secondo. Salta giù fino a 2,2 m.
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio.
@@ -99,4 +96,5 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
 Nel visualizzatore il tasto **B** fa il salto sul posto: il gatto resta fermo e sono il blocco
 (trasparente) e il pavimento a muoversi intorno a lui. La
 sezione «Salto sui blocchi» del pannello lo regola. Per provarlo nella stanza senza mani:
-`drive=jump jumplog=1` (su da fermo, giù dal bordo, su al trotto, giù dal fianco).
+`drive=jump jumplog=1` (su un mezzo blocco da fermo, da lì sul blocco, giù dal bordo opposto, poi
+al trotto verso il blocco con Spazio premuto: troppo alto, non salta).

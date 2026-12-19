@@ -144,7 +144,7 @@ public partial class CatViewer : Node3D
     /// <summary>For checking: the jump held at a moment (seconds from its start).</summary>
     private void HoldJumpAt()
     {
-        float up = Shot.Number("jumpup", 1f);
+        float up = Shot.Number("jumpup", 0.5f);
         float face = _cat.Face["jumpTakeoff"] * PaperMesh.Cm;
         _cat.Jump(up, up > 0f ? face + 0.1f : 0.3f, 0f, up > 0f ? face : -1f);
         _cat.HoldJump = Shot.Number("jumpat", 0f);
@@ -258,12 +258,12 @@ public partial class CatViewer : Node3D
         _block.Position = new Vector3(0f, up * 0.5f - carry.Y, face + 0.3f - carry.Z);
     }
 
-    /// <summary>A jump up onto a block one block high, in place: the cat stays where it is, only its body and legs move.</summary>
+    /// <summary>A jump up onto a block half a block high, in place: the cat stays where it is, only its body and legs move.</summary>
     private void JumpInPlace()
     {
         _pose = 0;
         float face = _cat.Face["jumpTakeoff"] * PaperMesh.Cm; // where it would take off from standing
-        _cat.Jump(1f, face + 0.1f, 0f, face);
+        _cat.Jump(0.5f, face + 0.1f, 0f, face);
         ShowKeys();
     }
 
