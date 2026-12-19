@@ -125,7 +125,7 @@ public sealed class Face
         new("dropWall", "Scende: zampe davanti sotto il bordo (cm)", 0f, 9f, 6f, Jump: true),
         new("dropLeanTime", "Scende: durata dello sporgersi (s)", 0.2f, 1f, 0.3f, Jump: true),
         new("dropHold", "Scende: equilibrio sul bordo (s)", 0f, 1f, 0f, Jump: true),
-        new("dropSteep", "Scende: corpo in volo, muso giù (°)", 20f, 80f, 60f, Jump: true),
+        new("dropSteep", "Scende: corpo in volo, muso giù (°)", 20f, 88f, 75f, Jump: true),
         new("dropOut", "Scende: slancio in avanti (cm/s)", 20f, 120f, 37.23f, Jump: true),
         new("jumpHaulTime", "Si tira su: durata (s)", 0.3f, 1.5f, 0.57f, Jump: true),
         new("jumpHaulHead", "Si tira su: testa giù nello sforzo (cm)", 0f, 5f, 0.39f, Jump: true),

@@ -15,7 +15,7 @@ public partial class PaperCat
 
     // The push off the top; the landing; how far the body crouches over the hind legs as it leans out,
     // and how high it is as it leaves the top.
-    private const float DescPush = 0.14f, DescLand = 0.45f, DescCrouch = 1.5f, DescRise = 0.8f;
+    private const float DescPush = 0.14f, DescLand = 0.45f, DescCrouch = 1.5f, DescRise = -0.5f; // it slips off rather than hop: hardly up at all
 
     // How long it leans out and holds there; how far ahead the body goes to lean out; how fast it goes
     // off, ahead; how long it falls; where it lands (ahead).
