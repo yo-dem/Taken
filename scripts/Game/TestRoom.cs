@@ -75,13 +75,14 @@ public partial class TestRoom : Node3D
         AddChild(_player);
         var view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi };
         AddChild(view);
+        _view = view;
         view.Ignore(_player);
         _player.View = view;
 
         var hud = new CanvasLayer();
         _hint = new Label
         {
-            Text = "WASD / levetta: muovi    Shift: corre    Ctrl: trotta    Spazio (A): salta mentre corre\n"
+            Text = "WASD / levetta: corre    Shift: cammina    Ctrl: trotta    Spazio (A): salta mentre corre\n"
                 + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),
@@ -96,18 +97,25 @@ public partial class TestRoom : Node3D
         if (Shot.Args.ContainsKey("drive")) _hint.Visible = false;
     }
 
-    // Walks off, runs a wide curve, leaps, slows down and stops.
-    private static (Vector2, int, bool) Drive(float t) => t switch
+    private FollowCamera _view = null!;
+
+    // Walks off, runs, leaps, runs a curve, trots, goes round in circles, stops; then the camera
+    // looks a little aside (the head follows) and far round (the cat turns round on its feet).
+    private (Vector2, int, bool) Drive(float t)
     {
-        < 1f => (Vector2.Zero, 0, false),
-        < 4f => (new Vector2(0f, 1f), 1, false),
-        < 9f => (new Vector2(0f, 1f), 3, t is > 7f and < 7.05f),
-        < 13f => (new Vector2(0.7f, 0.7f).Normalized(), 3, false),
-        < 15f => (new Vector2(0.7f, 0.7f).Normalized(), 2, false),
-        < 20f => (new Vector2(Mathf.Sin(t * 1.2f), Mathf.Cos(t * 1.2f)), 1, false), // round and round, walking
-        < 25f => (new Vector2(Mathf.Sin(t * 1.5f), Mathf.Cos(t * 1.5f)), 3, false), // and running
-        _ => (Vector2.Zero, 0, false),
-    };
+        if (t > 22f) _view.Yaw = Mathf.Pi + Mathf.DegToRad(t switch { < 24f => 0f, < 26f => (t - 24f) * 30f, < 29f => 60f + (t - 26f) * 30f, _ => 150f });
+        return t switch
+        {
+            < 1f => (Vector2.Zero, 0, false),
+            < 4f => (new Vector2(0f, 1f), 1, false),
+            < 7f => (new Vector2(0f, 1f), 3, t is > 6f and < 6.05f),
+            < 10f => (new Vector2(0.7f, 0.7f).Normalized(), 3, false),
+            < 12f => (new Vector2(0.7f, 0.7f).Normalized(), 2, false),
+            < 17f => (new Vector2(Mathf.Sin(t * 1.2f), Mathf.Cos(t * 1.2f)), 1, false), // round and round, walking
+            < 22f => (new Vector2(Mathf.Sin(t * 1.5f), Mathf.Cos(t * 1.5f)), 3, false), // and running
+            _ => (Vector2.Zero, 0, false),
+        };
+    }
 
     private static StandardMaterial3D Grey(float v) => new()
     {

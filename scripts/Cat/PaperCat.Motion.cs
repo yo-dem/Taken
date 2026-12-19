@@ -150,6 +150,7 @@ public partial class PaperCat
             blink = Blink();
         }
         blink = Mathf.Max(blink, _gestureShut);
+        Look(extra, dt);
 
         for (int i = 0; i < n; i++)
         {
@@ -207,7 +208,7 @@ public partial class PaperCat
             _nextLook = _time + _rng.RandfRange(2f, 6f);
         }
         _look += (_lookTarget - _look) * (1f - Mathf.Exp(-dt * 5f));
-        var look = _look * (1f - 0.65f * _gait.Going) * (1f - GestureShare); // on the move it watches the way
+        var look = _look * (1f - 0.65f * _gait.Going) * (1f - GestureShare) * (1f - 0.7f * Looking); // on the move it watches the way
         Add(extra, "neck", Euler(look.Y * 0.35f, look.X * 0.35f, 0f));
         Add(extra, "head", Euler(look.Y * 0.65f, look.X * 0.65f, -look.X * 0.12f));
     }

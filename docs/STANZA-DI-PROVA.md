@@ -8,8 +8,8 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 
 | Tastiera e mouse | Gamepad | Cosa fa |
 |---|---|---|
-| WASD o frecce | levetta sinistra | muove il gatto: cammina |
-| + Shift | levetta tutta spinta, o dorsale destro | corre |
+| WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
+| + Shift | levetta spinta poco, o dorsale destro | cammina |
 | + Ctrl | levetta spinta a metà | trotta |
 | Spazio | A | salta, solo mentre corre |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
@@ -38,3 +38,12 @@ Le direzioni sono quelle della telecamera: avanti è "via da me".
   (`scripts/Cat/PaperCat.Turn.cs`). Nelle curve molto strette al passo le gambe si allungano appena.
 - **Salire**: niente gradini o blocchi su cui saltare; il salto c'è solo in corsa, in piano.
 - **Attesa**: da fermo il gatto respira e si guarda intorno, ma non fa ancora i gesti da solo.
+
+## Dove guarda
+
+Il gatto gira la testa dove guarda la visuale (il collo segue la testa un attimo dopo), e alza o
+abbassa il muso con lei. Mentre si muove guarda invece dove sta andando, e così la testa anticipa
+le curve. Fermo, se la visuale resta girata oltre 80° per quasi mezzo secondo, si volta con qualche
+passo e si ferma di nuovo. Le svolte prendono e perdono velocità gradualmente, senza partire e
+fermarsi di colpo. Il codice è in `scripts/Cat/PaperCat.Look.cs` (la testa) e in
+`scripts/Game/CatController.cs` (la svolta del corpo).

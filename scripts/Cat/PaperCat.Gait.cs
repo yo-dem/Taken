@@ -35,6 +35,7 @@ public partial class PaperCat
         float gap = f["runFrontGap"];
         return Gait.Run with
         {
+            Rate = f["runRate"], Duty = f["runDuty"], Sweep = f["runSweep"],
             Lands = Gait.Run.Lands with { Y = 0.5f - gap * 0.5f, W = 0.5f + gap * 0.5f },
             Lead = new(f["runLeadReach"], f["runLeadLift"]),
         };

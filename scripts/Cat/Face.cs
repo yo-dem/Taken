@@ -109,6 +109,9 @@ public sealed class Face
         new("trotBounce", "Coda: rimbalzo", 0f, 14f, 0f, Trot: true),
         new("trotTailSwing", "Coda: oscilla di lato", 0f, 16f, 4.54f, Trot: true),
 
+        new("runRate", "Falcate al secondo", 2f, 5f, 3.6f, Run: true),
+        new("runDuty", "Tempo a terra di ogni zampa (quota del passo)", 0.15f, 0.4f, 0.2f, Run: true),
+        new("runSweep", "Lunghezza dell'appoggio (cm)", 3f, 8f, 5f, Run: true),
         new("runFrontGap", "Zampe davanti: la seconda tocca dopo la prima (quota del passo)", 0f, 0.25f, 0.2f, Run: true),
         new("runLeadReach", "Zampa davanti destra: si allunga di più (cm)", 0f, 1.5f, 0.79f, Run: true),
         new("runLeadLift", "Zampa davanti destra: si alza di più (cm)", 0f, 1f, 0.57f, Run: true),
