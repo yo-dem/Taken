@@ -38,7 +38,7 @@ public partial class CatController : CharacterBody3D
         Cat = new PaperCat { Name = "Cat" };
         AddChild(Cat);
         Cat.Transition(CatPose.Standing); // stands, in its pose, from the first frame
-        Idle = new CatIdle(Cat, IdleSeed);
+        Idle = new CatIdle(Cat, IdleSeed) { Log = Taken.Tools.Shot.Args.ContainsKey("idlelog") };
 
         // A capsule lying along the body, from the chest to the haunches, its bottom at the paws.
         AddChild(new CollisionShape3D

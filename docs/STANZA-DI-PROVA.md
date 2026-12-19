@@ -53,16 +53,21 @@ partendo da fermo verso la corsa e frenando dalla corsa fino a fermarsi.
 
 ## Quando lo lasci stare
 
-Se non tocchi i comandi, il gatto fa da sé, sempre più tranquillo (`scripts/Game/CatIdle.cs`):
+Se non tocchi i comandi, il gatto racconta da sé una piccola storia, ogni volta diversa e sempre più
+tranquilla (`scripts/Game/CatIdle.cs`). Dura circa uno o due minuti:
 
-1. **Primi 2–4 secondi:** sta in piedi e respira.
-2. **Poi, ogni 3–7 secondi:** di solito si guarda intorno o resta fermo; di rado si scrolla la testa.
-3. **Dopo 16–28 secondi:** di solito si stiracchia, poi si siede.
-4. **Seduto:** si lecca una zampa o l'altra, si lava (lecca la zampa e se la passa sulla testa, tre
-   volte), si guarda intorno, di rado si scrolla, o resta seduto. Non ripete lo stesso gesto due volte
-   di fila (tranne guardarsi intorno).
-5. **Dopo altri 30–45 secondi:** si sdraia piano, si acciambella e dorme: occhi chiusi, respiro lento
-   e profondo, finché non lo muovi.
+1. **Vigile, in piedi:** respira, si guarda intorno, a volte scuote la testa, si guarda di nuovo
+   intorno (mai tre volte di fila).
+2. **Si sistema:** a volte si stiracchia, poi si siede.
+3. **Si lava:** una o due volte (di rado tre), ogni volta da un lato: si lecca la zampa, se la passa
+   sulla testa, a volte la rilecca; la volta dopo usa l'altra zampa. Tra una e l'altra si guarda
+   intorno, si scrolla o resta seduto.
+4. **Si riposa:** resta seduto e si guarda intorno un'ultima volta.
+5. **Si addormenta:** si acciambella direttamente da seduto, oppure prima si alza e si stiracchia;
+   poi dorme (occhi chiusi, respiro lento) finché non lo muovi.
+
+Tra un gesto e l'altro ci sono pause di qualche secondo. Per vedere la storia scritta nella console:
+`drive=1 idlelog=1` (aggiungi `idleseed=<numero>` per un'altra storia).
 
 Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9** si scrolla,
 **0** si lava, **Z** dorme; la sezione «Acciambellato» del pannello regola la posa da addormentato.
