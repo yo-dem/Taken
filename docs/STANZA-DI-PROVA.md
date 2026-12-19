@@ -96,8 +96,8 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
 - **Giù:** arrivato al bordo si ferma e non cade. Per scendere premi **Spazio**, oppure continua a
   spingere verso il vuoto per quasi un secondo. Scende come un gatto vero: si sporge col muso in giù e
   mette le zampe davanti sulla parete, una dopo l'altra, mentre quelle dietro reggono il peso sul
-  blocco; resta un attimo in equilibrio, poi le zampe dietro lo spingono via e atterra prima sulle
-  zampe davanti e poi su quelle dietro (`scripts/Cat/PaperCat.Descend.cs`; cursori «Scende»). Fino a
+  blocco; resta un attimo in equilibrio, poi le zampe dietro lo spingono via; cade col corpo ripido, muso
+  in giù, e atterra sulle zampe davanti; solo dopo la parte dietro scende e si riassetta (`scripts/Cat/PaperCat.Descend.cs`; cursori «Scende»). Fino a
   2,2 m.
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio. Se
   salendo tieni premuta una direzione, si tira su in un solo slancio, più rapido, senza restare

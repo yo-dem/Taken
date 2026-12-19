@@ -20,6 +20,12 @@ public partial class PaperCat
     // How long it leans out and holds there; how far ahead the body goes to lean out; how fast it goes
     // off, ahead; how long it falls; where it lands (ahead).
     private float _descLean, _descHold, _descAt, _descOut, _descFall, _descLand;
+    // Falling steep, nose down: how far the body tilts; how much higher than standing it is as the front
+    // paws touch, the hind end still up (cm).
+    private float _descSteep, _descLift;
+    // Settling, the hind end coming down after the front paws: how much of the landing, and how far
+    // the body comes on over the front paws meanwhile (cm).
+    private const float DescSettle = 0.6f, DescOver = 1.5f;
 
     private float DescOff => _descLean + _descHold + DescPush; // the hind paws leave the top
     private float DescLength => DescOff + _descFall + DescLand;
@@ -32,9 +38,14 @@ public partial class PaperCat
         _descHold = Face["dropHold"];
         _descOut = Face["dropOut"];
         _descAt = Mathf.Max(0f, _jumpFace - 1f); // the hind paws, under the body, just short of the edge
-        float fall = DescRise - _jumpUp;
-        _descFall = (DescUp + Mathf.Sqrt(DescUp * DescUp + 2f * Gravity * fall)) / Gravity;
-        _descLand = _descAt + _descOut * DescPush * 0.5f + _descOut * _descFall;
+        // Tilted steep, the shoulders are lower than standing by this much (round the hips, 6 cm behind
+        // them and 0.8 cm higher): the front paws reach the floor that much sooner.
+        _descSteep = Face["dropSteep"];
+        float tilt = Mathf.DegToRad(_descSteep);
+        _descLift = 0.8f * (1f - Mathf.Cos(tilt)) + 6f * Mathf.Sin(tilt);
+        float fall = DescRise - _jumpUp - _descLift;
+        _descFall = (DescUp + Mathf.Sqrt(DescUp * DescUp + 2f * Gravity * Mathf.Max(0f, fall))) / Gravity;
+        _descLand = _descAt + _descOut * DescPush * 0.5f + _descOut * _descFall + DescOver;
     }
 
     /// <summary>Where the descent has carried it at a moment (cm, up and ahead).</summary>
@@ -55,8 +66,11 @@ public partial class PaperCat
             return new Vector3(0f, Mathf.Lerp(-DescCrouch, DescRise, e), _descAt + push * e);
         }
         float f = Mathf.Min(t - DescOff, _descFall);
-        float y = t - DescOff >= _descFall ? _jumpUp : DescRise + DescUp * f - Gravity * f * f * 0.5f;
-        return new Vector3(0f, y, _descAt + push + _descOut * f);
+        float z = _descAt + push + _descOut * f;
+        if (t - DescOff < _descFall) return new Vector3(0f, DescRise + DescUp * f - Gravity * f * f * 0.5f, z);
+        // The front paws down: the hind end comes down after them, the body on over them a little.
+        float k = Mathf.SmoothStep(0f, DescSettle, (t - DescOff - _descFall) / DescLand);
+        return new Vector3(0f, _jumpUp + _descLift * (1f - k), z + DescOver * k);
     }
 
     /// <summary>The body and the legs through the descent, over the standing pose.</summary>
@@ -87,17 +101,21 @@ public partial class PaperCat
         }
         else if (r <= 0f)
         {
-            pitch = Mathf.Lerp(lean * 0.75f, 12f, Mathf.SmoothStep(0f, 1f, s));
+            // Falling steep, nose down, the hind end up: the front paws will land first.
+            pitch = Mathf.Lerp(lean * 0.75f, _descSteep, Mathf.SmoothStep(0f, 0.5f, s));
             gaze = 18f * (1f - s);
             arc = 1f - 0.4f * s;
         }
         else
         {
-            float give = Mathf.Sin(Mathf.Pi * Mathf.Min(1f, r * 1.2f));
+            // On the front paws: only now the hind end comes down and the body levels, giving a
+            // little under the weight as the hind paws land.
+            float k = Mathf.SmoothStep(0f, DescSettle, r);
+            float give = Mathf.Sin(Mathf.Pi * Mathf.Clamp((r - DescSettle * 0.7f) / (1f - DescSettle * 0.7f), 0f, 1f));
             high = -Face["jumpLand"] * give * Mathf.Clamp(-_jumpUp / 50f, 0.6f, 1.4f);
-            pitch = 12f * (1f - Mathf.SmoothStep(0f, 0.5f, r));
+            pitch = _descSteep * (1f - k);
             gaze = 0f;
-            arc = 0.6f * (1f - Mathf.SmoothStep(0f, 1f, r));
+            arc = 0.6f * (1f - k);
         }
 
         int hips = B("hips");
@@ -187,7 +205,7 @@ public partial class PaperCat
                 else
                 {
                     var tucked = Body(new Vector3(0f, 1.5f, -1f));
-                    float down2 = Mathf.SmoothStep(0f, 0.3f, r);
+                    float down2 = Mathf.SmoothStep(DescSettle * 0.4f, DescSettle, r); // after the front ones
                     target = tucked.Lerp(Model(landing), down2);
                     facing = (turned * turn).Slerp(turn, down2);
                 }
