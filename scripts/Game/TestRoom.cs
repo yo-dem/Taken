@@ -143,8 +143,8 @@ public partial class TestRoom : Node3D
         < 11.6f => (new Vector2(0f, 1f), 3, false),     // away a little,
         < 12.6f => (new Vector2(0f, -1f), 2, false),    // then back at a trot,
         < 14.5f => (new Vector2(0f, -1f), 2, true),     // up as soon as it can reach
-        < 16f => (Vector2.Zero, 0, false),
-        < 18.5f => (new Vector2(-1f, 0f), 3, false),    // off its side
+        < 17f => (Vector2.Zero, 0, false),
+        < 19.5f => (new Vector2(-1f, 0f), 3, false),    // off its side
         _ => (Vector2.Zero, 0, false),
     };
 

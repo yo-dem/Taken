@@ -83,8 +83,10 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   se è più lontano prima ci va trotterellando, e si ferma se lo giri da un'altra parte; arrivando di
   corsa stacca più lontano, perché la velocità lo porta avanti mentre si raccoglie. Il salto: si raccoglie e spinge con le zampe dietro (le davanti si staccano per prime). Su
   un blocco intero (oltre 60 cm) il salto è in due: un primo arco fino a circa metà parete, dove si
-  raddrizza contro il muro con le quattro zampe raccolte; le zampe davanti si staccano per prime e si
-  protendono verso l'alto, quelle dietro si distendono spingendolo via, e un secondo arco lo porta
+  raddrizza contro il muro con le quattro zampe raccolte; poi sale la parete con due spinte (ogni volta
+  le zampe davanti si spostano più in alto, quelle dietro lo spingono su distendendosi e poi lo
+  raggiungono; cursori «Sul muro: quanto sale / durata di ogni spinta»); infine le zampe davanti si
+  staccano e si protendono verso l'alto, quelle dietro lo spingono via, e un ultimo arco lo porta
   oltre il bordo. Le zampe davanti atterrano sul bordo, quelle dietro subito dietro di loro, poi le
   davanti fanno un passo avanti. Su qualcosa di più basso basta un arco
   solo. Gli archi sono veri (la gravità); in volo le zampe davanti si allungano verso il bordo e
