@@ -150,14 +150,14 @@ public partial class TestRoom : Node3D
     {
         < 1f => (Vector2.Zero, 0, false),
         < 1.05f => (Vector2.Zero, 0, true),             // up onto the half block, from standing
-        < 5f => (Vector2.Zero, 0, false),
-        < 5.05f => (Vector2.Zero, 0, true),             // up onto the lone block
-        < 9f => (Vector2.Zero, 0, false),
-        < 12.5f => (new Vector2(0f, 1f), 3, false),     // to the far edge: it stops there; pushing on, down
-        < 14f => (Vector2.Zero, 0, false),
-        < 15f => (new Vector2(0f, 1f), 3, false),       // away a little,
-        < 16f => (new Vector2(0f, -1f), 2, false),      // then back at a trot,
-        < 18f => (new Vector2(0f, -1f), 2, true),       // Space: too high, no jump
+        < 6f => (Vector2.Zero, 0, false),
+        < 6.05f => (Vector2.Zero, 0, true),             // up onto the lone block
+        < 11f => (Vector2.Zero, 0, false),
+        < 14.5f => (new Vector2(0f, 1f), 3, false),     // to the far edge: it stops there; pushing on, down
+        < 16f => (Vector2.Zero, 0, false),
+        < 17f => (new Vector2(0f, 1f), 3, false),       // away a little,
+        < 18f => (new Vector2(0f, -1f), 2, false),      // then back at a trot,
+        < 20f => (new Vector2(0f, -1f), 2, true),       // Space: too high, no jump
         _ => (Vector2.Zero, 0, false),
     };
 

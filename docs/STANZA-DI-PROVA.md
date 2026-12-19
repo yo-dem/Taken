@@ -84,11 +84,13 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   blocco e salta. Da fermo salta solo da vicino (circa 22 cm dal muro, cursore «Stacco da fermo»):
   se è più lontano prima ci va trotterellando, e si ferma se lo giri da un'altra parte; arrivando di
   corsa stacca più lontano, perché la velocità lo porta avanti mentre si raccoglie.
-  Il salto: si raccoglie e spinge con le zampe dietro (le davanti si staccano per prime), vola su un
-  arco vero (la gravità); in volo le zampe davanti si allungano verso il bordo e quelle dietro si
-  raccolgono. Le zampe davanti atterrano sul bordo, quelle dietro subito dietro di loro, il corpo
-  ammortizza, poi le davanti fanno un passo avanti. Se arrivava di corsa, la velocità si spegne
-  mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
+  Il salto: si raccoglie e spinge con le zampe dietro (le davanti si staccano per prime) e arriva a
+  pelo: l'arco (vero, con la gravità) lo porta solo fin dove le zampe davanti arrivano sul bordo, col
+  corpo contro la parete e il muso in su. Lì resta appeso un attimo; le zampe dietro raspano su per
+  la parete, due passi ciascuna, mentre quelle davanti tirano; il corpo sale oltre il bordo e si
+  raddrizza, le zampe davanti fanno un passo avanti e quelle dietro salgono sopra
+  (`scripts/Cat/PaperCat.Hang.cs`; cursori «Arriva a pelo», «Appeso al bordo», «Si tira su»).
+  Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
 - **Giù:** arrivato al bordo si ferma e non cade. Per saltare giù premi **Spazio**, oppure continua a
   spingere verso il vuoto per quasi un secondo. Salta giù fino a 2,2 m.
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio.

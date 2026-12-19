@@ -6,9 +6,8 @@ namespace Taken.Cat;
 /// The jump up onto something, or down from it. The cat gathers itself low over its paws, looking
 /// where it is going; the hind legs drive it off, the front paws leaving first; it flies on a true arc
 /// (gravity's own), and lands on the front paws, the hind ones a moment later, the body giving under the
-/// weight. Up onto something (half a block at most: a kitten goes no higher in one jump) the hind paws
-/// come down just behind the front ones, then the front paws step on. Whoever carries the cat about
-/// reads <see cref="JumpCarry"/>: where the jump has taken it, from where it began.
+/// weight. Up onto something (half a block at most) it barely makes it: see PaperCat.Hang.cs. Whoever
+/// carries the cat about reads <see cref="JumpCarry"/>: where the jump has taken it, from where it began.
 /// </summary>
 public partial class PaperCat
 {
@@ -27,7 +26,7 @@ public partial class PaperCat
     public (float Up, float Face) JumpGoal => (_jumpUp * PaperMesh.Cm, _jumpFace * PaperMesh.Cm);
 
     private float Before => JumpGather + JumpPush;
-    private float JumpLength => Before + _flight + JumpLand;
+    private float JumpLength => Before + _flight + (Hangs ? _haul + HangSettle : JumpLand);
 
     /// <summary>
     /// Jumps up onto something (positive <paramref name="up"/>) or down from it (negative), metres,
@@ -42,8 +41,9 @@ public partial class PaperCat
         _jumpAhead = ahead / PaperMesh.Cm;
         _jumpFace = face < 0f ? -1f : face / PaperMesh.Cm;
         // Up, it clears the edge with room to spare; down, a little hop out, then the fall.
-        _apex = Mathf.Max(0f, _jumpUp) + (_jumpUp > 0f ? Face["jumpClear"] : 5f);
+        _apex = Mathf.Max(0f, _jumpUp) + (_jumpUp > 0f ? 14f : 5f);
         _flight = Mathf.Sqrt(2f * _apex / Gravity) + Mathf.Sqrt(2f * (_apex - _jumpUp) / Gravity);
+        StartHang();
         _jumpT = 0f;
 
         // Whatever it was doing stops; the body eases from where it is into the gathering.
@@ -78,6 +78,7 @@ public partial class PaperCat
             // Running out the speed it came in with, slower and slower.
             return new Vector3(0f, 0f, _jumpComing * (t - t * t / (2f * Before)));
         }
+        if (Hangs) return HangCarry(t - Before);
         float f = Mathf.Min(t - Before, _flight);
         float up = Mathf.Sqrt(2f * Gravity * _apex);
         float y = f >= _flight ? _jumpUp : up * f - Gravity * f * f * 0.5f;
@@ -102,6 +103,11 @@ public partial class PaperCat
         ReadPaws(_standPaws); // where the paws stand, under the body however it moves
         bool rising = _jumpUp > 0f;
         float t = _jumpT;
+        if (Hangs && t >= Before)
+        {
+            PoseHang(t - Before);
+            return;
+        }
         var carried = CarryAt(t);
         float crouch = Face["jumpCrouch"] * (rising ? 1f : 0.6f);
         float noseUp = rising ? -Face["jumpNoseUp"] : 12f; // at takeoff (negative: front up)
@@ -181,7 +187,7 @@ public partial class PaperCat
         int hips = B("hips");
         var before = _skeleton.GetBoneGlobalPose(hips);
         // How far the hind paws land ahead of their place, to come down just behind the front ones (cm).
-        float close = Mathf.Max(0f, (_standPaws[1].At.Z - _standPaws[0].At.Z) / PaperMesh.Cm - Face["jumpLandGap"]);
+        float close = Mathf.Max(0f, (_standPaws[1].At.Z - _standPaws[0].At.Z) / PaperMesh.Cm - 2f);
         Move("hips", new Vector3(0f, high, -close * 0.5f * gathered));
         Pose("hips", Euler(pitch, 0f, 0f));
         var now = _skeleton.GetBoneGlobalPose(hips);

@@ -1,0 +1,182 @@
+using Godot;
+
+namespace Taken.Cat;
+
+/// <summary>
+/// Up onto something, a kitten barely makes it: the jump takes it just high enough for the front paws
+/// to reach over the edge, the body against the face, nose up. There it hangs a moment, the front
+/// paws holding the top; the hind paws scrabble up the face, two steps each, while the front legs pull;
+/// the body comes up and over the edge, levelling, the front paws step on to make room, and the hind
+/// paws come up onto the top after it.
+/// </summary>
+public partial class PaperCat
+{
+    // All in cm and seconds, in the jump's own axes (up, ahead). Where the body is at the top of the
+    // arc, against the face; how long it takes to haul itself up; where it ends, standing on the top.
+    private float _hangUp, _hangZ, _haul, _hangEnd;
+
+    private const float HangSettle = 0.28f;
+
+    /// <summary>Up onto something with a face to it: the jump that barely makes it.</summary>
+    private bool Hangs => _jumpUp > 0f && _jumpFace >= 0f;
+
+    // The standing paws' places ahead of the body (cm): the hind ones and the front ones. The hind paws
+    // end just over the edge.
+    private const float HindAt = -3.3f, FrontAt = 3.3f, OverEdge = 2f;
+
+    private void StartHang()
+    {
+        if (!Hangs) return;
+        _hangUp = Mathf.Max(4f, _jumpUp - Face["jumpHang"]);
+        _hangZ = Mathf.Max(Slide, _jumpFace - Face["jumpHangGap"]);
+        _flight = Mathf.Sqrt(2f * _hangUp / Gravity); // it reaches the edge at the top of the arc
+        _haul = Face["jumpHaulTime"];
+        _hangEnd = _jumpFace + OverEdge - HindAt;
+    }
+
+    /// <summary>Where the hang has carried it, at seconds since it left the floor (cm, up and ahead).</summary>
+    private Vector3 HangCarry(float t)
+    {
+        if (t < _flight)
+        {
+            // Up the face on a true arc, slowing to a stop just as the front paws reach the edge.
+            float rise = Mathf.Sqrt(2f * Gravity * _hangUp);
+            return new Vector3(0f, rise * t - Gravity * t * t * 0.5f, Slide + (_hangZ - Slide) * t / _flight);
+        }
+        float h = Mathf.Min(1f, (t - _flight) / _haul);
+        // Caught: it sags into its arms a little; then it pulls itself up, a little over the edge's
+        // height, and on over it, settling onto the top.
+        float sag = 0.8f * Mathf.Sin(Mathf.Pi * Mathf.Clamp(h / 0.15f, 0f, 1f));
+        float y = _hangUp + (_jumpUp + 1f - _hangUp) * Mathf.SmoothStep(0.12f, 0.62f, h) - Mathf.SmoothStep(0.6f, 1f, h) - sag;
+        float z = _hangZ + (_hangEnd - _hangZ) * Mathf.SmoothStep(0.45f, 1f, h);
+        return new Vector3(0f, y, z);
+    }
+
+    /// <summary>A paw moving from one place to another over a stretch of time, lifted on the way.</summary>
+    private static Vector3 Stepping(Vector3 from, Vector3 to, float h, float start, float end, float lift)
+    {
+        float m = Mathf.Clamp((h - start) / (end - start), 0f, 1f);
+        return from.Lerp(to, Mathf.SmoothStep(0f, 1f, m)) + Vector3.Up * lift * Mathf.Sin(Mathf.Pi * m);
+    }
+
+    /// <summary>The body and the legs from the moment it leaves the floor, over the standing pose.</summary>
+    private void PoseHang(float t)
+    {
+        ReadPaws(_standPaws);
+        var carried = HangCarry(t);
+        float noseUp = -Face["jumpNoseUp"], hang = -Face["jumpHangPitch"];
+        float reach = Face["jumpReach"], tuck = Face["jumpTuck"];
+        bool flying = t < _flight;
+        float s = flying ? t / _flight : 1f;
+        float h = flying ? 0f : Mathf.Min(1f, (t - _flight) / _haul);
+        float r = t >= _flight + _haul ? (t - _flight - _haul) / HangSettle : 0f;
+
+        float pitch, high, gaze, arc;
+        if (flying)
+        {
+            pitch = Mathf.Lerp(noseUp, hang, Mathf.SmoothStep(0f, 1f, s));
+            high = 1.5f * (1f - s);
+            gaze = -16f;
+            arc = Mathf.Sin(Mathf.Pi * 0.5f * s);
+        }
+        else
+        {
+            // Hanging nose up, coming round as it pulls itself up, level over the top.
+            pitch = Mathf.Lerp(hang, hang * 0.35f, Mathf.SmoothStep(0.1f, 0.6f, h)) * (1f - Mathf.SmoothStep(0.55f, 0.95f, h));
+            high = -0.8f * Mathf.Sin(Mathf.Pi * Mathf.Min(1f, r));
+            gaze = -16f * (1f - Mathf.SmoothStep(0.5f, 1f, h));
+            arc = 1f - Mathf.SmoothStep(0.5f, 1f, h);
+        }
+
+        int hips = B("hips");
+        var before = _skeleton.GetBoneGlobalPose(hips);
+        Move("hips", new Vector3(0f, high, 0f));
+        Pose("hips", Euler(pitch, 0f, 0f));
+        var carry = _skeleton.GetBoneGlobalPose(hips) * before.AffineInverse();
+        Pose("neck", Euler(-pitch * 0.7f + gaze, 0f, 0f));
+        float[] lower = [30f, 12f, 6f, 6f];
+        for (int i = 0; i < 4; i++)
+        {
+            int b = B("tail." + i);
+            _skeleton.SetBonePoseRotation(b, _skeleton.GetBonePoseRotation(b) * Euler(-lower[i] * arc - (i == 0 ? pitch * 0.6f : 0f), 0f, 0f));
+        }
+
+        // The body as the hind paws left the floor, at the end of the push: the hind legs are carried on
+        // stretched from there, then drawn in.
+        var joint = before.Origin;
+        var pushedOff = new Transform3D(Basis.Identity, joint + Vector3.Up * 1.5f * PaperMesh.Cm)
+            * new Transform3D(new Basis(Euler(noseUp, 0f, 0f)), Vector3.Zero) * new Transform3D(Basis.Identity, -joint);
+        var sinceOff = carry * pushedOff.AffineInverse();
+        var turned = carry.Basis.GetRotationQuaternion();
+        var bodyTurn = _skeleton.GetBoneGlobalPose(B("spine")).Basis.GetRotationQuaternion();
+        var upright = Euler(-75f, 0f, 0f); // a hind paw against the face
+
+        // Places on the block (cm, up and ahead): the front paws' hold just over the edge; the hind
+        // paws' holds on the face, from where they meet it up to just under the edge; where all four
+        // stand in the end.
+        var edge = new Vector3(0f, _jumpUp, _jumpFace + 1.5f);
+        float low = _hangUp + 2f, top = _jumpUp - 2.5f;
+        for (int i = 0; i < 4; i++)
+        {
+            bool isFront = i is 1 or 3, right = i >= 2;
+            var (at, turn) = _standPaws[i];
+            var end = new Vector3(0f, _jumpUp, _hangEnd + (isFront ? FrontAt : HindAt));
+            // A place on the block, as the paw's target where the cat now is.
+            Vector3 Model(Vector3 world) => new Vector3(at.X, at.Y, 0f) + (world - carried) * PaperMesh.Cm;
+            // Carried with the body as it tilts and rises, an offset in its own axes (cm).
+            Vector3 Body(Vector3 offset) => carry * at + carry.Basis * offset * PaperMesh.Cm;
+
+            Vector3 target;
+            Quaternion facing;
+            float tilt;
+            if (isFront)
+            {
+                // In the air reaching up for the edge, then on it; stepping on when the body comes over.
+                var held = Model(edge);
+                if (flying)
+                {
+                    target = Body(new Vector3(0f, tuck * 0.4f * s, reach * s)).Lerp(held, Mathf.SmoothStep(0.55f, 1f, s));
+                    facing = turned * turn;
+                    tilt = -10f * (1f - s);
+                }
+                else
+                {
+                    float from = right ? 0.72f : 0.6f;
+                    target = Model(Stepping(edge, end, h, from, from + 0.2f, 1.2f));
+                    facing = turn;
+                    tilt = 0f;
+                }
+            }
+            else if (flying)
+            {
+                // Stretched out from the push, drawn in under the body, then onto the face.
+                target = Body(new Vector3(0f, tuck * arc, 0f));
+                facing = turned * turn;
+                float stretched = 1f - Mathf.SmoothStep(0f, 0.55f, s);
+                target = target.Lerp(sinceOff * at, stretched);
+                facing = facing.Slerp(sinceOff.Basis.GetRotationQuaternion() * turn, stretched);
+                float onFace = Mathf.SmoothStep(0.7f, 1f, s);
+                target = target.Lerp(Model(new Vector3(0f, low, _jumpFace)), onFace);
+                facing = facing.Slerp(upright * turn, onFace);
+                tilt = 35f * (1f - Mathf.SmoothStep(0f, 0.4f, s));
+            }
+            else
+            {
+                // Scrabbling up the face, two steps each, one paw then the other; then up over the edge.
+                float shift = right ? 0.1f : 0f;
+                float mid = (low + top) * 0.5f;
+                var hold = new Vector3(0f, low, _jumpFace);
+                hold = Stepping(hold, hold with { Y = mid }, h, 0.15f + shift, 0.27f + shift, 0f);
+                hold = Stepping(hold, hold with { Y = top }, h, 0.36f + shift, 0.48f + shift, 0f);
+                hold.Z -= 1.2f * (Mathf.Sin(Mathf.Pi * Mathf.Clamp((h - 0.15f - shift) / 0.12f, 0f, 1f))
+                    + Mathf.Sin(Mathf.Pi * Mathf.Clamp((h - 0.36f - shift) / 0.12f, 0f, 1f))); // off the face as it steps
+                float over = Mathf.Clamp((h - 0.62f - shift) / 0.2f, 0f, 1f);
+                var onTop = Stepping(new Vector3(0f, top, _jumpFace), end, h, 0.62f + shift, 0.82f + shift, 2.5f);
+                target = Model(over > 0f ? onTop : hold);
+                facing = upright.Slerp(Quaternion.Identity, Mathf.SmoothStep(0f, 1f, over)) * turn;
+                tilt = 20f * (1f - over);
+            }
+            PlacePaw(i, target, Euler(tilt, 0f, 0f) * facing, steady: true, body: bodyTurn);
+        }
+    }
+}
