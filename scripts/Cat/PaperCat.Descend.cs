@@ -165,7 +165,9 @@ public partial class PaperCat
                 }
                 else if (r <= 0f)
                 {
-                    var reaching = Body(new Vector3(0f, -2f, 2.5f));
+                    // Stretched out straight ahead of the body, beyond the nose, as if to shield it.
+                    var shoulder = _skeleton.GetBoneGlobalPose(B(right ? "arm.R" : "arm.L")).Origin;
+                    var reaching = shoulder + new Vector3(0f, -0.75f, 1f).Normalized() * 9f * PaperMesh.Cm; // ahead and down, under the nose; beyond its reach: straight
                     target = Model(onFace).Lerp(reaching, Mathf.SmoothStep(0f, 1f, flown < 0f ? u : 1f));
                     target = target.Lerp(Model(landing), Mathf.SmoothStep(0.88f, 1f, s));
                     facing = (down * turn).Slerp(turned * turn, Mathf.SmoothStep(0f, 1f, flown < 0f ? u : 1f)).Slerp(turn, Mathf.SmoothStep(0.88f, 1f, s));
