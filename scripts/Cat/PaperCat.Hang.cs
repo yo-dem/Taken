@@ -19,6 +19,8 @@ public partial class PaperCat
     // When, through the haul, the hind legs push it up off the face together, and when the hind paws
     // leave it: the legs straighten first.
     private const float HopFrom = 0.3f, HopTo = 0.56f, HindOff = 0.4f;
+    // The furthest a hind paw goes from its hip (cm): as far as in the push off the floor.
+    private const float HindReach = 7.4f;
 
     /// <summary>Up onto something with a face to it: the jump that barely makes it.</summary>
     private bool Hangs => _jumpUp > 0f && _jumpFace >= 0f;
@@ -181,6 +183,14 @@ public partial class PaperCat
                 facing = upright.Slerp(Quaternion.Identity, Mathf.SmoothStep(0f, 1f, over)) * turn;
                 float push = Mathf.SmoothStep(HopFrom, HindOff, h); // onto the toes as the legs straighten
                 tilt = (20f + 25f * push) * (1f - over);
+            }
+            if (!isFront)
+            {
+                // A hind leg never stretches further than in the push off the floor: rather than be
+                // pulled straight, the paw comes away from where it was and follows the body.
+                var thigh = _skeleton.GetBoneGlobalPose(B(right ? "thigh.R" : "thigh.L")).Origin;
+                var reachOut = target - thigh;
+                if (reachOut.Length() > HindReach * PaperMesh.Cm) target = thigh + reachOut.Normalized() * HindReach * PaperMesh.Cm;
             }
             PlacePaw(i, target, Euler(tilt, 0f, 0f) * facing, steady: true, body: bodyTurn);
         }
