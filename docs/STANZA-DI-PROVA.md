@@ -44,7 +44,7 @@ Le direzioni sono quelle della telecamera: avanti è "via da me".
 
 Il gatto gira la testa dove guarda la visuale (il collo segue la testa un attimo dopo), e alza o
 abbassa il muso con lei. Mentre si muove guarda invece dove sta andando, e così la testa anticipa
-le curve. Fermo, se la visuale resta girata oltre 80° per quasi mezzo secondo, si volta con qualche
-passo e si ferma di nuovo. Le svolte prendono e perdono velocità gradualmente, senza partire e
+le curve. Il corpo si gira solo quando lo muovi tu: da fermo, girare la visuale muove solo la
+testa. Le svolte prendono e perdono velocità gradualmente, senza partire e
 fermarsi di colpo. Il codice è in `scripts/Cat/PaperCat.Look.cs` (la testa) e in
 `scripts/Game/CatController.cs` (la svolta del corpo).

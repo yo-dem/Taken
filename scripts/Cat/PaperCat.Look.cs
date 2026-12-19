@@ -24,7 +24,10 @@ public partial class PaperCat
         {
             float rel = Mathf.RadToDeg(Mathf.AngleDifference(GlobalRotation.Y, yaw));
             float most = Mathf.Lerp(75f, 35f, _gait.Going); // on the move it keeps to the way ahead
-            want = Mathf.Clamp(rel, -most, most) * (1f - GestureShare);
+            // Behind it, it cannot turn its head that far: it gives up and looks ahead again, rather
+            // than snapping from one shoulder to the other as the way to look goes round its back.
+            float behind = Mathf.SmoothStep(150f, 105f, Mathf.Abs(rel));
+            want = Mathf.Clamp(rel, -most, most) * behind * (1f - GestureShare);
             wantPitch = Mathf.Clamp(LookPitch, -15f, 20f) * (1f - 0.6f * _gait.Going) * (1f - GestureShare);
         }
         // The head gets there quickly, the neck follows it.

@@ -100,7 +100,7 @@ public partial class TestRoom : Node3D
     private FollowCamera _view = null!;
 
     // Walks off, runs, leaps, runs a curve, trots, goes round in circles, stops; then the camera
-    // looks a little aside (the head follows) and far round (the cat turns round on its feet).
+    // looks a little aside and far round: the head follows it, the body stays.
     private (Vector2, int, bool) Drive(float t)
     {
         if (t > 22f) _view.Yaw = Mathf.Pi + Mathf.DegToRad(t switch { < 24f => 0f, < 26f => (t - 24f) * 30f, < 29f => 60f + (t - 26f) * 30f, _ => 150f });

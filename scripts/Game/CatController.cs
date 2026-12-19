@@ -8,8 +8,8 @@ namespace Taken.Game;
 /// picks the gait, and the body is carried over the floor at exactly the speed its paws push it,
 /// so a planted paw never slides. Keys (or the right mouse button, ahead): run; Shift walks, Ctrl trots. Stick: a little walks, more
 /// trots, all the way runs (the right shoulder walks). Space (A) leaps, while running.
-/// The head looks where the player looks, or where the cat is steered; standing, if the player
-/// looks far round, the cat turns its whole body that way with a few steps.
+/// The head looks where the player looks, or where the cat is steered. The body turns only when
+/// the player moves it: turning the camera alone leaves it where it stands.
 /// </summary>
 public partial class CatController : CharacterBody3D
 {
@@ -22,8 +22,7 @@ public partial class CatController : CharacterBody3D
     public PaperCat Cat { get; private set; } = null!;
 
     private int _rung; // the gait last asked for: 0 still, 1 walk, 2 trot, 3 run
-    private float _time, _spin, _lookedAway;
-    private bool _turning; // standing, turning round to where the player looks
+    private float _time, _spin;
     private const float Gravity = 9.8f;
 
     public override void _Ready()
@@ -56,20 +55,7 @@ public partial class CatController : CharacterBody3D
         var right = forward.Cross(Vector3.Up);
         var wanted = forward * way.Y + right * way.X;
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
-
-        // Standing, the cat looks where the player looks; looked at far round for a moment, it turns
-        // its whole body there, a few steps, and stops.
         bool still = wanted.LengthSquared() < 1e-4f;
-        float away = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, viewYaw));
-        _lookedAway = still && away > Mathf.DegToRad(80f) ? _lookedAway + dt : 0f;
-        if (!still) _turning = false;
-        else if (_lookedAway > 0.4f) _turning = true;
-        else if (_turning && away < Mathf.DegToRad(15f)) _turning = false;
-        if (_turning)
-        {
-            wanted = new Vector3(forward.X, 0f, forward.Z);
-            rung = 1;
-        }
 
         // The head: where it is steered, or where the player looks.
         Cat.LookYaw = still ? viewYaw : Mathf.Atan2(wanted.X, wanted.Z);
