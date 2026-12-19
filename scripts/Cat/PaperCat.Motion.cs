@@ -182,6 +182,12 @@ public partial class PaperCat
             _skeleton.SetBonePosePosition(eye, _skeleton.GetBoneRest(eye).Origin);
             _skeleton.SetBonePoseScale(eye, new Vector3(1f, Mathf.Max(0.06f, 1f - blink), 1f));
         }
+        // Curled up the rump is fuller (a slider), grown in as the cat lies down and shrunk as it gets up.
+        _haunch = _pose == CatPose.Curled
+            ? Mathf.Lerp(Mathf.Min(_haunch, 1f), Face["curlRumpSize"], Mathf.SmoothStep(0f, 1f, _blend))
+            : Mathf.MoveToward(_haunch, 1f, dt / 0.4f);
+        if (_pose == CatPose.Curled && _blend >= 1f) _haunch = Face["curlRumpSize"];
+        _skeleton.SetBonePoseScale(B("haunch"), Vector3.One * _haunch);
         // Eyes and ears are placed by the face settings, which can change while the cat moves.
         foreach (var ear in new[] { B("ear.L"), B("ear.R") })
             _skeleton.SetBonePosePosition(ear, _skeleton.GetBoneRest(ear).Origin);
@@ -194,6 +200,7 @@ public partial class PaperCat
 
     /// <summary>A slow breath: the chest rises and falls a little, the head with it; the legs stay put.</summary>
     private float _sleep, _sleepBreath; // how far asleep (0 to 1); the slow breath's own clock
+    private float _haunch = 1f; // the rump's size, 1 but curled up
 
     private void Breathe(Quaternion[] extra)
     {
