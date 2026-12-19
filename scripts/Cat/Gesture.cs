@@ -235,5 +235,22 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
         new(4.0f),
     ]);
 
-    public static readonly Gesture[] All = [Stretch, Lick, LookAround];
+    /// <summary>
+    /// A shake of the head, standing or sitting: it dips a little, then rolls quickly from side to
+    /// side, fading, with the ears flapping and the eyes screwed shut.
+    /// </summary>
+    public static readonly Gesture Shake = new("Si scrolla", null,
+    [
+        new(0f),
+        new(0.2f) { Neck = new(6f, 0f, 0f), Head = new(8f, 0f, 0f), Ears = new(-10f, 0f, 0f), Shut = 0.3f },
+        new(0.32f) { Chest = new(0f, 0f, -3f), Neck = new(6f, 4f, 8f), Head = new(8f, 6f, 26f), Ears = new(-18f, 10f, 0f), Shut = 0.8f },
+        new(0.44f) { Chest = new(0f, 0f, 3f), Neck = new(6f, -4f, -8f), Head = new(8f, -6f, -28f), Ears = new(-22f, -6f, 0f), Shut = 0.9f },
+        new(0.56f) { Chest = new(0f, 0f, -2.5f), Neck = new(6f, 4f, 7f), Head = new(8f, 5f, 24f), Ears = new(-20f, 10f, 0f), Shut = 0.9f },
+        new(0.68f) { Chest = new(0f, 0f, 2f), Neck = new(5f, -3f, -6f), Head = new(7f, -4f, -18f), Ears = new(-16f, -4f, 0f), Shut = 0.8f },
+        new(0.80f) { Neck = new(4f, 2f, 3f), Head = new(5f, 2f, 9f), Ears = new(-10f, 6f, 0f), Shut = 0.5f },
+        new(0.92f) { Neck = new(2f, 0f, 0f), Head = new(3f, 0f, -3f), Ears = new(-4f, 0f, 0f), Shut = 0.2f },
+        new(1.2f),
+    ]);
+
+    public static readonly Gesture[] All = [Stretch, Lick, LookAround, Shake];
 }

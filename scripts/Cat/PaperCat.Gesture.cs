@@ -55,6 +55,22 @@ public partial class PaperCat
         PoseGesture(g, _gestureTime);
     }
 
+    /// <summary>
+    /// Stops what it is doing, gently: a gesture under way eases back to the pose in a moment from
+    /// wherever it has got to, and one waiting to start is let go.
+    /// </summary>
+    public void Interrupt(float seconds = 0.3f)
+    {
+        _waiting = null;
+        if (_gesture is null || HoldGesture is not null) return;
+        var g = Now(_gesture);
+        if (_gestureTime >= g.Length - seconds) return; // nearly done anyway
+        var from = GestureKey.From(g.At(_gestureTime).Numbers());
+        from.At = _gestureTime;
+        // Same time running on, so the licking strokes and waggles carry on smoothly as they fade.
+        _gesture = g with { Name = g.Name, Keys = [from, new GestureKey(_gestureTime + seconds)], LoopFrom = 0f, LoopTo = 0f };
+    }
+
     /// <summary>A gesture as it is now: the lick is read from its sliders, the others are fixed.</summary>
     private Gesture Now(Gesture g) => ReferenceEquals(g, Gesture.Lick) ? Gesture.LickOf(Face) : g;
 

@@ -29,9 +29,9 @@ dotnet build                                        # compile the C#
 ```
 
 Checking the cat (`scripts/Viewer/CatViewer.cs`), after `<godot_console> --path . res://scenes/cat_viewer.tscn --`: `shot=<png>`
-saves a frame and quits, `pose=1..8` (standing, sitting, walk, trot, run, stretch, lick, look around; J leaps while running), `strip=8` puts moments of
+saves a frame and quits, `pose=1..9` (standing, sitting, walk, trot, run, stretch, lick, look around, head shake; J leaps while running), `strip=8` puts moments of
 one step cycle in one picture (add `still=1`), `gaits=1` / `gestures=1` print how well the paws keep to the floor.
 Also run without `strip`/`gaits`, with the cycle running freely: some errors only show there.
 The room (`scripts/Game/TestRoom.cs`): `shot=<png> frames=<n>` as above, `drive=1` moves the cat by a
-fixed script (walk, run, leap, curve, trot, circles walking and running, stop, then the camera turns aside and far round: only the head follows) instead of the controls. The cat's material is a small
+fixed script (walk, run, leap, curve, trot, circles walking and running, stop, then the camera turns aside and far round: only the head follows; then the idle, and a wake-up run) instead of the controls. The cat's material is a small
 shader: Godot's "vertex colour is sRGB" turns the skinned cat black away from the world's origin.

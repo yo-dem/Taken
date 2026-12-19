@@ -22,6 +22,12 @@ public partial class CatController : CharacterBody3D
 
     public PaperCat Cat { get; private set; } = null!;
 
+    /// <summary>What the cat does by itself while the player leaves it alone.</summary>
+    public CatIdle Idle { get; private set; } = null!;
+
+    /// <summary>For checking: the same idle choices every run.</summary>
+    public ulong? IdleSeed;
+
     private int _rung; // the gait last asked for: 0 still, 1 walk, 2 trot, 3 run
     private float _time, _spin;
     private const float Gravity = 9.8f;
@@ -32,6 +38,7 @@ public partial class CatController : CharacterBody3D
         Cat = new PaperCat { Name = "Cat" };
         AddChild(Cat);
         Cat.Transition(CatPose.Standing); // stands, in its pose, from the first frame
+        Idle = new CatIdle(Cat, IdleSeed);
 
         // A capsule lying along the body, from the chest to the haunches, its bottom at the paws.
         AddChild(new CollisionShape3D
@@ -57,6 +64,8 @@ public partial class CatController : CharacterBody3D
         var wanted = forward * way.Y + right * way.X;
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         bool still = wanted.LengthSquared() < 1e-4f;
+        if (still && !leap) Idle.Step(dt);
+        else Idle.Wake();
 
         // The head: where it is steered, or where the player looks.
         Cat.LookYaw = still ? viewYaw : Mathf.Atan2(wanted.X, wanted.Z);

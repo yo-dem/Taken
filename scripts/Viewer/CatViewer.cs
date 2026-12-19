@@ -24,6 +24,7 @@ public partial class CatViewer : Node3D
         ("Si stiracchia", CatPose.Standing, null, Gesture.Stretch),
         ("Si lecca", CatPose.Sitting, null, Gesture.Lick),
         ("Si guarda intorno", CatPose.Standing, null, Gesture.LookAround),
+        ("Si scrolla", CatPose.Standing, null, Gesture.Shake),
     ];
 
     private int _pose;

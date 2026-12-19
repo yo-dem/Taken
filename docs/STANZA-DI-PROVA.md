@@ -50,3 +50,16 @@ fermarsi di colpo. Il codice è in `scripts/Cat/PaperCat.Look.cs` (la testa) e i
 
 Il giocatore usa solo trotto e corsa. La camminata resta solo come passaggio: il gatto la fa da sé
 partendo da fermo verso la corsa e frenando dalla corsa fino a fermarsi.
+
+## Quando lo lasci stare
+
+Se non tocchi i comandi, il gatto fa da sé, sempre più tranquillo (`scripts/Game/CatIdle.cs`):
+
+1. **Primi 2–4 secondi:** sta in piedi e respira.
+2. **Poi, ogni 3–7 secondi:** a volte si guarda intorno, a volte si scrolla la testa, a volte resta
+   fermo.
+3. **Dopo 16–28 secondi:** di solito si stiracchia, poi si siede.
+4. **Seduto:** si lecca la zampa, si guarda intorno, si scrolla, o resta seduto.
+
+Appena lo muovi, lascia quello che sta facendo e parte. Il gesto «si scrolla» si vede anche nel
+visualizzatore, con il tasto **9**.
