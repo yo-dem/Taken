@@ -96,7 +96,8 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
 - **Giù:** arrivato al bordo si ferma e non cade. Per saltare giù premi **Spazio**, oppure continua a
   spingere verso il vuoto per quasi un secondo. Salta giù fino a 2,2 m.
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio. Se
-  intanto tieni premuta una direzione, appena è sopra riparte subito, senza assestarsi.
+  intanto tieni premuta una direzione, appena ha le quattro zampe sopra riparte subito, a piena
+  velocità in poco più di un decimo di secondo, senza assestarsi.
 
 Nel visualizzatore il tasto **B** fa il salto sul posto: il gatto resta fermo e sono il blocco
 (trasparente) e il pavimento a muoversi intorno a lui. La

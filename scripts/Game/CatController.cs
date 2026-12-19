@@ -118,7 +118,7 @@ public partial class CatController : CharacterBody3D
         if (rung != _rung)
         {
             _rung = rung;
-            Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run }, _quick ? 0.25f : 0.6f);
+            Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run }, _quick ? 0.1f : 0.6f);
         }
         _quick = false;
         if (leap) Cat.Leap();
@@ -148,7 +148,7 @@ public partial class CatController : CharacterBody3D
     private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
     private float _pressing;         // how long the player has pushed on toward an edge
     private float _runUp;
-    private bool _quick;             // just landed: off again quickly, its legs already under it            // walking up to a block to jump onto it: how long it may still take
+    private bool _quick;             // just landed: off again at once, at full speed if asked            // walking up to a block to jump onto it: how long it may still take
     private Vector3 _jumpFrom;       // where the jump began
     private float _jumpYaw;
 
