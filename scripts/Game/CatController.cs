@@ -221,7 +221,11 @@ public partial class CatController : CharacterBody3D
     private bool TryDown(Vector3 facing)
     {
         if (Drop(0.3f) is not { } down || down > -0.08f || down < -DeepestDown) return false;
-        Begin(facing, down, 0.3f);
+        // How far ahead the edge is: it leans out over it.
+        float edge = 0.3f;
+        for (float a = 0f; a < 0.3f; a += 0.005f)
+            if (Drop(a) is not null) { edge = a; break; }
+        Begin(facing, down, 0.3f, edge);
         return true;
     }
 

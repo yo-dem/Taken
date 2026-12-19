@@ -26,7 +26,7 @@ public partial class PaperCat
     public (float Up, float Face) JumpGoal => (_jumpUp * PaperMesh.Cm, _jumpFace * PaperMesh.Cm);
 
     private float Before => JumpGather + JumpPush;
-    private float JumpLength => Before + _flight + (Hangs ? _haul + HangSettle : JumpLand);
+    private float JumpLength => Descends ? DescLength : Before + _flight + (Hangs ? _haul + HangSettle : JumpLand);
 
     /// <summary>
     /// Jumps up onto something (positive <paramref name="up"/>) or down from it (negative), metres,
@@ -45,6 +45,7 @@ public partial class PaperCat
         _apex = Mathf.Max(0f, _jumpUp) + (_jumpUp > 0f ? 14f : 5f);
         _flight = Mathf.Sqrt(2f * _apex / Gravity) + Mathf.Sqrt(2f * (_apex - _jumpUp) / Gravity);
         StartHang();
+        StartDescend();
         _jumpT = 0f;
 
         // Whatever it was doing stops; the body eases from where it is into the gathering.
@@ -74,6 +75,7 @@ public partial class PaperCat
     /// <summary>Where the jump has carried it at a moment (cm, up and ahead).</summary>
     private Vector3 CarryAt(float t)
     {
+        if (Descends) return DescendCarry(t);
         if (t < Before)
         {
             // Running out the speed it came in with, slower and slower.
@@ -104,6 +106,11 @@ public partial class PaperCat
         ReadPaws(_standPaws); // where the paws stand, under the body however it moves
         bool rising = _jumpUp > 0f;
         float t = _jumpT;
+        if (Descends)
+        {
+            PoseDescend(t);
+            return;
+        }
         if (Hangs && t >= Before)
         {
             PoseHang(t - Before);

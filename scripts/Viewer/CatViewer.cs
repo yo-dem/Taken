@@ -146,7 +146,7 @@ public partial class CatViewer : Node3D
     {
         float up = Shot.Number("jumpup", 0.5f);
         float face = _cat.Face["jumpTakeoff"] * PaperMesh.Cm;
-        _cat.Jump(up, up > 0f ? face + 0.1f : 0.3f, 0f, up > 0f ? face : -1f);
+        _cat.Jump(up, up > 0f ? face + 0.1f : 0.3f, 0f, up > 0f ? face : 0.04f);
         _cat.HoldJump = Shot.Number("jumpat", 0f);
     }
 
@@ -251,11 +251,13 @@ public partial class CatViewer : Node3D
     {
         var (up, face) = _cat.JumpGoal;
         var carry = _cat.JumpCarry;
-        _floor.Position = new Vector3(0f, _cat.Jumping ? -carry.Y : 0f, 0f);
-        _block.Visible = _cat.Jumping && up > 0f && face >= 0f;
+        // Jumping down, the floor is the one below and the block the one it came down from.
+        bool down = up < 0f;
+        _floor.Position = new Vector3(0f, _cat.Jumping ? (down ? up : 0f) - carry.Y : 0f, 0f);
+        _block.Visible = _cat.Jumping && up != 0f && face >= 0f;
         if (!_block.Visible) return;
-        _block.Mesh = new BoxMesh { Size = new Vector3(0.3f, up, 0.6f) };
-        _block.Position = new Vector3(0f, up * 0.5f - carry.Y, face + 0.3f - carry.Z);
+        _block.Mesh = new BoxMesh { Size = new Vector3(0.3f, Mathf.Abs(up), 0.6f) };
+        _block.Position = new Vector3(0f, up * 0.5f - carry.Y, (down ? face - 0.3f : face + 0.3f) - carry.Z);
     }
 
     /// <summary>A jump up onto a block half a block high, in place: the cat stays where it is, only its body and legs move.</summary>
