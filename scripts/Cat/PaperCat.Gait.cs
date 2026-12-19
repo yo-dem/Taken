@@ -32,12 +32,13 @@ public partial class PaperCat
     private Gait Run()
     {
         var f = Face;
-        float gap = f["runFrontGap"];
+        float gap = f["runFrontGap"], hindGap = f["runHindGap"];
         return Gait.Run with
         {
             Rate = f["runRate"], Duty = f["runDuty"], Sweep = f["runSweep"],
-            Lands = Gait.Run.Lands with { Y = 0.5f - gap * 0.5f, W = 0.5f + gap * 0.5f },
+            Lands = Gait.Run.Lands with { Y = 0.5f - gap * 0.5f, W = 0.5f + gap * 0.5f, Z = hindGap },
             Lead = new(f["runLeadReach"], f["runLeadLift"]),
+            HindLead = new(f["runHindReach"], f["runHindLift"]),
         };
     }
 
@@ -198,7 +199,7 @@ public partial class PaperCat
         phase = Mathf.PosMod(phase, 1f);
         string upper = (front ? "arm." : "thigh.") + side, lower = (front ? "forearm." : "shin.") + side;
         string paw = (front ? "hand." : "foot.") + side;
-        var (travel, lift, pitch) = PawPath(g, phase, front, lead: front && sign < 0f);
+        var (travel, lift, pitch) = PawPath(g, phase, front, lead: sign < 0f);
 
         // The paw's sole touches the floor with a round heel and round toes (side view: height, forward,
         // from the paw's joint). Tilted, it rolls on one of them; the joint goes where that puts it.
@@ -269,7 +270,8 @@ public partial class PaperCat
     /// </summary>
     private static (float Travel, float Lift, float Pitch) PawPath(in Gait g, float phase, bool front, bool lead = false)
     {
-        float reach = (front ? g.Reach.X : g.Reach.Y) + (lead ? g.Lead.X : 0f), half = g.Sweep * 0.5f;
+        var more = !lead ? Vector2.Zero : front ? g.Lead : g.HindLead; // the leading paw, on the right
+        float reach = (front ? g.Reach.X : g.Reach.Y) + more.X, half = g.Sweep * 0.5f;
         float push = g.Roll.X, hang = g.Roll.Y, toesUp = -g.Roll.X * 0.25f;
         if (phase < g.Duty)
         {
@@ -284,7 +286,7 @@ public partial class PaperCat
         float u2 = u * u, u3 = u2 * u;
         float travel = -half * (2f * u3 - 3f * u2 + 1f) + speed * (u3 - 2f * u2 + u)
             + half * (3f * u2 - 2f * u3) + speed * (u3 - u2);
-        float lift = ((front ? g.Lift.X : g.Lift.Y) + (lead ? g.Lead.Y : 0f)) * Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Pow(u, 0.9f)), 1.2f);
+        float lift = ((front ? g.Lift.X : g.Lift.Y) + more.Y) * Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Pow(u, 0.9f)), 1.2f);
         float tilt = u < 0.3f
             ? Mathf.Lerp(push, hang, Mathf.SmoothStep(0f, 0.3f, u))
             : Mathf.Lerp(hang, toesUp, Mathf.SmoothStep(0.3f, 0.95f, u));
