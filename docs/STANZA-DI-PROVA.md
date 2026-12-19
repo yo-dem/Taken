@@ -86,8 +86,8 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   corsa stacca più lontano, perché la velocità lo porta avanti mentre si raccoglie.
   Il salto: si raccoglie e spinge con le zampe dietro (le davanti si staccano per prime) e arriva a
   pelo: l'arco (vero, con la gravità) lo porta solo fin dove le zampe davanti arrivano sul bordo, col
-  corpo contro la parete e il muso in su. Lì resta appeso un attimo; le zampe dietro raspano su per
-  la parete, due passi ciascuna, mentre quelle davanti tirano; il corpo sale oltre il bordo e si
+  corpo contro la parete e il muso in su. Lì resta appeso un attimo; poi un piccolo salto: le due
+  zampe dietro spingono insieme contro la parete mentre quelle davanti tirano; il corpo sale oltre il bordo e si
   raddrizza, le zampe davanti fanno un passo avanti e quelle dietro salgono sopra
   (`scripts/Cat/PaperCat.Hang.cs`; cursori «Arriva a pelo», «Appeso al bordo», «Si tira su»).
   Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.

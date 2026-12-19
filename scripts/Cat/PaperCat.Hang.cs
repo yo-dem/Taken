@@ -5,8 +5,8 @@ namespace Taken.Cat;
 /// <summary>
 /// Up onto something, a kitten barely makes it: the jump takes it just high enough for the front paws
 /// to reach over the edge, the body against the face, nose up. There it hangs a moment, the front
-/// paws holding the top; the hind paws scrabble up the face, two steps each, while the front legs pull;
-/// the body comes up and over the edge, levelling, the front paws step on to make room, and the hind
+/// paws holding the top; then a little hop off the face, both hind legs pushing together while the front
+/// legs pull, and the body comes up and over the edge, levelling, the front paws step on to make room, and the hind
 /// paws come up onto the top after it.
 /// </summary>
 public partial class PaperCat
@@ -16,6 +16,9 @@ public partial class PaperCat
     private float _hangUp, _hangZ, _haul, _hangEnd;
 
     private const float HangSettle = 0.28f;
+    // When, through the haul, the hind legs push it up off the face together, and when the hind paws
+    // leave it: the legs straighten first.
+    private const float HopFrom = 0.3f, HopTo = 0.56f, HindOff = 0.4f;
 
     /// <summary>Up onto something with a face to it: the jump that barely makes it.</summary>
     private bool Hangs => _jumpUp > 0f && _jumpFace >= 0f;
@@ -47,7 +50,9 @@ public partial class PaperCat
         // Caught: it sags into its arms a little; then it pulls itself up, a little over the edge's
         // height, and on over it, settling onto the top.
         float sag = 0.8f * Mathf.Sin(Mathf.Pi * Mathf.Clamp(h / 0.15f, 0f, 1f));
-        float y = _hangUp + (_jumpUp + 1f - _hangUp) * Mathf.SmoothStep(0.12f, 0.62f, h) - Mathf.SmoothStep(0.6f, 1f, h) - sag;
+        // The hop: both hind legs drive it up, quick, the front legs pulling.
+        float hop = Mathf.Clamp((h - HopFrom) / (HopTo - HopFrom), 0f, 1f);
+        float y = _hangUp + (_jumpUp + 1f - _hangUp) * Mathf.SmoothStep(0f, 1f, hop) - Mathf.SmoothStep(0.6f, 1f, h) - sag;
         float z = _hangZ + (_hangEnd - _hangZ) * Mathf.SmoothStep(0.45f, 1f, h);
         return new Vector3(0f, y, z);
     }
@@ -82,7 +87,7 @@ public partial class PaperCat
         else
         {
             // Hanging nose up, coming round as it pulls itself up, level over the top.
-            pitch = Mathf.Lerp(hang, hang * 0.35f, Mathf.SmoothStep(0.1f, 0.6f, h)) * (1f - Mathf.SmoothStep(0.55f, 0.95f, h));
+            pitch = Mathf.Lerp(hang, hang * 0.35f, Mathf.SmoothStep(HopFrom, 0.6f, h)) * (1f - Mathf.SmoothStep(0.55f, 0.95f, h));
             high = -0.8f * Mathf.Sin(Mathf.Pi * Mathf.Min(1f, r));
             gaze = -16f * (1f - Mathf.SmoothStep(0.5f, 1f, h));
             arc = 1f - Mathf.SmoothStep(0.5f, 1f, h);
@@ -165,19 +170,17 @@ public partial class PaperCat
             }
             else
             {
-                // Scrabbling up the face, two steps each, one paw then the other; then up over the edge.
-                float shift = right ? 0.1f : 0f;
-                float mid = (low + top) * 0.5f;
+                // Both together: on the face until the push has straightened the legs, then drawn up it
+                // as the body rises, and up over the edge onto the top.
                 var hold = new Vector3(0f, low, _jumpFace);
-                hold = Stepping(hold, hold with { Y = mid }, h, 0.15f + shift, 0.27f + shift, 0f);
-                hold = Stepping(hold, hold with { Y = top }, h, 0.36f + shift, 0.48f + shift, 0f);
-                hold.Z -= 1.2f * (Mathf.Sin(Mathf.Pi * Mathf.Clamp((h - 0.15f - shift) / 0.12f, 0f, 1f))
-                    + Mathf.Sin(Mathf.Pi * Mathf.Clamp((h - 0.36f - shift) / 0.12f, 0f, 1f))); // off the face as it steps
-                float over = Mathf.Clamp((h - 0.62f - shift) / 0.2f, 0f, 1f);
-                var onTop = Stepping(new Vector3(0f, top, _jumpFace), end, h, 0.62f + shift, 0.82f + shift, 2.5f);
-                target = Model(over > 0f ? onTop : hold);
+                var atEdge = new Vector3(0f, _jumpUp + 0.5f, _jumpFace - 0.5f);
+                float over = Mathf.Clamp((h - 0.6f) / 0.2f, 0f, 1f);
+                var path = over > 0f ? Stepping(atEdge, end, h, 0.6f, 0.8f, 2f) : Stepping(hold, atEdge, h, HindOff, 0.6f, 0f);
+                path.Z -= 1.5f * Mathf.Sin(Mathf.Pi * Mathf.Clamp((h - HindOff) / (0.6f - HindOff), 0f, 1f)); // off the face
+                target = Model(path);
                 facing = upright.Slerp(Quaternion.Identity, Mathf.SmoothStep(0f, 1f, over)) * turn;
-                tilt = 20f * (1f - over);
+                float push = Mathf.SmoothStep(HopFrom, HindOff, h); // onto the toes as the legs straighten
+                tilt = (20f + 25f * push) * (1f - over);
             }
             PlacePaw(i, target, Euler(tilt, 0f, 0f) * facing, steady: true, body: bodyTurn);
         }
