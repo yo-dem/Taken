@@ -106,7 +106,16 @@ public partial class PaperCat
         Move("hips", new Vector3(0f, high, 0f));
         Pose("hips", Euler(pitch, 0f, 0f));
         var carry = _skeleton.GetBoneGlobalPose(hips) * before.AffineInverse();
-        Pose("neck", Euler(-pitch * 0.7f + gaze, 0f, 0f));
+        // In the effort of hauling itself up the head goes down low, the neck bent, the eyes still on
+        // where it is going: down a little as it gathers for the hop, lowest as the legs drive, then
+        // forward and up again as the body comes over. A nod as it catches the edge.
+        float effort = flying ? 0f : Mathf.SmoothStep(0.12f, HopFrom + 0.05f, h) * (1f - Mathf.SmoothStep(HopTo, 0.85f, h));
+        float nod = flying ? 0f : 0.35f * Mathf.Sin(Mathf.Pi * Mathf.Clamp(h / 0.15f, 0f, 1f));
+        float down = Face["jumpHaulHead"] * (effort + nod); // cm
+        Pose("neck", Euler(-pitch * 0.7f + gaze + down * 6f, 0f, 0f));
+        int neck = B("neck"), head = B("head");
+        _skeleton.SetBonePosePosition(neck, _skeleton.GetBonePosePosition(neck) + new Vector3(0f, -down, down * 0.4f) * PaperMesh.Cm);
+        _skeleton.SetBonePoseRotation(head, _skeleton.GetBonePoseRotation(head) * Euler(-down * 6f + 12f * effort, 0f, 0f)); // and the eyes a little more ahead than up
         float[] lower = [30f, 12f, 6f, 6f];
         for (int i = 0; i < 4; i++)
         {
