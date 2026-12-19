@@ -34,22 +34,32 @@ public partial class FacePanel : PanelContainer
         var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(list);
 
+        _list = list;
+        _scroll = scroll;
         list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento", 12));
+        _group = "trot";
         Section(list, "Trotto  (lo mostra mentre trotta)", s => s.Trot);
-        list.AddChild(Reset("Valori iniziali del trotto", s => s.Trot));
+        Add(Reset("Valori iniziali del trotto", s => s.Trot));
+        _group = "run";
         Section(list, "Corsa  (la mostra mentre corre)", s => s.Run);
-        list.AddChild(Reset("Valori iniziali della corsa", s => s.Run));
+        Add(Reset("Valori iniziali della corsa", s => s.Run));
+        _group = "leap";
         Section(list, "Salto in corsa  (salta finché regoli)", s => s.Leap);
-        list.AddChild(Reset("Valori iniziali del salto", s => s.Leap));
+        Add(Reset("Valori iniziali del salto", s => s.Leap));
+        _group = "lick";
         Section(list, "Si lecca  (continua finché regoli)", s => s.Lick);
-        list.AddChild(Reset("Valori iniziali della leccata", s => s.Lick));
+        Add(Reset("Valori iniziali della leccata", s => s.Lick));
+        _group = "pose";
         Section(list, "Posa seduta", s => s.Pose);
-        list.AddChild(Reset("Valori iniziali della posa", s => s.Pose));
+        Add(Reset("Valori iniziali della posa", s => s.Pose));
+        _group = Curled;
         Section(list, "Acciambellato  (lo mostra mentre dorme)", s => s.Curl);
-        list.AddChild(Reset("Valori iniziali dell'acciambellato", s => s.Curl));
+        Add(Reset("Valori iniziali dell'acciambellato", s => s.Curl));
+        _group = "face";
         Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
-        list.AddChild(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl));
+        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl));
+        _group = "";
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
     }
@@ -72,10 +82,32 @@ public partial class FacePanel : PanelContainer
     /// <summary>Called when a slider of the leap moves, for the viewer to make the cat run and leap.</summary>
     public System.Action? LeapEdited;
 
+    /// <summary>The group of the curled-up pose's sliders, for <see cref="Only"/>.</summary>
+    public const string Curled = "curl";
+
+    private VBoxContainer _list = null!;
+    private ScrollContainer _scroll = null!;
+    private string _group = "";
+    private readonly System.Collections.Generic.List<(string Group, Control Item)> _items = [];
+
+    /// <summary>Adds a control of the section being built, remembering its group.</summary>
+    private void Add(Control item)
+    {
+        _list.AddChild(item);
+        _items.Add((_group, item));
+    }
+
+    /// <summary>Shows only the sliders of one group (null: all of them), from the top.</summary>
+    public void Only(string? group)
+    {
+        foreach (var (g, item) in _items) item.Visible = group is null || g == group;
+        _scroll.ScrollVertical = 0;
+    }
+
     private void Section(VBoxContainer list, string title, System.Func<Face.Setting, bool> belongs)
     {
-        list.AddChild(new HSeparator());
-        list.AddChild(Text(title, 15));
+        Add(new HSeparator());
+        Add(Text(title, 15));
         foreach (var setting in Face.Settings)
         {
             if (!belongs(setting)) continue;
@@ -108,8 +140,8 @@ public partial class FacePanel : PanelContainer
                 }
                 else _cat.RebuildHead();
             };
-            list.AddChild(label);
-            list.AddChild(slider);
+            Add(label);
+            Add(slider);
             _sliders.Add((slider, setting));
         }
     }

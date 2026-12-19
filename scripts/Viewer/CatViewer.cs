@@ -12,6 +12,7 @@ namespace Taken.Viewer;
 public partial class CatViewer : Node3D
 {
     private PaperCat _cat = null!;
+    private FacePanel? _panel;
     private Label _label = null!;
     // What the number keys show: a pose, the cat going on its legs, or a gesture.
     private static readonly (string Name, CatPose Pose, Gait? Gait, Gesture? Gesture)[] Actions =
@@ -115,7 +116,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(_panel = new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
@@ -178,6 +179,13 @@ public partial class CatViewer : Node3D
                 return;
             }
             int n = key.Keycode switch { Key.Key0 => 9, Key.Z => 10, _ => (int)key.Keycode - (int)Key.Key1 }; // 1 to 9, 0, Z
+            if (n >= 0 && n < Actions.Length)
+            {
+                // Z shows only the curled-up pose's sliders; any other pose, all of them again.
+                bool curled = Actions[n].Pose == CatPose.Curled;
+                _panel?.Only(curled ? FacePanel.Curled : null);
+                if (curled && _panel is not null) _panel.Visible = true;
+            }
             if (n >= 0 && n < Actions.Length && !(Actions[n].Gesture is not null && _cat.Gesturing))
             {
                 _pose = n;
