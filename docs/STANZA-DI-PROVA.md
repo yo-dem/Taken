@@ -93,13 +93,11 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   raddrizza, le zampe davanti fanno un passo avanti e quelle dietro salgono sopra
   (`scripts/Cat/PaperCat.Hang.cs`; cursori «Arriva a pelo», «Appeso al bordo», «Si tira su»).
   Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
-- **Giù:** se arriva di corsa al bordo e continui a spingere avanti, salta giù senza frenare e
-  continua a correre (se sotto c'è spazio per atterrare). Al trotto, o se sotto non c'è posto, si
-  ferma sul bordo e non cade: per saltare giù premi **Spazio**, oppure continua a spingere verso il
-  vuoto per quasi un secondo. Salta giù fino a 2,2 m.
+- **Giù:** arrivato al bordo si ferma e non cade. Per saltare giù premi **Spazio**, oppure continua a
+  spingere verso il vuoto per quasi un secondo. Salta giù fino a 2,2 m.
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio. Se
-  intanto tieni premuta una direzione, appena ha le quattro zampe sopra riparte subito, a piena
-  velocità in poco più di un decimo di secondo, senza assestarsi.
+  salendo tieni premuta una direzione, si tira su in un solo slancio, più rapido, senza restare
+  appeso, e appena le zampe dietro arrivano sul bordo parte di corsa, a piena velocità in un attimo.
 
 Nel visualizzatore il tasto **B** fa il salto sul posto: il gatto resta fermo e sono il blocco
 (trasparente) e il pavimento a muoversi intorno a lui. La

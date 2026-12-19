@@ -14,6 +14,8 @@ public partial class PaperCat
     // All in cm and seconds, in the jump's own axes (up, ahead). Where the body is at the top of the
     // arc, against the face; how long it takes to haul itself up; where it ends, standing on the top.
     private float _hangUp, _hangZ, _haul, _hangEnd;
+    // Asked to go on as it jumped: up and over in one go, quicker, to run straight on.
+    private bool _goOn;
 
     private const float HangSettle = 0.28f;
     // When, through the haul, the hind legs push it up off the face together, and when the hind paws
@@ -29,24 +31,29 @@ public partial class PaperCat
     // And a front paw from its shoulder: standing it is 5.1 cm.
     private const float FrontReach = 6.5f;
 
-    /// <summary>Up on top, all four paws in their places, the body all but standing: it can go on from here.</summary>
-    public bool JumpSettling => Jumping && (Hangs ? _jumpT >= Before + _flight + OnTop * _haul
-        : _onTheRun && _jumpT >= Before + _flight + 0.03f); // down on the run: all four paws down
+    /// <summary>Over the edge, the hind paws coming up onto it: from here it can run straight on.</summary>
+    public bool JumpSettling => Jumping && Hangs && _jumpT >= Before + _flight + GoOnAt * _haul;
 
-    // How far through the haul all four paws are up in their places.
-    private const float OnTop = 0.82f;
+    // How far through the haul the hind paws reach the edge, the body coming over it.
+    private const float GoOnAt = 0.6f;
 
-    /// <summary>Ends the jump where it is (only once on top: the body is standing by then).</summary>
+    /// <summary>
+    /// Runs straight on from the haul, never stopping to stand: the hind paws, reaching the edge, push
+    /// it off into its stride, the run gathering speed from a trot's in a moment.
+    /// </summary>
     public void EndJump()
     {
         if (!JumpSettling) return;
         _jumpT = -1f;
-        // From the pose it is in, a quick blend into its gait.
+        // From the pose it is in, a quick blend into the stride.
         for (int i = 0; i < _fromPosition.Length; i++)
             (_fromPosition[i], _fromRotation[i]) = (_skeleton.GetBonePosePosition(i), _skeleton.GetBonePoseRotation(i));
         ReadPaws(_fromPaws);
         _blend = 0f;
-        _blendSeconds = 0.15f;
+        _blendSeconds = 0.18f;
+        _plan.Clear();
+        (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (Trot(), Run(), 0f, 0.25f);
+        _gait = _fromGait;
     }
 
     /// <summary>Up onto something with a face to it: the jump that barely makes it.</summary>
@@ -64,7 +71,7 @@ public partial class PaperCat
         // It reaches the edge a little before the top of its arc.
         float rise = Mathf.Sqrt(2f * Gravity * (_hangUp + StillRising));
         _flight = (rise - Mathf.Sqrt(rise * rise - 2f * Gravity * _hangUp)) / Gravity;
-        _haul = Face["jumpHaulTime"];
+        _haul = Face["jumpHaulTime"] * (_goOn ? 0.65f : 1f);
         _hangEnd = _jumpFace + OverEdge - HindAt;
     }
 
@@ -78,6 +85,7 @@ public partial class PaperCat
             return new Vector3(0f, rise * t - Gravity * t * t * 0.5f, Slide + (_hangZ - Slide) * t / _flight);
         }
         float h = Mathf.Min(1f, (t - _flight) / _haul);
+        if (_goOn) return GoingOver(h);
         // Caught still rising, it goes straight on up: the hind legs drive, the front ones pull, the
         // speed it came with carried on into the pull and easing off as the chest reaches the edge.
         // Not up above the edge: the chest slides over it low, close to the top, and only as the hind
@@ -89,6 +97,33 @@ public partial class PaperCat
         float y = _hangUp + (u * u * u - 2f * u * u + u) * speed + (-2f * u * u * u + 3f * u * u) * gain // Hermite: on with its speed, to rest
             + LowOver * Mathf.SmoothStep(0.35f, 0.95f, h);
         float z = _hangZ + (_hangEnd - _hangZ) * Mathf.SmoothStep(0.08f, 1f, h); // on over the edge from the first
+        return new Vector3(0f, y, z);
+    }
+
+    /// <summary>
+    /// Up and over in one go, to run on: the body rises straight to the top, never slowing to hang
+    /// there, and comes forward over the edge faster and faster, into its stride as the hind paws
+    /// reach the edge. Let go of before that, it slows to stand on the top.
+    /// </summary>
+    private Vector3 GoingOver(float h)
+    {
+        const float from = 0.08f;
+        float zAt = _hangZ + (_hangEnd - _hangZ) * 0.7f; // as the hind paws reach the edge
+        float z;
+        if (h < GoOnAt)
+        {
+            float u = Mathf.Clamp((h - from) / (GoOnAt - from), 0f, 1f);
+            z = _hangZ + (zAt - _hangZ) * u * u;
+        }
+        else
+        {
+            float u = (h - GoOnAt) / (1f - GoOnAt), left = _hangEnd - zAt;
+            float m = Mathf.Min(2f * (zAt - _hangZ) * (1f - GoOnAt) / (GoOnAt - from), 3f * left);
+            z = zAt + (u * u * u - 2f * u * u + u) * m + (-2f * u * u * u + 3f * u * u) * left;
+        }
+        float w = Mathf.Min(1f, h / GoOnAt), gain = _jumpUp - _hangUp;
+        float speed = Mathf.Clamp(Mathf.Sqrt(2f * Gravity * StillRising) * GoOnAt * _haul, 0f, 2.5f * gain);
+        float y = _hangUp + (w * w * w - 2f * w * w + w) * speed + (-2f * w * w * w + 3f * w * w) * gain;
         return new Vector3(0f, y, z);
     }
 

@@ -71,6 +71,7 @@ public partial class CatController : CharacterBody3D
         var wanted = forward * way.Y + right * way.X;
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         bool still = wanted.LengthSquared() < 1e-4f;
+        _held = !still;
 
         // Trotting up to a block to jump onto it, from too far to jump at once: on toward it, until
         // close enough to jump; steering away, or taking too long, gives it up (and a moment passes
@@ -95,24 +96,13 @@ public partial class CatController : CharacterBody3D
         var facing = Flat(GlobalBasis.Z);
         bool toward = !still && wanted.Normalized().Dot(facing) > 0.5f;
         bool edge = IsOnFloor() && Drop(0.07f + Cat.Speed * 0.45f) is not null;
-        // Running at it, pushing on: no stop, it jumps down in its stride.
-        bool runDown = edge && toward && rung == 3 && Cat.Speed > 0.5f && CanRunDown();
-        if (runDown)
-        {
-            if (Drop(0.12f) is { } down)
-            {
-                _pressing = 0f;
-                Begin(facing, down, 0f, onTheRun: true);
-                return;
-            }
-        }
-        else if (edge && toward)
+        if (edge && toward)
         {
             rung = 0; // slows to a stop at the edge
             _pressing += dt;
         }
         else _pressing = 0f;
-        if ((leap || _pressing > 0.7f) && !runDown)
+        if (leap || _pressing > 0.7f)
         {
             if (IsOnFloor() && (edge ? TryDown(facing) : TryUp(facing)))
             {
@@ -159,6 +149,7 @@ public partial class CatController : CharacterBody3D
     private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
     private float _pressing;         // how long the player has pushed on toward an edge
     private float _runUp;
+    private bool _held;              // a way asked for this frame
     private bool _quick;             // just landed: off again at once, at full speed if asked            // walking up to a block to jump onto it: how long it may still take
     private Vector3 _jumpFrom;       // where the jump began
     private float _jumpYaw;
@@ -227,14 +218,6 @@ public partial class CatController : CharacterBody3D
     }
 
     /// <summary>Down from the edge it stands at, if the floor below is no deeper than it can jump.</summary>
-    /// <summary>A drop ahead it can run down: not too deep, and the floor below clear where it lands.</summary>
-    private bool CanRunDown()
-    {
-        if (Drop(0.07f + Cat.Speed * 0.45f) is not { } down || down > -0.08f || down < -DeepestDown) return false;
-        float landing = 0.12f + Cat.Speed * 0.75f;
-        return Drop(landing) is { } there && Mathf.Abs(there - down) < 0.05f && Drop(landing + 0.15f) is { } past && Mathf.Abs(past - down) < 0.05f;
-    }
-
     private bool TryDown(Vector3 facing)
     {
         if (Drop(0.3f) is not { } down || down > -0.08f || down < -DeepestDown) return false;
@@ -242,7 +225,7 @@ public partial class CatController : CharacterBody3D
         return true;
     }
 
-    private void Begin(Vector3 way, float up, float ahead, float face = -1f, bool onTheRun = false)
+    private void Begin(Vector3 way, float up, float ahead, float face = -1f)
     {
         _jumpFrom = GlobalPosition;
         _jumpYaw = Mathf.Atan2(way.X, way.Z);
@@ -251,8 +234,7 @@ public partial class CatController : CharacterBody3D
         // it would take off from standing.
         float near = face >= 0f ? face - Cat.Face["jumpTakeoff"] * PaperMesh.Cm : ahead - 0.25f;
         float coming = Mathf.Min(Cat.Speed, Mathf.Max(0f, near) * 2f / 0.5f);
-        if (onTheRun) coming = Cat.Speed;
-        Cat.Jump(up, ahead, coming, face, onTheRun);
+        Cat.Jump(up, ahead, coming, face, goOn: _held && up > 0f);
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"JUMP {_time:0.00}s up={up:0.00} ahead={ahead:0.00} coming={coming:0.00} from={GlobalPosition}");
         _rung = -1; // after the landing it takes up whatever gait is asked for
         _spin = 0f;
