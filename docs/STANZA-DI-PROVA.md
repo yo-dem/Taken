@@ -79,14 +79,18 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
 
 - **Su:** vai verso un blocco e premi **Spazio**. Se la faccia del blocco è entro 1 m davanti, più o
   meno di fronte, alta al massimo 1 blocco e sopra c'è spazio, il gatto si mette dritto davanti al
-  blocco e salta: si raccoglie, spinge con le zampe dietro (le davanti si staccano per prime), vola
-  su un arco vero (la gravità), le zampe davanti si allungano verso il bordo e quelle dietro restano
-  distese poi si raccolgono; atterra sulle davanti, le dietro arrivano un attimo dopo, il corpo
+  blocco e salta: si raccoglie e spinge con le zampe dietro (le davanti si staccano per prime). Su
+  un blocco intero (oltre 60 cm) il salto è in due: un primo arco fino a circa metà parete, dove si
+  raddrizza contro il muro con le zampe davanti in alto e quelle dietro appoggiate, si spinge via con
+  le zampe dietro e un secondo arco lo porta oltre il bordo. Su qualcosa di più basso basta un arco
+  solo. Gli archi sono veri (la gravità); in volo le zampe davanti si allungano verso il bordo e
+  quelle dietro si raccolgono; atterra sulle davanti, le dietro arrivano un attimo dopo, il corpo
   ammortizza. Se arrivava di corsa, la velocità si spegne mentre si raccoglie.
 - **Giù:** arrivato al bordo si ferma e non cade. Per saltare giù premi **Spazio**, oppure continua a
   spingere verso il vuoto per quasi un secondo. Salta giù fino a 2,2 m.
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio.
 
-Nel visualizzatore il tasto **B** fa il salto sul posto (senza muoversi, solo corpo e zampe) e la
+Nel visualizzatore il tasto **B** fa il salto sul posto: il gatto resta fermo e sono il blocco
+(trasparente) e il pavimento a muoversi intorno a lui. La
 sezione «Salto sui blocchi» del pannello lo regola. Per provarlo nella stanza senza mani:
 `drive=jump jumplog=1` (su da fermo, giù dal bordo, su al trotto, giù dal fianco).

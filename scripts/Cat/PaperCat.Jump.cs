@@ -4,39 +4,60 @@ namespace Taken.Cat;
 
 /// <summary>
 /// The jump up onto something, or down from it. The cat gathers itself low over its paws, looking
-/// where it is going; the hind legs drive it off, the front paws leaving first; it flies on a true arc
-/// (gravity's own), the front legs reaching for the edge and the hind ones trailing, then tucking; it
-/// lands on the front paws, the hind ones a moment later, and the body gives under the weight. Whoever
-/// carries the cat about reads <see cref="JumpCarry"/>: where the jump has taken it, from where it began.
+/// where it is going; the hind legs drive it off, the front paws leaving first; it flies on true arcs
+/// (gravity's own), and lands on the front paws, the hind ones a moment later, the body giving under the
+/// weight. Onto something high (a whole block) it goes in two: a first jump up the face to about half
+/// its height, where the hind paws meet the wall and kick off it, the front ones reaching up it; then
+/// a second jump over the edge. Whoever carries the cat about reads <see cref="JumpCarry"/>: where the
+/// jump has taken it, from where it began.
 /// </summary>
 public partial class PaperCat
 {
-    // Seconds since the jump began (negative: none); how far up and ahead it goes (cm); the flight's
-    // length (s) and how high it rises over the start (cm); the speed it came in with, run out while
-    // it gathers (cm a second).
-    private float _jumpT = -1f, _jumpUp, _jumpAhead, _jumpFlight, _jumpApex, _jumpComing;
+    // All in cm and seconds. Seconds since the jump began (negative: none); how far up it goes and how far
+    // ahead it lands; the wall's face ahead (negative: none); the speed it came in with, run out while it
+    // gathers.
+    private float _jumpT = -1f, _jumpUp, _jumpAhead, _jumpFace = -1f, _jumpComing;
+    // With a kick off the wall: where the body meets it (up, ahead). The arcs' lengths: up the wall (none
+    // without a kick), the kick, and the last one, to the landing; and how high that one rises.
+    private float _wallUp, _wallAhead, _flight1, _kick, _flight2, _apex;
 
-    private const float JumpGather = 0.34f, JumpPush = 0.16f, JumpLand = 0.42f;
+    private const float JumpGather = 0.34f, JumpPush = 0.16f, JumpLand = 0.42f, JumpKick = 0.14f;
     private const float Gravity = 980f; // cm a second, a second
 
     /// <summary>A jump under way.</summary>
     public bool Jumping => _jumpT >= 0f;
 
-    private float JumpLength => JumpGather + JumpPush + _jumpFlight + JumpLand;
+    /// <summary>The jump going on, for showing what it jumps onto: how far up, and the face ahead (metres; negative: none).</summary>
+    public (float Up, float Face) JumpGoal => (_jumpUp * PaperMesh.Cm, _jumpFace * PaperMesh.Cm);
+
+    /// <summary>A kick off the wall on the way up.</summary>
+    private bool Kicks => _kick > 0f;
+
+    private float Before => JumpGather + JumpPush;
+    private float JumpLength => Before + _flight1 + _kick + _flight2 + JumpLand;
 
     /// <summary>
     /// Jumps up onto something (positive <paramref name="up"/>) or down from it (negative), metres,
-    /// landing <paramref name="ahead"/> metres on. <paramref name="coming"/>: the speed it is going at
-    /// (metres a second), run out while it gathers, before the flight's own distance.
+    /// landing <paramref name="ahead"/> metres on. <paramref name="face"/>: how far ahead the face of
+    /// what it jumps onto is (metres; negative: no face, as jumping down). <paramref name="coming"/>:
+    /// the speed it is going at (metres a second), run out while it gathers.
     /// </summary>
-    public void Jump(float up, float ahead, float coming = 0f)
+    public void Jump(float up, float ahead, float coming = 0f, float face = -1f)
     {
         _jumpUp = up / PaperMesh.Cm;
         _jumpComing = coming / PaperMesh.Cm;
-        _jumpAhead = ahead / PaperMesh.Cm - Slide;
-        // Up: it clears the edge with room to spare; down: a little hop out, then the fall.
-        _jumpApex = Mathf.Max(0f, _jumpUp) + (_jumpUp > 0f ? Face["jumpClear"] : 5f);
-        _jumpFlight = Mathf.Sqrt(2f * _jumpApex / Gravity) + Mathf.Sqrt(2f * (_jumpApex - _jumpUp) / Gravity);
+        _jumpAhead = ahead / PaperMesh.Cm;
+        _jumpFace = face < 0f ? -1f : face / PaperMesh.Cm;
+
+        // High up, against a face: up the wall first, a kick off it, then over the edge.
+        bool kick = _jumpFace >= 0f && _jumpUp > 60f;
+        _wallUp = kick ? _jumpUp * Face["jumpWallHeight"] : 0f;
+        _wallAhead = kick ? Mathf.Max(Slide, _jumpFace - Face["jumpWallGap"]) : Slide;
+        _flight1 = kick ? Mathf.Sqrt(2f * _wallUp / Gravity) : 0f; // it meets the wall at the top of the arc
+        _kick = kick ? JumpKick : 0f;
+        // The last arc: up, it clears the edge with room to spare; down, a little hop out, then the fall.
+        _apex = Mathf.Max(_wallUp, _jumpUp) + (_jumpUp > 0f ? Face["jumpClear"] : 5f);
+        _flight2 = Mathf.Sqrt(2f * (_apex - _wallUp) / Gravity) + Mathf.Sqrt(2f * (_apex - _jumpUp) / Gravity);
         _jumpT = 0f;
 
         // Whatever it was doing stops; the body eases from where it is into the gathering.
@@ -58,27 +79,39 @@ public partial class PaperCat
     }
 
     /// <summary>How far it slides on while gathering, coming in at speed (cm).</summary>
-    private float Slide => _jumpComing * (JumpGather + JumpPush) * 0.5f;
+    private float Slide => _jumpComing * Before * 0.5f;
 
     /// <summary>Where the jump has carried the cat from where it began (metres, its own axes: up, ahead).</summary>
-    public Vector3 JumpCarry
+    public Vector3 JumpCarry => Jumping ? CarryAt(_jumpT) * PaperMesh.Cm : Vector3.Zero;
+
+    /// <summary>Where the jump has carried it at a moment (cm, up and ahead).</summary>
+    private Vector3 CarryAt(float t)
     {
-        get
+        if (t < Before)
         {
-            if (!Jumping) return Vector3.Zero;
-            float before = JumpGather + JumpPush;
-            if (_jumpT < before)
-            {
-                // Running out the speed it came in with, slower and slower.
-                float t = _jumpT;
-                return new Vector3(0f, 0f, _jumpComing * (t - t * t / (2f * before))) * PaperMesh.Cm;
-            }
-            float f = Mathf.Min(_jumpT - before, _jumpFlight);
-            float rise = Mathf.Sqrt(2f * Gravity * _jumpApex);
-            float y = rise * f - Gravity * f * f * 0.5f;
-            if (f >= _jumpFlight) y = _jumpUp;
-            return new Vector3(0f, y, Slide + _jumpAhead * f / _jumpFlight) * PaperMesh.Cm;
+            // Running out the speed it came in with, slower and slower.
+            return new Vector3(0f, 0f, _jumpComing * (t - t * t / (2f * Before)));
         }
+        t -= Before;
+        if (t < _flight1)
+        {
+            // Up the wall: rising to the top of the arc just as it meets it.
+            float rise = Mathf.Sqrt(2f * Gravity * _wallUp);
+            float near = 1f - (1f - t / _flight1) * (1f - t / _flight1); // it closes on the wall early, and eases in
+            return new Vector3(0f, rise * t - Gravity * t * t * 0.5f, Slide + (_wallAhead - Slide) * near);
+        }
+        t -= _flight1;
+        if (t < _kick)
+        {
+            // Against the wall: it gives a little into its legs, then drives off.
+            float press = Mathf.Sin(Mathf.Pi * t / _kick);
+            return new Vector3(0f, _wallUp - 1f * press, _wallAhead);
+        }
+        t -= _kick;
+        float f = Mathf.Min(t, _flight2);
+        float up = Mathf.Sqrt(2f * Gravity * (_apex - _wallUp));
+        float y = f >= _flight2 ? _jumpUp : _wallUp + up * f - Gravity * f * f * 0.5f;
+        return new Vector3(0f, y, _wallAhead + (_jumpAhead - _wallAhead) * f / _flight2);
     }
 
     /// <summary>For checking: holds the jump at this many seconds from its start.</summary>
@@ -99,19 +132,22 @@ public partial class PaperCat
         ReadPaws(_standPaws); // where the paws stand, under the body however it moves
         bool rising = _jumpUp > 0f;
         float t = _jumpT;
+        var carried = CarryAt(t);
         float crouch = Face["jumpCrouch"] * (rising ? 1f : 0.6f);
-        float noseUp = rising ? -Face["jumpNoseUp"] : 12f;   // the body at takeoff (negative: front up)
-        float noseLand = rising ? 6f : 16f;                   // and coming down to land (front down)
+        float wallPitch = -Face["jumpWallPitch"];
+        float noseUp = !rising ? 12f : Kicks ? wallPitch * 0.7f : -Face["jumpNoseUp"]; // at takeoff (negative: front up)
+        float noseLand = rising ? 6f : 16f;                                               // coming down to land
         float gatherPitch = rising ? -7f : 8f, look = rising ? -16f : 18f;
-        float reach = Face["jumpReach"], trail = Face["jumpTrail"];
+        float reach = Face["jumpReach"], trail = Face["jumpTrail"], tuck = Face["jumpTuck"];
 
-        // The paws: on the floor where the cat stands (share 0), or carried with the body as it tilts
-        // and rises (share 1), drawn up under it and reaching (cm, the body's own axes); the hind paws
-        // also come down a moment after the front ones (cm, up).
+        // Each paw goes to a mix of places: carried with the body as it tilts and rises (offsets in the
+        // body's own axes, cm), set on the wall, set on its place on the landing, or left where it stands.
         float high, pitch, gaze, frontTilt = 0f, hindTilt = 0f, arc = 0f;
-        float frontShare = 0f, hindShare = 0f, hindLate = 0f;
+        float frontBody = 0f, hindBody = 0f, frontWall = 0f, hindWall = 0f, hindLate = 0f, landing = 0f, landingHind = 0f;
         Vector3 front = Vector3.Zero, hind = Vector3.Zero;
         var pushed = new Vector3(0f, 2.5f, 1f); // the front paws as the hind legs start to push
+        var onWall = new Vector3(0f, tuck * 0.5f, reach);
+        float flightFrom = Before + _flight1 + _kick;
         if (t < JumpGather)
         {
             // Gathering: low over the paws, the rump lowest, looking where it is going.
@@ -120,7 +156,7 @@ public partial class PaperCat
             pitch = gatherPitch * u;
             gaze = look * u;
         }
-        else if (t < JumpGather + JumpPush)
+        else if (t < Before)
         {
             // The push: the front paws leave first, the hind legs drive the body up, faster and
             // faster, the nose coming up; the hind paws roll onto their toes.
@@ -128,32 +164,71 @@ public partial class PaperCat
             high = Mathf.Lerp(-crouch, 1.5f, u * u);
             pitch = Mathf.Lerp(gatherPitch, noseUp, Mathf.SmoothStep(0f, 1f, u));
             gaze = look;
-            frontShare = Mathf.SmoothStep(0f, 1f, u);
+            frontBody = Mathf.SmoothStep(0f, 1f, u);
             front = pushed;
             hindTilt = 35f * u;
             frontTilt = -10f * u;
         }
-        else if (t < JumpGather + JumpPush + _jumpFlight)
+        else if (t < Before + _flight1)
         {
-            // Flying: nose up to nose down; the front legs reach out for where they will land, the
-            // hind ones stretch back after the push, then draw up under the body for the landing.
-            float s = (t - JumpGather - JumpPush) / _jumpFlight;
+            // Up the wall: the body rears up to face it, the front legs reach up it, the hind ones
+            // trail after the push and swing in under the body to meet it.
+            float s = (t - Before) / _flight1;
+            arc = Mathf.Sin(Mathf.Pi * 0.5f * s);
+            high = 1.5f * (1f - s);
+            pitch = Mathf.Lerp(noseUp, wallPitch, Mathf.SmoothStep(0f, 1f, s));
+            gaze = look;
+            frontBody = 1f;
+            front = pushed.Lerp(onWall, Mathf.SmoothStep(0f, 1f, s));
+            frontWall = Mathf.SmoothStep(0.7f, 1f, s);
+            hindBody = 1f;
+            hind = new Vector3(0f, tuck * arc, -trail * 0.3f * Mathf.Sin(Mathf.Pi * s));
+            hindWall = Mathf.SmoothStep(0.65f, 1f, s);
+            hindTilt = 35f * (1f - Mathf.SmoothStep(0f, 0.4f, s));
+            frontTilt = -10f;
+        }
+        else if (t < flightFrom)
+        {
+            // The kick: the hind paws on the wall, the legs giving and then driving the body up off it.
+            float k = (t - Before - _flight1) / _kick;
+            high = -1.5f * Mathf.Sin(Mathf.Pi * k);
+            pitch = wallPitch;
+            gaze = look;
+            frontBody = 1f;
+            front = onWall;
+            frontWall = 1f;
+            hindBody = 1f;
+            hindWall = 1f;
+            frontTilt = -10f;
+            hindTilt = 20f * k; // onto the toes as it drives off
+        }
+        else if (t < flightFrom + _flight2)
+        {
+            // Flying: the body comes round from the wall (or from the takeoff) to nose down for the
+            // landing; the front legs reach for where they will land, the hind ones stretch back after
+            // the push, then draw up under the body.
+            float s = (t - flightFrom) / _flight2;
             arc = Mathf.Sin(Mathf.Pi * s);
             high = 1.5f * (1f - s);
-            pitch = Mathf.Lerp(noseUp, noseLand, Mathf.SmoothStep(0f, 1f, s));
+            float from = Kicks ? wallPitch : noseUp;
+            pitch = Mathf.Lerp(from, noseLand, Mathf.SmoothStep(0f, Kicks ? 0.8f : 1f, s));
             gaze = look * (1f - s);
-            frontShare = 1f - Mathf.SmoothStep(0.7f, 1f, s);
-            hindShare = 1f - Mathf.SmoothStep(0.8f, 1f, s);
-            front = pushed * (1f - s) + new Vector3(0f, Face["jumpTuck"] * arc, reach * arc);
-            hind = new Vector3(0f, Face["jumpTuck"] * arc, -trail * Mathf.Sin(Mathf.Pi * Mathf.Sqrt(s)) * (1f - s));
+            frontBody = 1f;
+            front = (Kicks ? onWall : pushed) * (1f - s) + new Vector3(0f, tuck * arc, reach * arc);
+            frontWall = Kicks ? 1f - Mathf.SmoothStep(0f, 0.25f, s) : 0f;
+            hindBody = 1f;
+            hind = new Vector3(0f, tuck * arc, -trail * Mathf.Sin(Mathf.Pi * Mathf.Sqrt(s)) * (1f - s));
+            hindWall = Kicks ? 1f - Mathf.SmoothStep(0f, 0.2f, s) : 0f;
+            landing = Mathf.SmoothStep(0.78f, 1f, s);
+            landingHind = Mathf.SmoothStep(0.85f, 1f, s);
             hindLate = 1.5f * Mathf.SmoothStep(0.6f, 1f, s);
-            hindTilt = 35f * (1f - Mathf.SmoothStep(0f, 0.4f, s));
+            hindTilt = (Kicks ? 20f : 35f) * (1f - Mathf.SmoothStep(0f, 0.4f, s));
             frontTilt = -10f + 10f * Mathf.SmoothStep(0.6f, 1f, s);
         }
         else
         {
             // Landed: the front paws first, the hind ones a moment later; the body gives and settles.
-            float r = (t - JumpGather - JumpPush - _jumpFlight) / JumpLand;
+            float r = (t - flightFrom - _flight2) / JumpLand;
             float give = Mathf.Sin(Mathf.Pi * Mathf.Min(1f, r * 1.2f));
             high = -Face["jumpLand"] * give;
             pitch = noseLand * (1f - Mathf.SmoothStep(0f, 1f, r));
@@ -177,16 +252,30 @@ public partial class PaperCat
             _skeleton.SetBonePoseRotation(b, _skeleton.GetBonePoseRotation(b) * Euler(-lower[i] * arc - (i == 0 ? pitch * 0.6f : 0f), 0f, 0f));
         }
 
+        // Places fixed in the world, as seen from where the jump has now carried the cat (cm): the
+        // hind paws on the wall, the front ones higher up it, and the landing.
+        var wallFoot = new Vector3(0f, _wallUp + Face["jumpWallFoot"], _jumpFace) - carried;
+        var wallHand = new Vector3(0f, _wallUp + Face["jumpWallFoot"] + 8f, _jumpFace - 0.6f) - carried;
+        var landed = new Vector3(0f, _jumpUp, _jumpAhead) - carried;
         var turned = carry.Basis.GetRotationQuaternion();
+        var upright = Euler(wallPitch, 0f, 0f); // a paw against the wall
         for (int i = 0; i < 4; i++)
         {
             bool isFront = i is 1 or 3;
             var (at, turn) = _standPaws[i];
-            float share = isFront ? frontShare : hindShare;
             var offset = (isFront ? front : hind) * PaperMesh.Cm;
-            var carried = carry * at + carry.Basis * offset;
-            var target = at.Lerp(carried, share) + Vector3.Up * (isFront ? 0f : hindLate) * PaperMesh.Cm;
-            var facing = turn.Slerp(turned * turn, share);
+            float body = isFront ? frontBody : hindBody;
+            var target = at.Lerp(carry * at + carry.Basis * offset, body);
+            var facing = turn.Slerp(turned * turn, body);
+            float wall = isFront ? frontWall : hindWall;
+            if (wall > 0f)
+            {
+                var on = new Vector3(at.X, 0f, 0f) + (isFront ? wallHand : wallFoot) * PaperMesh.Cm;
+                target = target.Lerp(on, wall);
+                facing = facing.Slerp(upright * turn, wall);
+            }
+            if (landing > 0f) target = target.Lerp(at + landed * PaperMesh.Cm, isFront ? landing : landingHind);
+            target += Vector3.Up * (isFront ? 0f : hindLate) * PaperMesh.Cm;
             PlacePaw(i, target, Euler(isFront ? frontTilt : hindTilt, 0f, 0f) * facing, steady: true);
         }
     }

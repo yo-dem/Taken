@@ -35,6 +35,7 @@ public partial class CatViewer : Node3D
     private OrbitCamera _camera = null!;
     private bool _closeUp;
     private MeshInstance3D _floor = null!;
+    private MeshInstance3D _block = null!;
     private ShaderMaterial _tiles = null!;
 
     private const string TilesCode = """
@@ -96,6 +97,20 @@ public partial class CatViewer : Node3D
         };
         AddChild(_floor);
 
+        // The block jumped onto, shown while the cat jumps (the cat stays put: the block and the floor move).
+        _block = new MeshInstance3D
+        {
+            Name = "Block",
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.55f, 0.55f, 0.58f, 0.55f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Roughness = 1f,
+            },
+            Visible = false,
+        };
+        AddChild(_block);
+
         var camera = new OrbitCamera
         {
             Yaw = Mathf.DegToRad(Shot.Number("yaw", 35f)),
@@ -129,7 +144,8 @@ public partial class CatViewer : Node3D
     /// <summary>For checking: the jump held at a moment (seconds from its start).</summary>
     private void HoldJumpAt()
     {
-        _cat.Jump(Shot.Number("jumpup", 1f), 0.8f);
+        float up = Shot.Number("jumpup", 1f);
+        _cat.Jump(up, up > 0f ? 0.8f : 0.3f, 0f, up > 0f ? 0.7f : -1f);
         _cat.HoldJump = Shot.Number("jumpat", 0f);
     }
 
@@ -227,11 +243,23 @@ public partial class CatViewer : Node3D
     }
 
     /// <summary>A slider of the leap moved: the cat runs, and leaps again and again while the sliders move.</summary>
+    /// <summary>While the cat jumps up onto a block: the block, and the floor, where the jump has them.</summary>
+    private void ShowBlock()
+    {
+        var (up, face) = _cat.JumpGoal;
+        var carry = _cat.JumpCarry;
+        _floor.Position = new Vector3(0f, _cat.Jumping ? -carry.Y : 0f, 0f);
+        _block.Visible = _cat.Jumping && up > 0f && face >= 0f;
+        if (!_block.Visible) return;
+        _block.Mesh = new BoxMesh { Size = new Vector3(0.3f, up, 0.6f) };
+        _block.Position = new Vector3(0f, up * 0.5f - carry.Y, face + 0.3f - carry.Z);
+    }
+
     /// <summary>A jump up onto a block one block high, in place: the cat stays where it is, only its body and legs move.</summary>
     private void JumpInPlace()
     {
         _pose = 0;
-        _cat.Jump(1f, 0.8f);
+        _cat.Jump(1f, 0.8f, 0f, 0.7f);
         ShowKeys();
     }
 
@@ -303,6 +331,7 @@ public partial class CatViewer : Node3D
     {
         _jumpTuning = Mathf.Max(0f, _jumpTuning - (float)delta);
         if (_jumpTuning > 0f && !_cat.Jumping) JumpInPlace();
+        ShowBlock();
         _tiles.SetShaderParameter("travelled", _cat.Travelled * 0.01f % 0.08f);
         if (_playing && !_cat.Gesturing)
         {

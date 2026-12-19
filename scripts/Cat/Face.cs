@@ -118,6 +118,10 @@ public sealed class Face
         new("jumpTrail", "Zampe dietro: si allungano indietro (cm)", 0f, 6f, 3f, Jump: true),
         new("jumpTuck", "Zampe raccolte in volo (cm)", 0f, 5f, 2.5f, Jump: true),
         new("jumpLand", "Atterraggio: quanto ammortizza (cm)", 0f, 4f, 2.2f, Jump: true),
+        new("jumpWallHeight", "Blocco alto: il primo salto arriva a (parte del blocco)", 0.25f, 0.7f, 0.42f, Jump: true),
+        new("jumpWallPitch", "Contro la parete: corpo in su (gradi)", 30f, 90f, 70f, Jump: true),
+        new("jumpWallGap", "Contro la parete: distanza (cm)", 0f, 10f, 4f, Jump: true),
+        new("jumpWallFoot", "Contro la parete: zampe dietro più in alto (cm)", -4f, 10f, 4f, Jump: true),
 
         new("trotRate", "Passi al secondo (cicli)", 1.5f, 3.5f, 2.47f, Trot: true),
         new("trotDuty", "Tempo a terra di ogni zampa", 0.3f, 0.65f, 0.3f, Trot: true),

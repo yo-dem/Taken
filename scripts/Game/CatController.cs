@@ -179,7 +179,7 @@ public partial class CatController : CharacterBody3D
         if (up < 0.08f || up > HighestUp) return false;
         var landing = over + Vector3.Up * (up + 0.02f);
         if (Ray(landing, landing + Vector3.Up * 0.22f).Count > 0) return false; // no room on top
-        Begin(way, up, distance + 0.1f);
+        Begin(way, up, distance + 0.1f, distance);
         return true;
     }
 
@@ -191,13 +191,13 @@ public partial class CatController : CharacterBody3D
         return true;
     }
 
-    private void Begin(Vector3 way, float up, float ahead)
+    private void Begin(Vector3 way, float up, float ahead, float face = -1f)
     {
         _jumpFrom = GlobalPosition;
         _jumpYaw = Mathf.Atan2(way.X, way.Z);
         Idle.Wake();
         float coming = Mathf.Min(Cat.Speed, Mathf.Max(0f, ahead - 0.25f) * 2f / 0.5f);
-        Cat.Jump(up, ahead, coming);
+        Cat.Jump(up, ahead, coming, face);
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"JUMP {_time:0.00}s up={up:0.00} ahead={ahead:0.00} coming={coming:0.00} from={GlobalPosition}");
         _rung = -1; // after the landing it takes up whatever gait is asked for
         _spin = 0f;
