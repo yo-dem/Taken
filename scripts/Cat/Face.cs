@@ -116,7 +116,7 @@ public sealed class Face
         new("jumpReach", "Zampe davanti: si allungano verso il bordo (cm)", 0f, 6f, 2.5f, Jump: true),
         new("jumpTrail", "Zampe dietro: si allungano indietro (cm)", 0f, 6f, 3f, Jump: true),
         new("jumpTuck", "Zampe raccolte in volo (cm)", 0f, 5f, 2.5f, Jump: true),
-        new("jumpLand", "Atterraggio: quanto ammortizza (cm)", 0f, 4f, 2.2f, Jump: true),
+        new("jumpLand", "Atterraggio: quanto ammortizza (cm)", 0f, 4f, 0.64f, Jump: true),
         new("jumpTakeoff", "Stacco da fermo: distanza dal muro (cm)", 10f, 50f, 22f, Jump: true),
         new("jumpHang", "Arriva a pelo: corpo sotto il bordo in cima al salto (cm)", 0f, 20f, 12.1f, Jump: true),
         new("jumpHangGap", "Arriva a pelo: corpo dalla parete (cm)", 0f, 8f, 2f, Jump: true),
