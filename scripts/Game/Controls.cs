@@ -17,6 +17,7 @@ public static class Controls
     {
         if (InputMap.HasAction(Forward)) return;
         Keys(Forward, Key.W, Key.Up);
+        InputMap.ActionAddEvent(Forward, new InputEventMouseButton { ButtonIndex = MouseButton.Right }); // holding it runs ahead
         Keys(Back, Key.S, Key.Down);
         Keys(Left, Key.A, Key.Left);
         Keys(Right, Key.D, Key.Right);

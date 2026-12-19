@@ -6,7 +6,7 @@ namespace Taken.Game;
 /// <summary>
 /// The kitten as the player moves it. The stick (or the keys) says which way and how fast; the cat
 /// picks the gait, and the body is carried over the floor at exactly the speed its paws push it,
-/// so a planted paw never slides. Keys: run; Shift walks, Ctrl trots. Stick: a little walks, more
+/// so a planted paw never slides. Keys (or the right mouse button, ahead): run; Shift walks, Ctrl trots. Stick: a little walks, more
 /// trots, all the way runs (the right shoulder walks). Space (A) leaps, while running.
 /// The head looks where the player looks, or where the cat is steered; standing, if the player
 /// looks far round, the cat turns its whole body that way with a few steps.

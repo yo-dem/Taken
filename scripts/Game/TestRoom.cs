@@ -82,7 +82,7 @@ public partial class TestRoom : Node3D
         var hud = new CanvasLayer();
         _hint = new Label
         {
-            Text = "WASD / levetta: corre    Shift: cammina    Ctrl: trotta    Spazio (A): salta mentre corre\n"
+            Text = "WASD, tasto destro / levetta: corre    Shift: cammina    Ctrl: trotta    Spazio (A): salta mentre corre\n"
                 + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),

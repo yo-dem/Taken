@@ -9,6 +9,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | Tastiera e mouse | Gamepad | Cosa fa |
 |---|---|---|
 | WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
+| tasto destro del mouse | | corre avanti, come W |
 | + Shift | levetta spinta poco, o dorsale destro | cammina |
 | + Ctrl | levetta spinta a metà | trotta |
 | Spazio | A | salta, solo mentre corre |
