@@ -102,7 +102,7 @@ public partial class TestRoom : Node3D
 
     // Walks off, runs, leaps, runs a curve, trots, goes round in circles, stops; then the camera
     // looks a little aside and far round: the head follows it, the body stays. Then it is left alone
-    // for most of a minute (the idle: looks round, shakes its head, stretches, sits, licks) and woken.
+    // for a minute and a half (the idle: looks round, stretches, sits, washes, curls up and sleeps) and woken.
     private (Vector2, int, bool) Drive(float t)
     {
         if (t > 22f) _view.Yaw = Mathf.Pi + Mathf.DegToRad(t switch { < 24f => 0f, < 26f => (t - 24f) * 30f, < 29f => 60f + (t - 26f) * 30f, _ => 150f });
@@ -115,8 +115,8 @@ public partial class TestRoom : Node3D
             < 12f => (new Vector2(0.7f, 0.7f).Normalized(), 2, false),
             < 17f => (new Vector2(Mathf.Sin(t * 1.2f), Mathf.Cos(t * 1.2f)), 1, false), // round and round, walking
             < 22f => (new Vector2(Mathf.Sin(t * 1.5f), Mathf.Cos(t * 1.5f)), 3, false), // and running
-            < 75f => (Vector2.Zero, 0, false), // left alone: the idle
-            < 78f => (new Vector2(0f, 1f), 3, false), // woken up, off it runs
+            < 115f => (Vector2.Zero, 0, false), // left alone: the idle, down to sleep
+            < 118f => (new Vector2(0f, 1f), 3, false), // woken up, off it runs
             _ => (Vector2.Zero, 0, false),
         };
     }

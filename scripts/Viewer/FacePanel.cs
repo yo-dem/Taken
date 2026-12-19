@@ -45,15 +45,20 @@ public partial class FacePanel : PanelContainer
         list.AddChild(Reset("Valori iniziali della leccata", s => s.Lick));
         Section(list, "Posa seduta", s => s.Pose);
         list.AddChild(Reset("Valori iniziali della posa", s => s.Pose));
-        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run);
+        Section(list, "Acciambellato  (lo mostra mentre dorme)", s => s.Curl);
+        list.AddChild(Reset("Valori iniziali dell'acciambellato", s => s.Curl));
+        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
-        list.AddChild(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run));
+        list.AddChild(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl));
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
     }
 
     /// <summary>Called when a slider of the sitting pose moves, for the viewer to show that pose.</summary>
     public System.Action? PoseEdited;
+
+    /// <summary>A setting of the curled-up pose moved.</summary>
+    public System.Action? CurlEdited;
 
     /// <summary>Called when a slider of the trot moves, for the viewer to make the cat trot.</summary>
     public System.Action? TrotEdited;
@@ -91,6 +96,7 @@ public partial class FacePanel : PanelContainer
                 _cat.Face[setting.Key] = (float)value;
                 _cat.Face.Save();
                 if (setting.Pose) PoseEdited?.Invoke();
+                else if (setting.Curl) CurlEdited?.Invoke();
                 else if (setting.Trot) TrotEdited?.Invoke(); // the cat reads it every frame
                 else if (setting.Run) RunEdited?.Invoke();
                 else if (setting.Lick) LickEdited?.Invoke();
@@ -116,6 +122,7 @@ public partial class FacePanel : PanelContainer
             _cat.Face.Reset(which);
             var first = System.Array.Find(Face.Settings, s => which(s));
             if (first.Pose) PoseEdited?.Invoke();
+            else if (first.Curl) CurlEdited?.Invoke();
             else if (first.Trot) TrotEdited?.Invoke();
             else if (first.Run) RunEdited?.Invoke();
             else if (first.Lick) LickEdited?.Invoke();

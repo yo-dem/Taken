@@ -29,7 +29,7 @@ dotnet build                                        # compile the C#
 ```
 
 Checking the cat (`scripts/Viewer/CatViewer.cs`), after `<godot_console> --path . res://scenes/cat_viewer.tscn --`: `shot=<png>`
-saves a frame and quits, `pose=1..9` (standing, sitting, walk, trot, run, stretch, lick, look around, head shake; J leaps while running), `strip=8` puts moments of
+saves a frame and quits, `pose=1..11` (standing, sitting, walk, trot, run, stretch, lick, look around, head shake, wash, asleep curled up; keys 1-9, 0, Z; J leaps while running), `strip=8` puts moments of
 one step cycle in one picture (add `still=1`), `gaits=1` / `gestures=1` print how well the paws keep to the floor.
 Also run without `strip`/`gaits`, with the cycle running freely: some errors only show there.
 The room (`scripts/Game/TestRoom.cs`): `shot=<png> frames=<n>` as above, `drive=1` moves the cat by a

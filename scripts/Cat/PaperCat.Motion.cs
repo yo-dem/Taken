@@ -141,13 +141,16 @@ public partial class PaperCat
         var extra = new Quaternion[n];
         for (int i = 0; i < n; i++) extra[i] = Quaternion.Identity;
         float blink = 0f;
+        // Asleep once curled up: the eyes close slowly, and open again as it gets up.
+        bool curled = _pose == CatPose.Curled && _blend >= 1f;
+        _sleep = curled ? Mathf.Min(1f, _sleep + dt / 2.5f) : Mathf.Max(0f, _sleep - dt / 0.4f);
         if (Idle)
         {
             Breathe(extra);
-            Glance(extra, dt);
+            if (_sleep <= 0f) Glance(extra, dt);
             Tail(extra);
             Ears(extra);
-            blink = Blink();
+            blink = Mathf.Max(Blink(), Mathf.SmoothStep(0f, 1f, _sleep));
         }
         blink = Mathf.Max(blink, _gestureShut);
         Look(extra, dt);
@@ -190,8 +193,19 @@ public partial class PaperCat
     private void Add(Quaternion[] extra, string bone, Quaternion turn) => extra[B(bone)] *= turn;
 
     /// <summary>A slow breath: the chest rises and falls a little, the head with it; the legs stay put.</summary>
+    private float _sleep, _sleepBreath; // how far asleep (0 to 1); the slow breath's own clock
+
     private void Breathe(Quaternion[] extra)
     {
+        if (_pose == CatPose.Curled)
+        {
+            // Asleep: slower and deeper, the whole flank rising and falling.
+            _sleepBreath += (float)GetProcessDeltaTime() * Mathf.Lerp(0.42f, 0.24f, _sleep);
+            float s = Mathf.Sin(_sleepBreath * Mathf.Tau);
+            Add(extra, "spine", Euler(-1.4f * s, 0f, 0.8f * s));
+            Add(extra, "neck", Euler(1.0f * s, 0f, 0f));
+            return;
+        }
         float b = Mathf.Sin(_time * Mathf.Tau * 0.42f) * (1f - _gait.Going);
         Add(extra, "spine", Euler(-0.9f * b, 0f, 0f));
         Add(extra, "neck", Euler(0.9f * b, 0f, 0f));
@@ -219,7 +233,7 @@ public partial class PaperCat
     /// </summary>
     private void Tail(Quaternion[] extra)
     {
-        bool sitting = _pose == CatPose.Sitting;
+        bool sitting = _pose == CatPose.Sitting || _pose == CatPose.Curled; // lying, the tail lies still too
         float[] sway = sitting ? [0f, 0f, 2.5f, 5f] : [2.5f, 4.5f, 6.5f, 9f];
         float speed = sitting ? 0.22f : 0.33f;
         if (_time >= _nextFlick)

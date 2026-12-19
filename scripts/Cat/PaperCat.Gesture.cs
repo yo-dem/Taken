@@ -72,7 +72,12 @@ public partial class PaperCat
     }
 
     /// <summary>A gesture as it is now: the lick is read from its sliders, the others are fixed.</summary>
-    private Gesture Now(Gesture g) => ReferenceEquals(g, Gesture.Lick) ? Gesture.LickOf(Face) : g;
+    private Gesture Now(Gesture g) =>
+        ReferenceEquals(g, Gesture.Lick) ? Gesture.LickOf(Face)
+        : ReferenceEquals(g, Gesture.LickLeft) ? Gesture.LickOf(Face, left: true)
+        : ReferenceEquals(g, Gesture.Wash) ? Gesture.WashOf(Face)
+        : ReferenceEquals(g, Gesture.WashLeft) ? Gesture.WashOf(Face, left: true)
+        : g;
 
     private float _tuning;
 
@@ -116,7 +121,7 @@ public partial class PaperCat
         // Its own stroke, up and down along the face, a little behind the head's: tongue on paw.
         float rubbing = g.Stroke > 0f ? k.Lick / g.Stroke : 0f;
         float rub = g.PawRub * rubbing * Mathf.Sin(t * Mathf.Tau * g.LickRate - Mathf.DegToRad(g.PawShift));
-        var atMouth = head * ((mouth - HeadRest + g.MouthHold + new Vector3(0f, rub, 0f)) * PaperMesh.Cm);
+        var atMouth = head * ((mouth - HeadRest + g.MouthHold + k.Rub + new Vector3(0f, rub, 0f)) * PaperMesh.Cm);
 
         for (int i = 0; i < 4; i++)
         {

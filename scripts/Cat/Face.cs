@@ -15,7 +15,8 @@ public sealed class Face
     /// <summary>One slider. <c>Body</c>: it shapes the sculpted body, which takes a moment to rebuild.
     /// <c>Pose</c>: it bends the sitting pose. <c>Trot</c>: it shapes the trot, live.</summary>
     public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default,
-        bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false, bool Leap = false, bool Run = false);
+        bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false, bool Leap = false, bool Run = false,
+        bool Curl = false);
 
     public static readonly Setting[] Settings =
     [
@@ -90,6 +91,17 @@ public sealed class Face
         new("sitTailForward", "Coda: attacco in avanti", -1f, 2f, 0f, Pose: true),
         new("sitTailCurl", "Coda: quanto gira intorno", 0f, 1.4f, 1f, Pose: true),
         new("sitTailTip", "Coda: punta sollevata", 0f, 70f, 0f, Pose: true),
+        new("curlDown", "Corpo: quanto si abbassa (cm)", 1.5f, 4f, 2.4f, Curl: true),
+        new("curlRump", "Sedere: girato (gradi)", -60f, 20f, -30f, Curl: true),
+        new("curlBody", "Petto: si curva verso il sedere (gradi)", 0f, 90f, 50f, Curl: true),
+        new("curlRoll", "Corpo: sdraiato sul fianco (gradi)", -10f, 40f, 5f, Curl: true),
+        new("curlNeckDown", "Collo: giù (gradi)", 0f, 100f, 66f, Curl: true),
+        new("curlNeckTurn", "Collo: girato (gradi)", -20f, 80f, 42f, Curl: true),
+        new("curlHeadLift", "Testa: muso alzato (gradi)", -30f, 60f, 22f, Curl: true),
+        new("curlHeadTurn", "Testa: girata (gradi)", -30f, 90f, 40f, Curl: true),
+        new("curlHeadTilt", "Testa: inclinata (gradi)", -40f, 60f, 22f, Curl: true),
+        new("curlTailWrap", "Coda: quanto avvolge (volte)", 0f, 1.6f, 1f, Curl: true),
+        new("curlTailDown", "Coda: quanto scende a terra (volte)", 0f, 1.6f, 1f, Curl: true),
 
         new("trotRate", "Passi al secondo (cicli)", 1.5f, 3.5f, 2.47f, Trot: true),
         new("trotDuty", "Tempo a terra di ogni zampa", 0.3f, 0.65f, 0.3f, Trot: true),

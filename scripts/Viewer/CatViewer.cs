@@ -25,6 +25,8 @@ public partial class CatViewer : Node3D
         ("Si lecca", CatPose.Sitting, null, Gesture.Lick),
         ("Si guarda intorno", CatPose.Standing, null, Gesture.LookAround),
         ("Si scrolla", CatPose.Standing, null, Gesture.Shake),
+        ("Si lava", CatPose.Sitting, null, Gesture.Wash),
+        ("Dorme", CatPose.Curled, null, null),
     ];
 
     private int _pose;
@@ -113,7 +115,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
@@ -175,7 +177,7 @@ public partial class CatViewer : Node3D
                 _cat.Leap();
                 return;
             }
-            int n = (int)key.Keycode - (int)Key.Key1;
+            int n = key.Keycode switch { Key.Key0 => 9, Key.Z => 10, _ => (int)key.Keycode - (int)Key.Key1 }; // 1 to 9, 0, Z
             if (n >= 0 && n < Actions.Length && !(Actions[n].Gesture is not null && _cat.Gesturing))
             {
                 _pose = n;
@@ -220,6 +222,18 @@ public partial class CatViewer : Node3D
     }
 
     /// <summary>A slider of the sitting pose moved: sit down if not sitting, else follow it at once.</summary>
+    private void EditCurled()
+    {
+        int curled = System.Array.FindIndex(Actions, a => a.Pose == CatPose.Curled);
+        if (_pose == curled)
+        {
+            _cat.RefreshPose();
+            return;
+        }
+        _pose = curled;
+        ShowPose();
+    }
+
     private void EditSitting()
     {
         int sitting = System.Array.FindIndex(Actions, a => a.Pose == CatPose.Sitting);
@@ -266,7 +280,8 @@ public partial class CatViewer : Node3D
         for (int i = 0; i < Actions.Length; i++)
         {
             if (i > 0) keys.Append("     ");
-            keys.Append(i == _pose ? $"[{i + 1}  {Actions[i].Name}]" : $"{i + 1}  {Actions[i].Name}");
+            string label = i switch { < 9 => $"{i + 1}", 9 => "0", _ => "Z" };
+            keys.Append(i == _pose ? $"[{label}  {Actions[i].Name}]" : $"{label}  {Actions[i].Name}");
         }
         if (Actions[_pose].Gait == Gait.Run) keys.Append("     J  Salta");
         keys.Append(_slow ? "     [L  Lento]" : "     L  Lento").Append("     P  Pavimento");

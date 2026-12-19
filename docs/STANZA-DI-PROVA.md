@@ -56,10 +56,13 @@ partendo da fermo verso la corsa e frenando dalla corsa fino a fermarsi.
 Se non tocchi i comandi, il gatto fa da sé, sempre più tranquillo (`scripts/Game/CatIdle.cs`):
 
 1. **Primi 2–4 secondi:** sta in piedi e respira.
-2. **Poi, ogni 3–7 secondi:** a volte si guarda intorno, a volte si scrolla la testa, a volte resta
-   fermo.
+2. **Poi, ogni 3–7 secondi:** di solito si guarda intorno o resta fermo; di rado si scrolla la testa.
 3. **Dopo 16–28 secondi:** di solito si stiracchia, poi si siede.
-4. **Seduto:** si lecca la zampa, si guarda intorno, si scrolla, o resta seduto.
+4. **Seduto:** si lecca una zampa o l'altra, si lava (lecca la zampa e se la passa sulla testa, tre
+   volte), si guarda intorno, di rado si scrolla, o resta seduto. Non ripete lo stesso gesto due volte
+   di fila (tranne guardarsi intorno).
+5. **Dopo altri 30–45 secondi:** si sdraia piano, si acciambella e dorme: occhi chiusi, respiro lento
+   e profondo, finché non lo muovi.
 
-Appena lo muovi, lascia quello che sta facendo e parte. Il gesto «si scrolla» si vede anche nel
-visualizzatore, con il tasto **9**.
+Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9** si scrolla,
+**0** si lava, **Z** dorme; la sezione «Acciambellato» del pannello regola la posa da addormentato.

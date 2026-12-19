@@ -399,6 +399,7 @@ public partial class PaperCat : Node3D
     public void Apply(CatPose pose)
     {
         if (ReferenceEquals(pose, CatPose.Sitting)) pose = CatPose.Sit(Face); // as the sliders have it
+        else if (ReferenceEquals(pose, CatPose.Curled)) pose = CatPose.Curl(Face);
         _skeleton.ResetBonePoses();
         foreach (var (name, euler) in pose.Rotations)
             _skeleton.SetBonePoseRotation(B(name), Quaternion.FromEuler(euler * (Mathf.Pi / 180f)));

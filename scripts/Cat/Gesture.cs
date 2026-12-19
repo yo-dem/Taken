@@ -17,6 +17,9 @@ public sealed class GestureKey(float at)
     /// <summary>X: tipped back (negative) or forward; Y: turned outward, each ear its own way; Z: both turned to the cat's left.</summary>
     public Vector3 Ears;
 
+    /// <summary>For the paw at the mouth: moved from the mouth, in the head's own axes (cm), to wipe the face and head.</summary>
+    public Vector3 Rub;
+
     /// <summary>How shut the eyes are (0 to 1); a quick waggle of the hips; the head's licking strokes.</summary>
     public float Shut, Wiggle, Lick;
 
@@ -25,14 +28,14 @@ public sealed class GestureKey(float at)
     public float[] Mouth = new float[4];
 
     // The moment as a row of numbers, to be eased from one moment to the next.
-    internal const int Count = 6 * 3 + 3 + 3 + 4 * 7;
+    internal const int Count = 8 * 3 + 3 + 4 * 7;
 
     internal float[] Numbers()
     {
         var n = new float[Count];
         int i = 0;
         void V(Vector3 v) { n[i++] = v.X; n[i++] = v.Y; n[i++] = v.Z; }
-        foreach (var v in new[] { Lift, Pelvis, Chest, Neck, Head, Tail, Ears }) V(v);
+        foreach (var v in new[] { Lift, Pelvis, Chest, Neck, Head, Tail, Ears, Rub }) V(v);
         n[i++] = Shut; n[i++] = Wiggle; n[i++] = Lick;
         for (int p = 0; p < 4; p++) { V(Paw[p]); V(Turn[p]); n[i++] = Mouth[p]; }
         return n;
@@ -43,7 +46,7 @@ public sealed class GestureKey(float at)
         var k = new GestureKey(0f);
         int i = 0;
         Vector3 V() => new(n[i++], n[i++], n[i++]);
-        (k.Lift, k.Pelvis, k.Chest, k.Neck, k.Head, k.Tail, k.Ears) = (V(), V(), V(), V(), V(), V(), V());
+        (k.Lift, k.Pelvis, k.Chest, k.Neck, k.Head, k.Tail, k.Ears, k.Rub) = (V(), V(), V(), V(), V(), V(), V(), V());
         (k.Shut, k.Wiggle, k.Lick) = (n[i++], n[i++], n[i++]);
         for (int p = 0; p < 4; p++) { k.Paw[p] = V(); k.Turn[p] = V(); k.Mouth[p] = n[i++]; }
         return k;
@@ -172,11 +175,16 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
     /// </summary>
     public static readonly Gesture Lick = LickOf(new Face());
 
-    /// <summary>The lick as the settings have it.</summary>
-    public static Gesture LickOf(Face f)
+    /// <summary>The same with the left front paw: the lick mirrored.</summary>
+    public static readonly Gesture LickLeft = LickOf(new Face(), left: true);
+
+    /// <summary>The lick as the settings have it; <paramref name="left"/> mirrors it onto the left paw.</summary>
+    public static Gesture LickOf(Face f, bool left = false)
     {
-        float down = f["lickHeadDown"], turn = f["lickHeadTurn"], tilt = f["lickHeadTilt"], neck = f["lickNeck"];
-        float bend = f["lickPawBend"], twist = f["lickPawTurn"], lean = f["lickLean"], eyes = f["lickEyes"];
+        float m = left ? -1f : 1f;
+        int RF = left ? LF : Gesture.RF; // the paw that licks
+        float down = f["lickHeadDown"], turn = f["lickHeadTurn"] * m, tilt = f["lickHeadTilt"] * m, neck = f["lickNeck"];
+        float bend = f["lickPawBend"], twist = f["lickPawTurn"] * m, lean = f["lickLean"] * m, eyes = f["lickEyes"];
         float raise = f["lickRaise"], licking = f["lickLength"], stroke = f["lickStroke"];
         var arcPaw = new Vector3(0f, 0.6f, 1.2f); // on the way up and down, the paw passes ahead of the chest
         var arcTurn = new Vector3(bend * 0.42f, 0f, 0f);
@@ -187,7 +195,7 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
 
         float up = raise, start = up + 0.25f, end = start + licking, after = end + 0.3f;
         float back = after + 0.5f, down2 = back + 0.4f, done = down2 + 0.4f;
-        return new("Si lecca", CatPose.Sitting,
+        return new(left ? "Si lecca (sinistra)" : "Si lecca", CatPose.Sitting,
         [
             new(0f),
             new(up * 0.47f)
@@ -218,8 +226,76 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
             },
             new(down2) { Head = new(down / 16f, 0f, 0f) },
             new(done),
-        ], LoopFrom: start, LoopTo: end, MouthHold: new(f["lickPawSide"], f["lickPawUp"], f["lickPawAhead"]),
+        ], LoopFrom: start, LoopTo: end, MouthHold: new(f["lickPawSide"] * m, f["lickPawUp"], f["lickPawAhead"]),
         LickRate: f["lickRate"], Stroke: stroke, PawRub: f["lickPawRub"], PawShift: f["lickPawShift"]);
+    }
+
+    /// <summary>
+    /// Washing: sitting, it licks a front paw, then wipes the wet paw over its head, from behind the ear
+    /// forward over the eye and down the cheek, the head bowed and turned into the paw; licks the paw
+    /// again between wipes, three times, and puts it down.
+    /// </summary>
+    public static readonly Gesture Wash = WashOf(new Face());
+
+    /// <summary>The same with the left paw, over the left side of the head.</summary>
+    public static readonly Gesture WashLeft = WashOf(new Face(), left: true);
+
+    /// <summary>Washing, from the lick's settings; <paramref name="left"/> mirrors it.</summary>
+    public static Gesture WashOf(Face f, bool left = false)
+    {
+        float m = left ? -1f : 1f;
+        int paw = left ? LF : RF;
+        float down = f["lickHeadDown"], turn = f["lickHeadTurn"] * m, tilt = f["lickHeadTilt"] * m, neck = f["lickNeck"];
+        float bend = f["lickPawBend"], twist = f["lickPawTurn"] * m, lean = f["lickLean"] * m, eyes = f["lickEyes"];
+        float raise = f["lickRaise"], stroke = f["lickStroke"];
+        var arcPaw = new Vector3(0f, 0.6f, 1.2f);
+        var arcTurn = new Vector3(bend * 0.42f, 0f, 0f);
+        var atMouth = new Vector3(bend, twist, 0f);
+        var chest = new Vector3(0f, 0f, lean);
+        Vector3 Head(float share, float extraDown = 0f, float extraTurn = 0f, float extraTilt = 0f) =>
+            new(down * share + extraDown, -turn * share - extraTurn * m, tilt * share + extraTilt * m);
+        Vector3 Neck(float share, float extraDown = 0f) => new(neck * share + extraDown, -turn * 0.43f * share, 0f);
+
+        var keys = new System.Collections.Generic.List<GestureKey>
+        {
+            new(0f),
+            new(raise * 0.47f) { Head = Head(0.375f), Neck = Neck(0.33f), Shut = eyes * 0.22f, Paw = { [paw] = arcPaw }, Turn = { [paw] = arcTurn }, Mouth = { [paw] = 0.45f } },
+        };
+        float t = raise;
+        GestureKey Licking(float at, float lick) => new(at)
+        {
+            Head = Head(1f), Neck = Neck(1f), Chest = chest, Shut = eyes, Lick = lick,
+            Turn = { [paw] = atMouth }, Mouth = { [paw] = 1f },
+        };
+        // The wipe, in the head's axes from the mouth: behind the ear, over the eye, down the cheek.
+        var (ear, brow, cheek) = (new Vector3(-1.2f * m, 4.5f, -1.4f), new Vector3(-2.0f * m, 2.7f, -1.4f), new Vector3(-1.8f * m, 0.7f, -1.2f));
+        var pad = atMouth + new Vector3(10f, 25f * m, 0f); // the pad turned toward the face
+        GestureKey Wiping(float at, Vector3 rub, float bow) => new(at)
+        {
+            Head = Head(1f, 16f * bow, 32f * bow, 15f * bow), Neck = Neck(1f, 6f * bow), Chest = chest + new Vector3(6f * bow, 0f, 0f),
+            Ears = new(-8f * bow, 0f, 0f), Shut = 1f,
+            Rub = rub, Turn = { [paw] = pad }, Mouth = { [paw] = 1f },
+        };
+        keys.Add(Licking(t, 0f));
+        keys.Add(Licking(t += 0.25f, stroke));
+        keys.Add(Licking(t += 1.1f, stroke));
+        for (int w = 0; w < 3; w++)
+        {
+            keys.Add(Licking(t += 0.15f, 0f));
+            keys.Add(Wiping(t += 0.3f, ear, 1f));
+            keys.Add(Wiping(t += 0.3f, brow, 1f));
+            keys.Add(Wiping(t += 0.25f, cheek, 0.8f));
+            keys.Add(Licking(t += 0.3f, 0f));
+            keys.Add(Licking(t += 0.15f, stroke));
+            keys.Add(Licking(t += 0.5f, stroke));
+        }
+        keys.Add(new(t += 0.3f) { Head = Head(0.75f), Neck = Neck(0.83f), Chest = chest, Shut = eyes * 0.54f, Turn = { [paw] = atMouth }, Mouth = { [paw] = 1f } });
+        keys.Add(new(t += 0.5f) { Head = Head(0.25f), Neck = Neck(0.33f), Paw = { [paw] = arcPaw }, Turn = { [paw] = arcTurn }, Mouth = { [paw] = 0.45f } });
+        keys.Add(new(t += 0.4f) { Head = new(down / 16f, 0f, 0f) });
+        keys.Add(new(t + 0.4f));
+        return new(left ? "Si lava (sinistra)" : "Si lava", CatPose.Sitting, [.. keys],
+            MouthHold: new(f["lickPawSide"] * m, f["lickPawUp"], f["lickPawAhead"]),
+            LickRate: f["lickRate"], Stroke: stroke, PawRub: f["lickPawRub"], PawShift: f["lickPawShift"]);
     }
 
     /// <summary>It looks far to its left, then far to its right, then up for a moment, the ears turning first.</summary>
@@ -252,5 +328,5 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
         new(1.2f),
     ]);
 
-    public static readonly Gesture[] All = [Stretch, Lick, LookAround, Shake];
+    public static readonly Gesture[] All = [Stretch, Lick, LookAround, Shake, LickLeft, Wash, WashLeft];
 }

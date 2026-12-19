@@ -125,5 +125,39 @@ public sealed record CatPose(
     /// <summary>A side-view vector (height, forward) turned about the model's X axis.</summary>
     private static Vector2 Turn(Vector2 v, float degrees) => v.Rotated(Mathf.DegToRad(degrees));
 
-    public static readonly CatPose[] All = [Standing, Sitting];
+    /// <summary>
+    /// Curled up to sleep: lying on its belly with the legs folded under, the body bent round to its
+    /// left, the head down near the floor turned toward the rump, the tail wrapped round the front.
+    /// </summary>
+    public static readonly CatPose Curled = Curl(new Face());
+
+    /// <summary>Curled up, shaped by its settings.</summary>
+    public static CatPose Curl(Face f)
+    {
+        float yaw = f["curlRump"], roll = f["curlRoll"]; // the rump swung, so the curve sits round the middle
+        var rotations = new Dictionary<string, Vector3>
+        {
+            ["hips"] = new(0f, yaw, roll),
+            ["spine"] = new(0f, f["curlBody"], roll * 0.8f),
+            ["neck"] = new(f["curlNeckDown"], f["curlNeckTurn"], 0f),
+            ["head"] = new(-f["curlHeadLift"], f["curlHeadTurn"], f["curlHeadTilt"]),
+        };
+        foreach (var side in new[] { "L", "R" })
+        {
+            // Front legs: the elbow back and down, the forearm forward under the chest, the paw tucked back.
+            rotations["arm." + side] = new(60f, 0f, 0f);
+            rotations["forearm." + side] = new(-132f, 0f, 0f);
+            rotations["hand." + side] = new(150f, 0f, 0f);
+            // Hind legs folded as in sitting: knee forward, the shin back along the floor, the foot forward.
+            rotations["thigh." + side] = new(-50f, 0f, 0f);
+            rotations["shin." + side] = new(106f, 0f, 0f);
+            rotations["foot." + side] = new(-146f, 0f, 0f);
+        }
+        var level = new Dictionary<string, Vector3>();
+        float[] tailYaw = [-30f, -85f, -135f, -170f], tailDown = [-80f, -55f, -24f, -6f];
+        for (int i = 0; i < 4; i++) level["tail." + i] = new(tailDown[i] * f["curlTailDown"], tailYaw[i] * f["curlTailWrap"] + yaw, 0f);
+        return new("Acciambellato", rotations, new() { ["hips"] = new(0f, -f["curlDown"], 0f) }, level);
+    }
+
+    public static readonly CatPose[] All = [Standing, Sitting, Curled];
 }
