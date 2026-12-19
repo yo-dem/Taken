@@ -21,6 +21,10 @@ public partial class PaperCat
     private const float HopFrom = 0.3f, HopTo = 0.56f, HindOff = 0.4f;
     // The furthest a hind paw goes from its hip (cm): as far as in the push off the floor.
     private const float HindReach = 7.4f;
+    // How far below the top the body (its paws' level) is as the chest comes over the edge (cm).
+    private const float LowOver = 3f;
+    // And a front paw from its shoulder: standing it is 5.1 cm.
+    private const float FrontReach = 6.5f;
 
     /// <summary>Up onto something with a face to it: the jump that barely makes it.</summary>
     private bool Hangs => _jumpUp > 0f && _jumpFace >= 0f;
@@ -54,8 +58,10 @@ public partial class PaperCat
         float sag = 0.8f * Mathf.Sin(Mathf.Pi * Mathf.Clamp(h / 0.15f, 0f, 1f));
         // The hop: both hind legs drive it up, quick, the front legs pulling.
         float hop = Mathf.Clamp((h - HopFrom) / (HopTo - HopFrom), 0f, 1f);
-        float y = _hangUp + (_jumpUp + 1f - _hangUp) * Mathf.SmoothStep(0f, 1f, hop) - Mathf.SmoothStep(0.6f, 1f, h) - sag;
-        float z = _hangZ + (_hangEnd - _hangZ) * Mathf.SmoothStep(0.45f, 1f, h);
+        // Not up above the edge: the chest slides over it low, close to the top, and only as the hind
+        // paws come up does the body rise onto it.
+        float y = _hangUp + (_jumpUp - LowOver - _hangUp) * Mathf.SmoothStep(0f, 1f, hop) + LowOver * Mathf.SmoothStep(0.55f, 0.95f, h) - sag;
+        float z = _hangZ + (_hangEnd - _hangZ) * Mathf.SmoothStep(0.35f, 1f, h);
         return new Vector3(0f, y, z);
     }
 
@@ -151,7 +157,7 @@ public partial class PaperCat
                 }
                 else
                 {
-                    float from = right ? 0.72f : 0.6f;
+                    float from = right ? 0.6f : 0.5f;
                     target = Model(Stepping(edge, end, h, from, from + 0.2f, 1.2f));
                     facing = turn;
                     tilt = 0f;
@@ -184,13 +190,14 @@ public partial class PaperCat
                 float push = Mathf.SmoothStep(HopFrom, HindOff, h); // onto the toes as the legs straighten
                 tilt = (20f + 25f * push) * (1f - over);
             }
-            if (!isFront)
             {
-                // A hind leg never stretches further than in the push off the floor: rather than be
-                // pulled straight, the paw comes away from where it was and follows the body.
-                var thigh = _skeleton.GetBoneGlobalPose(B(right ? "thigh.R" : "thigh.L")).Origin;
-                var reachOut = target - thigh;
-                if (reachOut.Length() > HindReach * PaperMesh.Cm) target = thigh + reachOut.Normalized() * HindReach * PaperMesh.Cm;
+                // No leg stretches further than a cat's does: a hind one no more than in the push off
+                // the floor, a front one a little more than standing. Rather than be pulled straight,
+                // the paw comes away from where it was and follows the body.
+                var root = _skeleton.GetBoneGlobalPose(B(isFront ? (right ? "arm.R" : "arm.L") : (right ? "thigh.R" : "thigh.L"))).Origin;
+                float most = (isFront ? FrontReach : HindReach) * PaperMesh.Cm;
+                var reachOut = target - root;
+                if (reachOut.Length() > most) target = root + reachOut.Normalized() * most;
             }
             PlacePaw(i, target, Euler(tilt, 0f, 0f) * facing, steady: true, body: bodyTurn);
         }
