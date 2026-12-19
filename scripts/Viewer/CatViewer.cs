@@ -116,13 +116,21 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(_panel = new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(_panel = new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap, JumpEdited = EditJump });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
 
         _pose = Mathf.Clamp((int)Shot.Number("pose", 1f) - 1, 0, Actions.Length - 1);
+        if (Shot.Args.ContainsKey("jumpat")) CallDeferred(MethodName.HoldJumpAt);
         CallDeferred(MethodName.ShowPose);
+    }
+
+    /// <summary>For checking: the jump held at a moment (seconds from its start).</summary>
+    private void HoldJumpAt()
+    {
+        _cat.Jump(Shot.Number("jumpup", 1f), 0.8f);
+        _cat.HoldJump = Shot.Number("jumpat", 0f);
     }
 
     private static DirectionalLight3D Light(string name, Vector3 degrees, Color color, float energy, bool shadows)
@@ -172,6 +180,12 @@ public partial class CatViewer : Node3D
                 ShowKeys();
                 return;
             }
+            if (key.Keycode == Key.B)
+            {
+                // B: a jump up onto a block, in place.
+                JumpInPlace();
+                return;
+            }
             if (key.Keycode == Key.J)
             {
                 // J: a leap, while running.
@@ -213,6 +227,23 @@ public partial class CatViewer : Node3D
     }
 
     /// <summary>A slider of the leap moved: the cat runs, and leaps again and again while the sliders move.</summary>
+    /// <summary>A jump up onto a block one block high, in place: the cat stays where it is, only its body and legs move.</summary>
+    private void JumpInPlace()
+    {
+        _pose = 0;
+        _cat.Jump(1f, 0.8f);
+        ShowKeys();
+    }
+
+    private float _jumpTuning;
+
+    /// <summary>A slider of the jump moved: it jumps, and keeps jumping while the sliders move.</summary>
+    private void EditJump()
+    {
+        _jumpTuning = 2.5f;
+        if (!_cat.Jumping) JumpInPlace();
+    }
+
     private void EditLeap()
     {
         _pose = System.Array.FindIndex(Actions, a => a.Gait == Gait.Run);
@@ -270,6 +301,8 @@ public partial class CatViewer : Node3D
 
     public override void _Process(double delta)
     {
+        _jumpTuning = Mathf.Max(0f, _jumpTuning - (float)delta);
+        if (_jumpTuning > 0f && !_cat.Jumping) JumpInPlace();
         _tiles.SetShaderParameter("travelled", _cat.Travelled * 0.01f % 0.08f);
         if (_playing && !_cat.Gesturing)
         {
@@ -292,6 +325,7 @@ public partial class CatViewer : Node3D
             keys.Append(i == _pose ? $"[{label}  {Actions[i].Name}]" : $"{label}  {Actions[i].Name}");
         }
         if (Actions[_pose].Gait == Gait.Run) keys.Append("     J  Salta");
+        keys.Append("     B  Salta su un blocco");
         keys.Append(_slow ? "     [L  Lento]" : "     L  Lento").Append("     P  Pavimento");
         _label.Text = keys.ToString();
     }

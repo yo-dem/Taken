@@ -57,6 +57,13 @@ public partial class CatController : CharacterBody3D
         _time += dt;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
 
+        // A jump carries the cat by itself, from start to landing: the controls wait.
+        if (Cat.Jumping || _jumped)
+        {
+            Carry(dt);
+            return;
+        }
+
         // Which way, on the floor, from the camera's point of view.
         var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
         forward = new Vector3(forward.X, 0f, forward.Z).Normalized();
@@ -66,6 +73,27 @@ public partial class CatController : CharacterBody3D
         bool still = wanted.LengthSquared() < 1e-4f;
         if (still && !leap) Idle.Step(dt);
         else Idle.Wake();
+
+        // At an edge with a drop ahead it stops rather than fall; pushing on toward it a moment, or
+        // Space, jumps down. Space toward something it can reach jumps up onto it.
+        var facing = Flat(GlobalBasis.Z);
+        bool toward = !still && wanted.Normalized().Dot(facing) > 0.5f;
+        bool edge = IsOnFloor() && Drop(0.07f + Cat.Speed * 0.45f) is not null;
+        if (edge && toward)
+        {
+            rung = 0; // slows to a stop at the edge
+            _pressing += dt;
+        }
+        else _pressing = 0f;
+        if (leap || _pressing > 0.7f)
+        {
+            if (IsOnFloor() && (edge ? TryDown(facing) : TryUp(facing)))
+            {
+                _pressing = 0f;
+                return;
+            }
+            if (edge) leap = false; // no running leap off an edge
+        }
 
         // The head: where it is steered, or where the player looks.
         Cat.LookYaw = still ? viewYaw : Mathf.Atan2(wanted.X, wanted.Z);
@@ -92,9 +120,108 @@ public partial class CatController : CharacterBody3D
         Rotation = Rotation with { Y = Rotation.Y + _spin * dt };
 
         var ahead = GlobalBasis.Z * speed;
+        if (IsOnFloor() && Drop(0.05f) is not null) ahead = Vector3.Zero; // never over the edge by itself
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
         MoveAndSlide();
+    }
+
+    // ----- Jumping up and down -----
+
+    private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
+    private float _pressing;         // how long the player has pushed on toward an edge
+    private Vector3 _jumpFrom;       // where the jump began
+    private float _jumpYaw;
+
+    /// <summary>The highest it jumps up onto (metres): one block. And the furthest it jumps down.</summary>
+    private const float HighestUp = 1.06f, DeepestDown = 2.2f;
+
+    private static Vector3 Flat(Vector3 v) => new Vector3(v.X, 0f, v.Z).Normalized();
+
+    private Godot.Collections.Dictionary Ray(Vector3 from, Vector3 to)
+    {
+        var query = PhysicsRayQueryParameters3D.Create(from, to);
+        query.Exclude = [GetRid()];
+        return GetWorld3D().DirectSpaceState.IntersectRay(query);
+    }
+
+    /// <summary>
+    /// How far the floor drops (metres, negative) a little ahead, along the way it faces; none if the
+    /// floor goes on there (a step it can walk down is no drop).
+    /// </summary>
+    private float? Drop(float ahead)
+    {
+        var at = GlobalPosition + Flat(GlobalBasis.Z) * ahead;
+        var hit = Ray(at + Vector3.Up * 0.05f, at + Vector3.Down * 0.08f);
+        if (hit.Count > 0) return null;
+        hit = Ray(at + Vector3.Up * 0.05f, at + Vector3.Down * 3f);
+        return hit.Count > 0 ? ((Vector3)hit["position"]).Y - GlobalPosition.Y : -3f;
+    }
+
+    /// <summary>
+    /// Something it can jump up onto, ahead: the face of a block within reach, roughly the way it faces,
+    /// its top no higher than one block, with room on top. It turns square to the face and jumps.
+    /// </summary>
+    private bool TryUp(Vector3 facing)
+    {
+        var from = GlobalPosition + Vector3.Up * 0.04f;
+        var hit = Ray(from, from + facing * 1.0f);
+        if (hit.Count == 0) return false;
+        var normal = Flat((Vector3)hit["normal"]);
+        if (normal.Dot(-facing) < 0.55f) return false; // too slanting
+        var way = -normal;
+        var face = (Vector3)hit["position"];
+        float distance = (face - GlobalPosition).Dot(way);
+        var over = face + way * 0.12f;
+        var top = Ray(over + Vector3.Up * (HighestUp + 0.3f), new Vector3(over.X, GlobalPosition.Y, over.Z));
+        if (top.Count == 0) return false;
+        float up = ((Vector3)top["position"]).Y - GlobalPosition.Y;
+        if (up < 0.08f || up > HighestUp) return false;
+        var landing = over + Vector3.Up * (up + 0.02f);
+        if (Ray(landing, landing + Vector3.Up * 0.22f).Count > 0) return false; // no room on top
+        Begin(way, up, distance + 0.1f);
+        return true;
+    }
+
+    /// <summary>Down from the edge it stands at, if the floor below is no deeper than it can jump.</summary>
+    private bool TryDown(Vector3 facing)
+    {
+        if (Drop(0.3f) is not { } down || down > -0.08f || down < -DeepestDown) return false;
+        Begin(facing, down, 0.3f);
+        return true;
+    }
+
+    private void Begin(Vector3 way, float up, float ahead)
+    {
+        _jumpFrom = GlobalPosition;
+        _jumpYaw = Mathf.Atan2(way.X, way.Z);
+        Idle.Wake();
+        float coming = Mathf.Min(Cat.Speed, Mathf.Max(0f, ahead - 0.25f) * 2f / 0.5f);
+        Cat.Jump(up, ahead, coming);
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"JUMP {_time:0.00}s up={up:0.00} ahead={ahead:0.00} coming={coming:0.00} from={GlobalPosition}");
+        _rung = -1; // after the landing it takes up whatever gait is asked for
+        _spin = 0f;
+    }
+
+    /// <summary>Carries the cat along its jump, turned square to it while it gathers.</summary>
+    private void Carry(float dt)
+    {
+        if (!Cat.Jumping)
+        {
+            // Landed: on the floor again, from the next frame moved as ever.
+            _jumped = false;
+            if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"LANDED {_time:0.00}s at={GlobalPosition}");
+            Velocity = Vector3.Zero;
+            MoveAndSlide();
+            return;
+        }
+        _jumped = true;
+        Rotation = Rotation with { Y = Mathf.LerpAngle(Rotation.Y, _jumpYaw, 1f - Mathf.Exp(-dt * 14f)) };
+        var c = Cat.JumpCarry;
+        var basis = Basis.FromEuler(new Vector3(0f, _jumpYaw, 0f));
+        GlobalPosition = _jumpFrom + basis * new Vector3(0f, c.Y, c.Z);
+        Velocity = Vector3.Zero;
+        Cat.LookYaw = Rotation.Y;
     }
 
     /// <summary>The controls: a way to go (x right, y forward), the gait for it, and a leap.</summary>

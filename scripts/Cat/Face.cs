@@ -16,7 +16,7 @@ public sealed class Face
     /// <c>Pose</c>: it bends the sitting pose. <c>Trot</c>: it shapes the trot, live.</summary>
     public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default,
         bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false, bool Leap = false, bool Run = false,
-        bool Curl = false);
+        bool Curl = false, bool Jump = false);
 
     public static readonly Setting[] Settings =
     [
@@ -111,6 +111,13 @@ public sealed class Face
         new("curlBelly", "Pancino: scende a terra (cm)", -2f, 3f, -0.05f, Curl: true),
         new("curlSeat", "Sedere: riempie il vuoto sotto (cm)", -1f, 3f, -0.81f, Curl: true),
         new("curlRumpSize", "Sedere: più grande (volte)", 1f, 1.6f, 1.4f, Curl: true),
+        new("jumpCrouch", "Si raccoglie prima di saltare (cm)", 0f, 4f, 2.6f, Jump: true),
+        new("jumpNoseUp", "Muso in su allo stacco (gradi)", 0f, 60f, 32f, Jump: true),
+        new("jumpClear", "Passa sopra il bordo di (cm)", 4f, 40f, 14f, Jump: true),
+        new("jumpReach", "Zampe davanti: si allungano verso il bordo (cm)", 0f, 6f, 2.5f, Jump: true),
+        new("jumpTrail", "Zampe dietro: si allungano indietro (cm)", 0f, 6f, 3f, Jump: true),
+        new("jumpTuck", "Zampe raccolte in volo (cm)", 0f, 5f, 2.5f, Jump: true),
+        new("jumpLand", "Atterraggio: quanto ammortizza (cm)", 0f, 4f, 2.2f, Jump: true),
 
         new("trotRate", "Passi al secondo (cicli)", 1.5f, 3.5f, 2.47f, Trot: true),
         new("trotDuty", "Tempo a terra di ogni zampa", 0.3f, 0.65f, 0.3f, Trot: true),

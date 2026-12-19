@@ -55,10 +55,13 @@ public partial class FacePanel : PanelContainer
         _group = Curled;
         Section(list, "Acciambellato  (lo mostra mentre dorme)", s => s.Curl);
         Add(Reset("Valori iniziali dell'acciambellato", s => s.Curl));
+        _group = "jump";
+        Section(list, "Salto sui blocchi  (B: salta sul posto finché regoli)", s => s.Jump);
+        Add(Reset("Valori iniziali del salto sui blocchi", s => s.Jump));
         _group = "face";
-        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl);
+        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
-        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl));
+        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump));
         _group = "";
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
@@ -78,6 +81,9 @@ public partial class FacePanel : PanelContainer
 
     /// <summary>Called when a slider of the lick moves, for the viewer to make the cat lick.</summary>
     public System.Action? LickEdited;
+
+    /// <summary>A slider of the jump onto a block moved.</summary>
+    public System.Action? JumpEdited;
 
     /// <summary>Called when a slider of the leap moves, for the viewer to make the cat run and leap.</summary>
     public System.Action? LeapEdited;
@@ -133,6 +139,7 @@ public partial class FacePanel : PanelContainer
                 else if (setting.Run) RunEdited?.Invoke();
                 else if (setting.Lick) LickEdited?.Invoke();
                 else if (setting.Leap) LeapEdited?.Invoke();
+                else if (setting.Jump) JumpEdited?.Invoke();
                 else if (setting.Body)
                 {
                     _cat.RequestBody(preview: true); // coarse, at once, in the background
@@ -159,6 +166,7 @@ public partial class FacePanel : PanelContainer
             else if (first.Run) RunEdited?.Invoke();
             else if (first.Lick) LickEdited?.Invoke();
             else if (first.Leap) LeapEdited?.Invoke();
+            else if (first.Jump) JumpEdited?.Invoke();
             else
             {
                 _cat.RebuildHead();

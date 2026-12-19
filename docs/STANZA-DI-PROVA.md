@@ -11,7 +11,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
 | tasto destro del mouse | | corre avanti, come W |
 | + Shift | levetta spinta in parte, o dorsale destro | trotta |
-| Spazio | A | salta, solo mentre corre |
+| Spazio | A | salta su un blocco davanti; senza blocco, mentre corre, il salto in corsa; sul bordo, salta giù |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
 | Esc | | lascia il mouse |
 | rotella | | visuale più vicina o più lontana |
@@ -36,7 +36,7 @@ Le direzioni sono quelle della telecamera: avanti è "via da me".
 - **Curve strette**: in curva le zampe appoggiate restano al loro posto finché possono (fino a 1 cm),
   poi ruotano un poco su se stesse; petto, collo e testa si piegano dentro la curva
   (`scripts/Cat/PaperCat.Turn.cs`). Nelle curve molto strette al passo le gambe si allungano appena.
-- **Salire**: niente gradini o blocchi su cui saltare; il salto c'è solo in corsa, in piano.
+- **Arrampicarsi**: niente appigli né salti oltre 1 blocco: per salire più in alto servono appoggi intermedi.
 - **Attesa**: da fermo il gatto respira e si guarda intorno, ma non fa ancora i gesti da solo.
 
 ## Dove guarda
@@ -71,3 +71,22 @@ Tra un gesto e l'altro ci sono pause di qualche secondo. Per vedere la storia sc
 
 Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9** si scrolla,
 **0** si lava, **Z** dorme; la sezione «Acciambellato» del pannello regola la posa da addormentato.
+
+## Salire e scendere dai blocchi
+
+Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle zampe) e in
+`scripts/Game/CatController.cs` (`TryUp`, `TryDown`, `Carry`: cercare il blocco, guidare il corpo).
+
+- **Su:** vai verso un blocco e premi **Spazio**. Se la faccia del blocco è entro 1 m davanti, più o
+  meno di fronte, alta al massimo 1 blocco e sopra c'è spazio, il gatto si mette dritto davanti al
+  blocco e salta: si raccoglie, spinge con le zampe dietro (le davanti si staccano per prime), vola
+  su un arco vero (la gravità), le zampe davanti si allungano verso il bordo e quelle dietro restano
+  distese poi si raccolgono; atterra sulle davanti, le dietro arrivano un attimo dopo, il corpo
+  ammortizza. Se arrivava di corsa, la velocità si spegne mentre si raccoglie.
+- **Giù:** arrivato al bordo si ferma e non cade. Per saltare giù premi **Spazio**, oppure continua a
+  spingere verso il vuoto per quasi un secondo. Salta giù fino a 2,2 m.
+- Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio.
+
+Nel visualizzatore il tasto **B** fa il salto sul posto (senza muoversi, solo corpo e zampe) e la
+sezione «Salto sui blocchi» del pannello lo regola. Per provarlo nella stanza senza mani:
+`drive=jump jumplog=1` (su da fermo, giù dal bordo, su al trotto, giù dal fianco).

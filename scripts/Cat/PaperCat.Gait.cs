@@ -110,6 +110,7 @@ public partial class PaperCat
     /// <summary>Moves the gait's numbers toward the wanted ones, and the step cycle on.</summary>
     private void StepGait(float dt)
     {
+        StepJump(dt);
         if (_plan.Count > 0 && _time >= _nextAt && !Leaping)
         {
             var next = Now(_plan.Dequeue());
@@ -138,6 +139,7 @@ public partial class PaperCat
     private void PoseGait(in Gait g, float phase)
     {
         Apply(CatPose.Standing);
+        if (Jumping) { PoseJump(); return; } // the jump has the body and the legs
         if (g.Going <= 0f) return; // standing still is the standing pose itself, untouched
 
         // Once a cycle, highest at `at`.
