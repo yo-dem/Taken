@@ -200,6 +200,8 @@ public partial class CatViewer : Node3D
             {
                 // B: a jump up onto a block, in place.
                 JumpInPlace();
+                _panel?.Only(FacePanel.Jumping);
+                if (_panel is not null) _panel.Visible = true;
                 return;
             }
             if (key.Keycode == Key.J)

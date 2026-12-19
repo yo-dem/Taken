@@ -55,7 +55,7 @@ public partial class FacePanel : PanelContainer
         _group = Curled;
         Section(list, "Acciambellato  (lo mostra mentre dorme)", s => s.Curl);
         Add(Reset("Valori iniziali dell'acciambellato", s => s.Curl));
-        _group = "jump";
+        _group = Jumping;
         Section(list, "Salto sui blocchi  (B: salta sul posto finché regoli)", s => s.Jump);
         Add(Reset("Valori iniziali del salto sui blocchi", s => s.Jump));
         _group = "face";
@@ -90,6 +90,9 @@ public partial class FacePanel : PanelContainer
 
     /// <summary>The group of the curled-up pose's sliders, for <see cref="Only"/>.</summary>
     public const string Curled = "curl";
+
+    /// <summary>The group of the jump onto blocks, for <see cref="Only"/>.</summary>
+    public const string Jumping = "jump";
 
     private VBoxContainer _list = null!;
     private ScrollContainer _scroll = null!;
