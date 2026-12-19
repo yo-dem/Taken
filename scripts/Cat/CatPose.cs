@@ -126,8 +126,9 @@ public sealed record CatPose(
     private static Vector2 Turn(Vector2 v, float degrees) => v.Rotated(Mathf.DegToRad(degrees));
 
     /// <summary>
-    /// Curled up to sleep: lying on its belly with the legs folded under, the body bent round to its
-    /// left, the head down near the floor turned toward the rump, the tail wrapped round the front.
+    /// Curled up to sleep: lying on its belly, the body only a little bent, the hind legs folded under,
+    /// the front paws stretched forward along the floor with the chin resting on them, the head turned
+    /// a little to its left, the tail wrapped round the left side to the front paws.
     /// </summary>
     public static readonly CatPose Curled = Curl(new Face());
 
@@ -144,17 +145,17 @@ public sealed record CatPose(
         };
         foreach (var side in new[] { "L", "R" })
         {
-            // Front legs: the elbow back and down, the forearm forward under the chest, the paw tucked back.
-            rotations["arm." + side] = new(60f, 0f, 0f);
-            rotations["forearm." + side] = new(-132f, 0f, 0f);
-            rotations["hand." + side] = new(150f, 0f, 0f);
+            // Front legs: the elbow under the chest, the forearm forward along the floor, the paw flat.
+            rotations["arm." + side] = new(f["curlElbow"], 0f, 0f);
+            rotations["forearm." + side] = new(-f["curlElbow"] - f["curlForearm"], 0f, 0f);
+            rotations["hand." + side] = new(f["curlForearm"] - 92f, 0f, 0f);
             // Hind legs folded as in sitting: knee forward, the shin back along the floor, the foot forward.
             rotations["thigh." + side] = new(-50f, 0f, 0f);
             rotations["shin." + side] = new(106f, 0f, 0f);
             rotations["foot." + side] = new(-146f, 0f, 0f);
         }
         var level = new Dictionary<string, Vector3>();
-        float[] tailYaw = [-30f, -85f, -135f, -170f], tailDown = [-80f, -55f, -24f, -6f];
+        float[] tailYaw = [-62f, -112f, -152f, -188f], tailDown = [-62f, -38f, -12f, -3f];
         for (int i = 0; i < 4; i++) level["tail." + i] = new(tailDown[i] * f["curlTailDown"], tailYaw[i] * f["curlTailWrap"] + yaw, 0f);
         return new("Acciambellato", rotations, new() { ["hips"] = new(0f, -f["curlDown"], 0f) }, level);
     }
