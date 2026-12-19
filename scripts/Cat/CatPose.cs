@@ -163,6 +163,8 @@ public sealed record CatPose(
         for (int i = 0; i < 4; i++) level["tail." + i] = new(tailDown[i] * f["curlTailDown"], tailYaw[i] * f["curlTailWrap"] + yaw, 0f);
         var offsets = new Dictionary<string, Vector3> { ["hips"] = new(0f, -f["curlDown"], 0f) };
         offsets["arm.L"] = offsets["arm.R"] = new(0f, -f["curlShoulderDown"], 0f);
+        offsets["belly"] = new(0f, -f["curlBelly"], 0f);
+        offsets["rump"] = new(0f, -f["curlSeat"], -0.3f * f["curlSeat"]);
         return new("Acciambellato", rotations, offsets, level);
     }
 

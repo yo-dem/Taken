@@ -54,6 +54,7 @@ public partial class PaperCat : Node3D
         ("tail.1", "tail.0", new(0f, 8.8f, -7.8f)),
         ("tail.2", "tail.1", new(0f, 8.8f, -10.2f)),
         ("tail.3", "tail.2", new(0f, 8.8f, -12.6f)),
+        ("rump", "hips", new(0f, 3.5f, -4.5f)), // the rump's low back, let down to the floor when the cat curls up
     ];
 
     /// <summary>A bone's joint at rest (cm).</summary>
@@ -165,7 +166,7 @@ public partial class PaperCat : Node3D
         var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -16.8f), new Vector3(8f, 20f, 12f), step);
         var surface = Remesh.Simplify(fine, facets);
         var weights = new List<(int, float)[]>();
-        foreach (var v in surface.Vertices) weights.Add(Throat(v, Underside(v, s.Weights(v, 1.2f))));
+        foreach (var v in surface.Vertices) weights.Add(Throat(v, Seat(v, Underside(v, s.Weights(v, 1.2f)))));
         p.Skinned(surface.Vertices, surface.Triangles, weights, _ => Paper);
         if (step <= 0.25f) GD.Print($"PaperCat: surface {fine.Triangles.Count / 3} -> {surface.Triangles.Count / 3} triangles.");
     }
@@ -183,6 +184,13 @@ public partial class PaperCat : Node3D
     {
         float share = 1f - Mathf.SmoothStep(2.8f, 4.8f, v.Y);
         return Hand(weights, B("spine"), B("belly"), share);
+    }
+
+    /// <summary>Hands the hips' hold on the rump's low back over to the rump bone, more the lower and further back.</summary>
+    private (int Bone, float Weight)[] Seat(Vector3 v, (int Bone, float Weight)[] weights)
+    {
+        float share = (1f - Mathf.SmoothStep(3.2f, 5.8f, v.Y)) * (1f - Mathf.SmoothStep(-3.4f, -1.0f, v.Z));
+        return Hand(weights, B("hips"), B("rump"), share);
     }
 
     /// <summary>Gives a share of one bone's hold on a point to another.</summary>
