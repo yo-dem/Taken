@@ -15,7 +15,7 @@ public partial class PaperCat
 
     // The push off the top; the landing; how far the body crouches over the hind legs as it leans out,
     // and how high it is as it leaves the top.
-    private const float DescPush = 0.14f, DescLand = 0.45f, DescCrouch = 1.5f, DescRise = -0.5f; // it slips off rather than hop: hardly up at all
+    private const float DescPush = 0.14f, DescCrouch = 1.5f, DescRise = -0.5f; // it slips off rather than hop: hardly up at all
 
     // How long it leans out and holds there; how far ahead the body goes to lean out; how fast it goes
     // off, ahead; how long it falls; where it lands (ahead).
@@ -27,6 +27,13 @@ public partial class PaperCat
     // the body comes on over the front paws meanwhile (cm).
     private const float DescSettle = 0.6f, DescOver = 1.5f;
 
+    // Coming at it running (cm/s): it goes over in its stride, never slowing to stand at the edge.
+    private float _descComing;
+    private bool InStride => _descComing > 30f;
+
+    // The landing: quicker in its stride, running on.
+    private float DescLand => InStride ? 0.28f : 0.45f;
+
     private float DescOff => _descLean + _descHold + DescPush; // the hind paws leave the top
     private float DescLength => DescOff + _descFall + DescLand;
     private static float DescUp => 2f * (DescRise + DescCrouch) / DescPush; // speed up, leaving the top
@@ -37,6 +44,7 @@ public partial class PaperCat
         _descLean = Face["dropLeanTime"];
         _descHold = Face["dropHold"];
         _descOut = Face["dropOut"];
+        _descComing = _jumpComing;
         // Leaning out, the body goes on until its shoulders, low and nose down, are clear of the edge
         // (round the hips, the shoulders 6 cm ahead of them and 0.8 cm lower, the hips 3 cm behind the
         // middle; the upper arms are thick): the hind paws, under the body, end just short of the edge.
@@ -50,6 +58,15 @@ public partial class PaperCat
         _descLift = 0.8f * (1f - Mathf.Cos(tilt)) + 6f * Mathf.Sin(tilt);
         float fall = DescRise - _jumpUp - _descLift;
         _descFall = (DescUp + Mathf.Sqrt(DescUp * DescUp + 2f * Gravity * Mathf.Max(0f, fall))) / Gravity;
+        if (InStride)
+        {
+            // In its stride: no balancing on the edge, it goes off with much of the speed it came with,
+            // leaning out over the edge in the time its speed takes it there.
+            _descHold = 0f;
+            _descOut = Mathf.Max(_descOut, _descComing * 0.6f);
+            float there = _descAt + _descOut * DescPush * 0.5f;
+            _descLean = Mathf.Max(0.12f, there / ((_descComing + _descOut) * 0.5f) - DescPush);
+        }
         _descLand = _descAt + _descOut * DescPush * 0.5f + _descOut * _descFall + DescOver;
     }
 
@@ -57,6 +74,17 @@ public partial class PaperCat
     private Vector3 DescendCarry(float t)
     {
         float hold = t - _descLean;
+        if (InStride && t < DescOff)
+        {
+            // In its stride: on over the edge with the speed it came with, into the speed it goes off
+            // with, never stopping; down and up as ever.
+            float off = DescOff, u = t / off, there = _descAt + _descOut * DescPush * 0.5f;
+            float on = (u * u * u - 2f * u * u + u) * _descComing * off + (-2f * u * u * u + 3f * u * u) * there
+                + (u * u * u - u * u) * _descOut * off;
+            float rise = hold < 0f ? -DescCrouch * Mathf.SmoothStep(0f, 1f, t / _descLean)
+                : Mathf.Lerp(-DescCrouch, DescRise, (hold / DescPush) * (hold / DescPush));
+            return new Vector3(0f, rise, on);
+        }
         if (hold < _descHold)
         {
             // Leaning out, low over the hind legs; then balancing, rocking a little over the edge.
@@ -75,7 +103,9 @@ public partial class PaperCat
         if (t - DescOff < _descFall) return new Vector3(0f, DescRise + DescUp * f - Gravity * f * f * 0.5f, z);
         // The front paws down: the hind end comes down after them, the body on over them a little.
         float k = Mathf.SmoothStep(0f, DescSettle, (t - DescOff - _descFall) / DescLand);
-        return new Vector3(0f, _jumpUp + _descLift * (1f - k), z + DescOver * k);
+        // In its stride it goes on, the speed it fell with carrying it into the run.
+        float onward = InStride ? _descOut * (t - DescOff - _descFall) : 0f;
+        return new Vector3(0f, _jumpUp + _descLift * (1f - k), z + DescOver * k + onward);
     }
 
     /// <summary>The body and the legs through the descent, over the standing pose.</summary>

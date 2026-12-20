@@ -115,6 +115,10 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   blocco; resta un attimo in equilibrio, poi le zampe dietro lo spingono via; cade col corpo ripido, muso
   in giù, e atterra sulle zampe davanti; solo dopo la parte dietro scende e si riassetta (`scripts/Cat/PaperCat.Descend.cs`; cursori «Scende»). Fino a
   2,2 m.
+- **Giù di corsa:** se corri verso il bordo e premi **Spazio**, non si ferma: passa il bordo nella sua
+  falcata, senza restare in equilibrio, col muso in giù, si lancia con buona parte della velocità che
+  aveva, e appena le zampe toccano terra riparte di corsa, dalla velocità con cui è atterrato. Anche
+  dopo la discesa da fermo, se tieni premuta una direzione, riparte di corsa appena atterrato.
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio. Se
   salendo tieni premuta una direzione, si tira su in un solo slancio, più rapido, senza restare
   appeso, e appena le zampe dietro arrivano sul bordo parte di corsa, a piena velocità in un attimo.
@@ -124,4 +128,4 @@ Nel visualizzatore il tasto **B** fa il salto sul posto: il gatto resta fermo e 
 sezione «Salto sui blocchi» del pannello lo regola. Per provarlo nella stanza senza mani:
 `drive=jump jumplog=1` (su un mezzo blocco da fermo, da lì sul blocco, giù dal bordo opposto, poi
 al trotto verso il blocco con Spazio premuto: troppo alto, non salta). `drive=jumprun`: di corsa verso il mezzo
-blocco con Spazio premuto, su entrambi e via di corsa.
+blocco con Spazio premuto, su entrambi, giù dal lato opposto nella falcata e via di corsa.

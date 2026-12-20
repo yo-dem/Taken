@@ -174,7 +174,7 @@ public partial class TestRoom : Node3D
         }
         if (Shot.Args.TryGetValue("drive", out var run) && run == "jumprun")
         {
-            // Running at the half block and the lone block behind it, Space held: up both, on running.
+            // Running at the half block and the lone block behind it, Space held: up both, on running, and down the far side in its stride.
             _player.Position = new Vector3(9.5f, 0f, 1.5f);
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), 3, t < 8f);
             _player.View = null;

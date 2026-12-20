@@ -145,6 +145,21 @@ public partial class CatController : CharacterBody3D
         var facing = Flat(GlobalBasis.Z);
         bool toward = !still && wanted.Normalized().Dot(facing) > 0.5f;
         bool edge = IsOnFloor() && Drop(0.07f + Cat.Speed * 0.45f) is not null;
+        // Space running at an edge: it goes on, and down in its stride, never stopping.
+        if (edge && toward && leap && Cat.Speed > 0.3f) _runOff = true;
+        if (!toward || still) _runOff = false;
+        if (_runOff)
+        {
+            if (IsOnFloor() && Drop(0.25f) is not null)
+            {
+                // This frame's stride first, then down from there: never a frame standing still.
+                Velocity = facing * Cat.Speed;
+                MoveAndSlide();
+                if (TryDown(facing)) { _runOff = false; return; }
+            }
+            edge = false;
+            leap = false;
+        }
         if (edge && toward)
         {
             rung = 0; // slows to a stop at the edge
@@ -212,6 +227,7 @@ public partial class CatController : CharacterBody3D
 
     private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
     private float _pressing;         // how long the player has pushed on toward an edge
+    private bool _runOff;            // Space running at an edge: down in its stride
     private float _runUp;            // walking up to a block to jump onto it: how long it may still take
     private bool _held;              // a way asked for this frame
     private bool _braking;           // slowing to stop short of a wall ahead
@@ -315,8 +331,8 @@ public partial class CatController : CharacterBody3D
         // The speed it comes with slides it on while it gathers, never closer to the face than where
         // it would take off from standing.
         float near = face >= 0f ? face - Cat.Face["jumpTakeoff"] * PaperMesh.Cm : ahead - 0.25f;
-        float coming = Mathf.Min(Cat.Speed, Mathf.Max(0f, near) * 2f / 0.5f);
-        Cat.Jump(up, ahead, coming, face, goOn: _held && up > 0f);
+        float coming = up < 0f ? Cat.Speed : Mathf.Min(Cat.Speed, Mathf.Max(0f, near) * 2f / 0.5f); // down, it goes on with its speed
+        Cat.Jump(up, ahead, coming, face, goOn: _held);
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"JUMP {_time:0.00}s up={up:0.00} ahead={ahead:0.00} coming={coming:0.00} from={GlobalPosition}");
         _rung = -1; // after the landing it takes up whatever gait is asked for
         _spin = 0f;
@@ -326,14 +342,17 @@ public partial class CatController : CharacterBody3D
     private void Carry(float dt, bool going)
     {
         // Up on top and asked to go on: it goes, rather than settle first.
+        bool down = Cat.JumpGoal.Up < 0f;
         if (going) Cat.EndJump();
         if (!Cat.Jumping)
         {
-            // Landed: on the floor again, from the next frame moved as ever, quick into its gait.
+            // Landed: on the floor again, from the next frame moved as ever, quick into its gait. Down
+            // and going on, it is already gathering into its run, from the speed it landed with.
             _jumped = false;
             _quick = true;
+            if (going && down) _rung = 3;
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"LANDED {_time:0.00}s at={GlobalPosition}");
-            Velocity = Vector3.Zero;
+            Velocity = going && down ? GlobalBasis.Z * Cat.Speed : Vector3.Zero; // running on: no frame standing still
             MoveAndSlide();
             return;
         }

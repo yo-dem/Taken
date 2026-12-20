@@ -32,7 +32,8 @@ public partial class PaperCat
     private const float FrontReach = 6.5f;
 
     /// <summary>Over the edge, the hind paws coming up onto it: from here it can run straight on.</summary>
-    public bool JumpSettling => Jumping && Hangs && _jumpT >= Before + _flight + GoOnAt * _haul;
+    public bool JumpSettling => Jumping && (Hangs ? _jumpT >= Before + _flight + GoOnAt * _haul
+        : Descends && _jumpT >= DescOff + _descFall + DescLand * DescSettle * 0.8f); // down: the hind paws landing
 
     // How far through the haul the hind paws reach the edge, the body coming over it.
     private const float GoOnAt = 0.6f;
@@ -53,7 +54,10 @@ public partial class PaperCat
         _blendSeconds = 0.18f;
         _plan.Clear();
         (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (Trot(), Run(), 0f, 0.25f);
-        _gait = _fromGait;
+        // Down in its stride: on from the speed it lands with, not from a trot's.
+        if (Descends && InStride)
+            while (_gaitBlend < 0.95f && Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend)).Speed < _descOut) _gaitBlend += 0.02f;
+        _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
     }
 
     /// <summary>Up onto something with a face to it: the jump that barely makes it.</summary>
