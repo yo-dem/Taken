@@ -144,9 +144,11 @@ public partial class CatController : CharacterBody3D
         // Space, jumps down. Space toward something it can reach jumps up onto it.
         var facing = Flat(GlobalBasis.Z);
         bool toward = !still && wanted.Normalized().Dot(facing) > 0.5f;
-        bool edge = IsOnFloor() && Drop(0.07f + Cat.Speed * 0.45f) is not null;
-        // Space running at an edge: it goes on, and down in its stride, never stopping.
-        if (edge && toward && leap && Cat.Speed > 0.3f) _runOff = true;
+        // How far ahead the edge is, if near: it runs on until it must slow to stop at it, as at a wall.
+        float? edgeAt = IsOnFloor() ? EdgeAhead(EdgeStop + Stopping(0.9f) + 0.12f) : null;
+        bool edge = edgeAt is not null;
+        // Space going at an edge, even slowing for it already: on, and down in its stride, never stopping.
+        if (edge && toward && leap && Cat.Speed > 0.05f) _runOff = true;
         if (!toward || still) _runOff = false;
         if (_runOff)
         {
@@ -162,10 +164,12 @@ public partial class CatController : CharacterBody3D
         }
         if (edge && toward)
         {
-            rung = 0; // slows to a stop at the edge
-            _pressing += dt;
+            // Once it has begun to slow for it, it goes on slowing, until it turns away.
+            if (edgeAt - EdgeStop < Stopping(Cat.Speed)) _edgeBraking = true;
+            if (_edgeBraking) rung = 0; // slows to a stop at the edge
+            if (Cat.Speed < 0.15f) _pressing += dt; // pushing on, stopped there: down
         }
-        else _pressing = 0f;
+        else (_pressing, _edgeBraking) = (0f, false);
 
         // A wall or a block ahead: going at it without Space, it slows in time to stop short of it,
         // where it would jump from, never running into it. (Space there jumps up, if it can.)
@@ -228,6 +232,16 @@ public partial class CatController : CharacterBody3D
     private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
     private float _pressing;         // how long the player has pushed on toward an edge
     private bool _runOff;            // Space running at an edge: down in its stride
+    private bool _edgeBraking;       // slowing to stop at an edge
+    private const float EdgeStop = 0.05f; // where it stops, short of an edge (it never goes over by itself)
+
+    /// <summary>How far ahead an edge with a drop is, within <paramref name="most"/> metres.</summary>
+    private float? EdgeAhead(float most)
+    {
+        for (float a = 0f; a <= most; a += 0.015f) if (Drop(a) is not null) return a;
+        return null;
+    }
+
     private float _runUp;            // walking up to a block to jump onto it: how long it may still take
     private bool _held;              // a way asked for this frame
     private bool _braking;           // slowing to stop short of a wall ahead

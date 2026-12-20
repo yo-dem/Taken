@@ -29,7 +29,7 @@ public partial class PaperCat
 
     // Coming at it running (cm/s): it goes over in its stride, never slowing to stand at the edge.
     private float _descComing;
-    private bool InStride => _descComing > 30f;
+    private bool InStride => _descComing > 10f;
 
     // The landing: quicker in its stride, running on.
     private float DescLand => InStride ? 0.28f : 0.45f;
@@ -65,7 +65,7 @@ public partial class PaperCat
             _descHold = 0f;
             _descOut = Mathf.Max(_descOut, _descComing * 0.6f);
             float there = _descAt + _descOut * DescPush * 0.5f;
-            _descLean = Mathf.Max(0.12f, there / ((_descComing + _descOut) * 0.5f) - DescPush);
+            _descLean = Mathf.Max(0.12f, there / Mathf.Max((_descComing + _descOut) * 0.5f, 45f) - DescPush); // never dawdling
         }
         _descLand = _descAt + _descOut * DescPush * 0.5f + _descOut * _descFall + DescOver;
     }

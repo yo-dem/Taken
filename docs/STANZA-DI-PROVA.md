@@ -109,13 +109,13 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   raddrizza, le zampe davanti fanno un passo avanti e quelle dietro salgono sopra
   (`scripts/Cat/PaperCat.Hang.cs`; cursori «Arriva a pelo», «Appeso al bordo», «Si tira su»).
   Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
-- **Giù:** arrivato al bordo si ferma e non cade. Per scendere premi **Spazio**, oppure continua a
+- **Giù:** correndo verso un bordo non rallenta prima del necessario: frena solo all'ultimo, come davanti a un muro, e si ferma sul bordo senza cadere. Per scendere premi **Spazio**, oppure continua a
   spingere verso il vuoto per quasi un secondo. Scende come un gatto vero: si sporge col muso in giù e
   mette le zampe davanti sulla parete, una dopo l'altra, mentre quelle dietro reggono il peso sul
   blocco; resta un attimo in equilibrio, poi le zampe dietro lo spingono via; cade col corpo ripido, muso
   in giù, e atterra sulle zampe davanti; solo dopo la parte dietro scende e si riassetta (`scripts/Cat/PaperCat.Descend.cs`; cursori «Scende»). Fino a
   2,2 m.
-- **Giù di corsa:** se corri verso il bordo e premi **Spazio**, non si ferma: passa il bordo nella sua
+- **Giù di corsa:** se corri verso il bordo e premi **Spazio**, anche quando ha già cominciato a frenare, non si ferma: passa il bordo nella sua
   falcata, senza restare in equilibrio, col muso in giù, si lancia con buona parte della velocità che
   aveva, e appena le zampe toccano terra riparte di corsa, dalla velocità con cui è atterrato. Anche
   dopo la discesa da fermo, se tieni premuta una direzione, riparte di corsa appena atterrato.
