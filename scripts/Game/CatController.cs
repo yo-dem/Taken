@@ -94,6 +94,7 @@ public partial class CatController : CharacterBody3D
         }
         else if (_runUp < 0f) _runUp = Mathf.Min(0f, _runUp + dt);
         if (still && !leap) Idle.Step(dt);
+        else Idle.Wake();
 
         // Asked to go back the way it came: it turns round on the spot (skidding first, if running)
         // rather than run round a wide curve.
@@ -117,7 +118,6 @@ public partial class CatController : CharacterBody3D
                 return;
             }
         }
-        else Idle.Wake();
 
         // At an edge with a drop ahead it stops rather than fall; pushing on toward it a moment, or
         // Space, jumps down. Space toward something it can reach jumps up onto it.

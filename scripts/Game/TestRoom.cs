@@ -127,6 +127,15 @@ public partial class TestRoom : Node3D
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
             view.Distance = Shot.Number("camdist", 1f);
         }
+        if (Shot.Args.TryGetValue("drive", out var wake) && wake == "start")
+        {
+            // Left alone until startat= seconds (the idle under way), then off running: it gets going on
+            // its legs, never sliding off before they move.
+            float startAt = Shot.Number("startat", 12f);
+            _player.Position = new Vector3(11f, 0f, 1.5f);
+            _player.Driver = t => t < startAt ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), 3, false);
+            _player.View = null;
+        }
         if (Shot.Args.TryGetValue("drive", out var round) && round == "about")
         {
             // About-turns along the free strip by the east wall: running, back (it skids round); a stop;

@@ -82,6 +82,8 @@ Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9*
 Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle zampe) e in
 `scripts/Game/CatController.cs` (`TryUp`, `TryDown`, `Carry`: cercare il blocco, guidare il corpo).
 
+- **Partenza:** se il gatto è seduto o sta facendo un gesto, premendo una direzione prima si rimette in
+  piedi (0,3 s) e poi parte camminando con le zampe, senza scivolare.
 - **Dietro front:** chiedendo una direzione a più di 120° da quella in cui va (per esempio S mentre corre
   avanti) il gatto non fa il giro largo ma si gira sul posto: le zampe davanti restano lì e zampettano, il
   sedere gira attorno a piccoli passi, il corpo si piega nella curva con la testa che anticipa. Di corsa

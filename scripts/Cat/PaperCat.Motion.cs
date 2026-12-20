@@ -55,14 +55,26 @@ public partial class PaperCat
             return;
         }
 
-        // Getting up from another pose: straight into the first gait on the way.
-        var way = Way(Gait.Still, onLegs ? gait ?? Gait.Still : Gait.Still);
-        _gait = _fromGait = _toGait = way.Count > 0 ? way[0] : Gait.Still;
-        _gaitBlend = 1f;
-        Plan(way, seconds);
-
+        // Getting up from another pose (or out of a gesture) to go somewhere: it stands first, quickly,
+        // and only then sets off, its legs taking up the gait as the body starts to move. Going at once
+        // while the body was still changing pose slid it over the floor, the paws not stepping.
         int n = Bones.Length;
         bool first = _toPosition.Length == 0;
+        var way = Way(Gait.Still, onLegs ? gait ?? Gait.Still : Gait.Still);
+        if (!first && onLegs && way.Count > 0 && way[0].Going > 0f)
+        {
+            seconds = Mathf.Min(seconds, 0.3f);
+            _gait = _fromGait = _toGait = Gait.Still;
+            _gaitBlend = 1f;
+            foreach (var g in way) _plan.Enqueue(g);
+            _nextAt = _time + seconds;
+        }
+        else
+        {
+            _gait = _fromGait = _toGait = way.Count > 0 ? way[0] : Gait.Still;
+            _gaitBlend = 1f;
+            Plan(way, seconds);
+        }
         var fromPosition = new Vector3[n];
         var fromRotation = new Quaternion[n];
         if (!first)
