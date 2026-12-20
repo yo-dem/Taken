@@ -3,8 +3,8 @@ using Godot;
 namespace Taken.Cat;
 
 /// <summary>
-/// The about-turn: asked to go back the way it came, the cat turns on the spot instead of running
-/// round a wide curve. Its front paws stay where they are, pattering round on the spot, and the
+/// The about-turn: asked to go back the way it came, the cat turns round in a tight U, nearly
+/// on the spot, instead of running round a wide curve. Its front paws stay where they are, pattering round on the spot, and the
 /// hindquarters swing round them in quick little steps. Nothing turns all of a piece: the head goes
 /// first, the chest after it, the hindquarters last, the body curving between them, the tail sweeping
 /// out behind like a rudder.
@@ -19,7 +19,7 @@ public partial class PaperCat
     // how long the swing round lasts and how far behind the front the hindquarters start (a share of it).
     // All but these, fixed for the turn, are read from their sliders as it goes.
     private float _aboutT = -1f, _aboutAngle, _aboutComing, _aboutSlide, _aboutLength, _aboutSkid;
-    private float _aboutSwing = 0.4f, _aboutDelay = 0.25f;
+    private float _aboutSwing = 0.4f, _aboutDelay = 0.25f, _aboutWide;
 
     private const float AboutPivot = 3.3f;  // cm ahead of the middle: the front paws, it turns round them
 
@@ -47,6 +47,7 @@ public partial class PaperCat
         _aboutSlide = Face["aboutSlide"] * _aboutSkid;
         _aboutSwing = Mathf.Max(0.1f, Face["aboutSwing"]);
         _aboutDelay = Mathf.Clamp(Face["aboutDelay"], 0f, 0.6f);
+        _aboutWide = Mathf.Max(0f, Face["aboutOffset"]);
         _aboutLength = _aboutSlide + _aboutSwing;
         _aboutT = 0f;
 
@@ -88,9 +89,13 @@ public partial class PaperCat
         float s = Mathf.Min(t, _aboutSlide);
         float slid = _aboutSlide > 0f ? _aboutComing * (s - s * s / (2f * _aboutSlide)) : 0f;
         float yaw = _aboutAngle * Front(SwingShare(t));
-        // Round the front paws: the middle swings round a point ahead of it.
+        // Round the front paws: the middle swings round a point ahead of it. Never quite on the spot:
+        // the front paws themselves go round a small circle, a tight U-turn that ends a little to the
+        // side it turned to (as wide as the slider says, across).
         var pivot = new Vector3(0f, 0f, AboutPivot);
-        var at = new Vector3(0f, 0f, slid) + pivot - new Basis(Vector3.Up, yaw) * pivot;
+        float r = _aboutWide * 0.5f, round = Mathf.Abs(yaw);
+        var arc = new Vector3(Mathf.Sign(_aboutAngle) * r * (1f - Mathf.Cos(round)), 0f, r * Mathf.Sin(round));
+        var at = new Vector3(0f, 0f, slid) + arc + pivot - new Basis(Vector3.Up, yaw) * pivot;
         return (yaw, at);
     }
 

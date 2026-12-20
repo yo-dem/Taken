@@ -85,7 +85,7 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
 - **Partenza:** se il gatto è seduto o sta facendo un gesto, premendo una direzione prima si rimette in
   piedi (0,3 s) e poi parte camminando con le zampe, senza scivolare.
 - **Dietro front:** chiedendo una direzione a più di 120° da quella in cui va (per esempio S mentre corre
-  avanti) il gatto non fa il giro largo ma si gira sul posto: le zampe davanti restano lì e zampettano, il
+  avanti) il gatto non fa il giro largo ma si gira quasi sul posto, su un piccolo arco a U (circa 7 cm): le zampe davanti restano lì e zampettano, il
   sedere gira attorno a piccoli passi fitti. Niente gira tutto insieme: prima la testa, poi il petto, per ultimo il
   sedere, col corpo che si piega a C tra loro e la coda che spazza come un timone. Di corsa
   prima sbanda: si abbassa, punta le zampe davanti e frena in circa 10 cm; poi si gira e riparte subito
