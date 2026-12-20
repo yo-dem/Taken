@@ -283,11 +283,19 @@ public partial class CatViewer : Node3D
 
     private float _aboutTuning, _aboutYaw, _aboutSign = 1f;
     private Vector3 _aboutFrom;
+    private bool _aboutSlowing; // slowing to a trot, to turn round once slow enough
 
-    /// <summary>Turns the cat round on the spot (skidding first if it was going), the other way each time.</summary>
+    /// <summary>Turns the cat round on the spot, the other way each time; running, it slows to a trot first.</summary>
     private void TurnAbout()
     {
         if (_cat.Turning) return;
+        if (_cat.Speed > _cat.TrotSpeed + 0.03f)
+        {
+            if (!_aboutSlowing) _cat.Transition(CatPose.Standing, Gait.Trot, 0.3f);
+            _aboutSlowing = true;
+            return;
+        }
+        _aboutSlowing = false;
         float coming = _cat.Speed;
         _aboutFrom = _cat.Position;
         _aboutYaw = _cat.Rotation.Y;
@@ -308,7 +316,7 @@ public partial class CatViewer : Node3D
     private void CarryAbout(float dt)
     {
         _aboutTuning = Mathf.Max(0f, _aboutTuning - dt);
-        if (_aboutTuning > 0f && !_cat.Turning) TurnAbout();
+        if ((_aboutTuning > 0f || _aboutSlowing) && !_cat.Turning) TurnAbout();
         if (!_cat.Turning) return;
         var (yaw, at) = _cat.AboutCarry;
         _cat.Rotation = _cat.Rotation with { Y = _aboutYaw + yaw };

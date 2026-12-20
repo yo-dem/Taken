@@ -88,7 +88,8 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   avanti) il gatto non fa il giro largo ma si gira quasi sul posto, su un piccolo arco a U (circa 7 cm): le zampe davanti restano lì e zampettano, il
   sedere gira attorno a piccoli passi fitti. Niente gira tutto insieme: prima la testa, poi il petto, per ultimo il
   sedere, col corpo che si piega a C tra loro e la coda che spazza come un timone. Di corsa
-  prima sbanda: si abbassa, punta le zampe davanti e frena in circa 10 cm; poi si gira e riparte subito
+  prima rallenta al trotto (circa 0,25 s, sempre a passi), poi gira mentre la velocità si spegne, e riparte con
+  dolcezza
   (`scripts/Cat/PaperCat.About.cs`).
 - **Davanti a un muro o a un blocco:** se ci vai contro senza Spazio, il gatto rallenta in tempo e si
   ferma a circa 22 cm (dove staccherebbe il salto), senza sbatterci; da lì Spazio fa il salto.

@@ -102,9 +102,18 @@ public partial class CatController : CharacterBody3D
         {
             float target = Mathf.Atan2(wanted.X, wanted.Z);
             float turn = Mathf.AngleDifference(Rotation.Y, target);
-            if (Mathf.Abs(turn) > AboutFrom)
+            if (Mathf.Abs(turn) > AboutFrom && Cat.Speed > Cat.TrotSpeed + 0.03f)
+            {
+                // Too fast to turn round: first it slows to a trot, straight on, its legs stepping all the
+                // way; then it turns.
+                rung = Mathf.Min(rung, 2);
+                _slowing = true;
+                wanted = Flat(GlobalBasis.Z);
+            }
+            else if (Mathf.Abs(turn) > AboutFrom)
             {
                 Idle.Wake();
+                _slowing = false;
                 // No skid where it would slide over an edge or into a wall.
                 float coming = Cat.Speed;
                 if (Drop(0.07f + coming * 0.12f) is not null || WallAhead(Flat(GlobalBasis.Z)) is < 0.15f) coming = 0f;
@@ -157,9 +166,11 @@ public partial class CatController : CharacterBody3D
         if (rung != _rung)
         {
             _rung = rung;
-            Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run }, _quick ? 0.1f : 0.6f);
+            float seconds = _quick ? 0.1f : _slowing || _gentle ? 0.3f : 0.6f;
+            Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run }, seconds);
         }
-        _quick = false;
+        _quick = _gentle = false;
+        if (still) _slowing = false;
         if (leap) Cat.Leap();
 
         // Turning toward the way wanted, faster when slow: a cat turns on the spot more easily. The
@@ -324,6 +335,8 @@ public partial class CatController : CharacterBody3D
     // ----- Turning round -----
 
     private const float AboutFrom = 2.1f; // radians: asked to turn further than this, it turns round on the spot
+    private bool _slowing;                 // slowing down to turn round
+    private bool _gentle;                  // just turned round: off again, smoothly
     private Vector3 _roundFrom;
     private float _roundYaw;
     private bool _turned; // an about-turn has just ended
@@ -334,7 +347,7 @@ public partial class CatController : CharacterBody3D
         if (!Cat.Turning)
         {
             _turned = false;
-            _quick = true;
+            _gentle = true; // off again smoothly
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ROUND {_time:0.00}s at={GlobalPosition}");
             return;
         }

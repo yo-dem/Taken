@@ -21,14 +21,15 @@ public partial class PaperCat
     private float _aboutT = -1f, _aboutAngle, _aboutComing, _aboutSlide, _aboutLength, _aboutSkid;
     private float _aboutSwing = 0.4f, _aboutDelay = 0.25f, _aboutWide;
 
+    private const float AboutCarryOn = 0.15f; // seconds: how quickly the speed it came with dies away
     private const float AboutPivot = 3.3f;  // cm ahead of the middle: the front paws, it turns round them
 
     // Each paw's steps, in shares of the swing: hind left, front left, hind right, front right.
     private static readonly (float From, float To)[][] AboutSteps =
     [
-        [(0.10f, 0.25f), (0.27f, 0.42f), (0.44f, 0.59f), (0.61f, 0.76f), (0.79f, 0.96f)],
+        [(0.04f, 0.20f), (0.24f, 0.40f), (0.44f, 0.60f), (0.64f, 0.80f), (0.83f, 0.98f)],
         [(0.00f, 0.17f), (0.28f, 0.45f), (0.58f, 0.76f)],
-        [(0.18f, 0.33f), (0.35f, 0.50f), (0.52f, 0.67f), (0.69f, 0.84f), (0.87f, 1.00f)],
+        [(0.00f, 0.12f), (0.15f, 0.30f), (0.34f, 0.50f), (0.54f, 0.70f), (0.74f, 0.88f), (0.90f, 1.00f)],
         [(0.13f, 0.30f), (0.43f, 0.60f), (0.73f, 0.90f)],
     ];
 
@@ -43,7 +44,8 @@ public partial class PaperCat
     {
         _aboutAngle = angle;
         _aboutComing = coming / PaperMesh.Cm;
-        _aboutSkid = Mathf.Clamp((coming - 0.15f) / 0.75f, 0f, 1f);
+        // Whoever turns it slows it to a trot first; only coming faster than that does it skid.
+        _aboutSkid = Mathf.Clamp((coming - 0.5f) / 0.4f, 0f, 1f);
         _aboutSlide = Face["aboutSlide"] * _aboutSkid;
         _aboutSwing = Mathf.Max(0.1f, Face["aboutSwing"]);
         _aboutDelay = Mathf.Clamp(Face["aboutDelay"], 0f, 0.6f);
@@ -66,7 +68,7 @@ public partial class PaperCat
         _gaitBlend = 1f;
         _pose = CatPose.Standing;
         _blend = 0f;
-        _blendSeconds = 0.08f;
+        _blendSeconds = 0.2f;
     }
 
     /// <summary>Where the turn has carried the cat from where it began: how far turned (radians) and moved (metres, its first axes).</summary>
@@ -88,6 +90,9 @@ public partial class PaperCat
     {
         float s = Mathf.Min(t, _aboutSlide);
         float slid = _aboutSlide > 0f ? _aboutComing * (s - s * s / (2f * _aboutSlide)) : 0f;
+        // Not skidding, the speed it came with carries it on a little as it starts to turn, dying away:
+        // never a stop dead.
+        if (_aboutSlide <= 0f) slid = _aboutComing * AboutCarryOn * (1f - Mathf.Exp(-t / AboutCarryOn));
         float yaw = _aboutAngle * Front(SwingShare(t));
         // Round the front paws: the middle swings round a point ahead of it. Never quite on the spot:
         // the front paws themselves go round a small circle, a tight U-turn that ends a little to the
