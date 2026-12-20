@@ -61,6 +61,15 @@ public partial class CatController : CharacterBody3D
         float dt = (float)delta;
         _time += dt;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
+        if (Driver is null && Input.IsActionJustPressed(Controls.Sit)) Sit();
+        // Asked to sit: it lets go of the controls, slows and sits. Sat down with a direction still
+        // held, it waits for it to be let go of before that can raise it again.
+        if (_sitHold)
+        {
+            if (way.LengthSquared() < 0.01f && !leap) _sitHold = false;
+            else (way, rung, leap) = (Vector2.Zero, 0, false);
+        }
+        if (_sitWanted) (way, rung, leap) = (Vector2.Zero, 0, false);
 
         // A jump carries the cat by itself, from start to landing: the controls wait. So does an about-turn.
         if (Cat.Jumping || _jumped)
@@ -110,7 +119,8 @@ public partial class CatController : CharacterBody3D
             }
         }
         else if (_runUp < 0f) _runUp = Mathf.Min(0f, _runUp + dt);
-        if (still && !leap) Idle.Step(dt);
+        if (_sitWanted) { } // about to sit: the idle waits
+        else if (still && !leap) Idle.Step(dt);
         else Idle.Wake();
 
         // Asked to go back the way it came: it turns round on the spot (skidding first, if running)
@@ -219,6 +229,14 @@ public partial class CatController : CharacterBody3D
         _quick = _gentle = false;
         if (still) _slowing = false;
         if (leap) Cat.Leap();
+        // Asked to sit, and stopped: it sits; left alone, the idle goes on from there.
+        if (_sitWanted && Cat.Speed < 0.02f && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
+        {
+            Idle.Wake();
+            Cat.Transition(CatPose.Sitting, null, 0.8f);
+            _sitWanted = false;
+            _sitHold = true;
+        }
 
         // Turning toward the way wanted, faster when slow: a cat turns on the spot more easily. The
         // turn gathers and eases off, never a fixed rate started and stopped at once.
@@ -261,6 +279,8 @@ public partial class CatController : CharacterBody3D
         return null;
     }
 
+    private bool _sitWanted; // asked to sit: slowing to sit down
+    private bool _sitHold;   // sat down with a direction held: it waits for it to be let go of
     private float _runUp;            // walking up to a block to jump onto it: how long it may still take
     private bool _held;              // a way asked for this frame
     private bool _braking;           // slowing to stop short of a wall ahead
@@ -372,6 +392,25 @@ public partial class CatController : CharacterBody3D
     }
 
     /// <summary>Carries the cat along its jump, turned square to it while it gathers.</summary>
+    /// <summary>
+    /// The sit key: standing, it sits (stopping first, if going); sitting or curled up, it stands.
+    /// Pressed again while slowing to sit, it changes its mind. In a jump or a turn it does nothing.
+    /// </summary>
+    public void Sit()
+    {
+        if (Cat.Jumping || _jumped || Cat.Turning || _turned) return;
+        if (Cat.CurrentPose == CatPose.Sitting || Cat.CurrentPose == CatPose.Curled)
+        {
+            (_sitWanted, _sitHold) = (false, false);
+            Idle.Wake();
+            Cat.Transition(CatPose.Standing, Gait.Still, 0.8f);
+            _rung = 0;
+            return;
+        }
+        _sitWanted = !_sitWanted;
+        if (_sitWanted) Idle.Wake(); // a gesture under way stops
+    }
+
     private void Carry(float dt, bool going)
     {
         // Up on top and asked to go on: it goes, rather than settle first.

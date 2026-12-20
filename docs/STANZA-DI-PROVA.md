@@ -12,11 +12,14 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | tasto destro del mouse | | corre avanti, come W |
 | + Shift | levetta spinta in parte, o dorsale destro | trotta |
 | Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta giù |
+| C | B | si siede; se sta correndo prima rallenta, poi si siede; seduto o acciambellato, si alza |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
 | Esc | | lascia il mouse |
 | rotella | | visuale più vicina o più lontana |
 
 All'avvio il gatto è seduto, e la telecamera arriva da lontano e dall'alto e si avvicina rallentando fino al gatto (circa 4 s, a 1 m da lui); la rotella la interrompe subito, e intanto puoi già girarla col mouse.
+
+Con **C** (B sul gamepad) si siede quando vuoi: da fermo subito, di corsa dopo aver rallentato come quando lasci i tasti. Se ti siedi tenendo premuta una direzione, resta seduto finché non la lasci; poi una direzione lo fa alzare e partire, e C lo fa alzare e restare in piedi. Lasciato seduto, l'attesa continua da lì (si lecca, si lava, si acciambella). In salto o durante una giravolta C non fa nulla. `drive=sit` lo prova: si alza, corre, si siede di corsa con avanti premuto, riparte, si ferma e si siede da fermo.
 
 Le direzioni sono quelle della telecamera: avanti è "via da me".
 
