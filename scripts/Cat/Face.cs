@@ -16,7 +16,7 @@ public sealed class Face
     /// <c>Pose</c>: it bends the sitting pose. <c>Trot</c>: it shapes the trot, live.</summary>
     public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default,
         bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false, bool Leap = false, bool Run = false,
-        bool Curl = false, bool Jump = false);
+        bool Curl = false, bool Jump = false, bool About = false);
 
     public static readonly Setting[] Settings =
     [
@@ -129,6 +129,18 @@ public sealed class Face
         new("dropOut", "Scende: slancio in avanti (cm/s)", 20f, 120f, 37.23f, Jump: true),
         new("jumpHaulTime", "Si tira su: durata (s)", 0.3f, 1.5f, 0.57f, Jump: true),
         new("jumpHaulHead", "Si tira su: testa giù nello sforzo (cm)", 0f, 8f, 5f, Jump: true),
+        new("aboutSwing", "Durata del giro (s)", 0.2f, 0.9f, 0.4f, About: true),
+        new("aboutDelay", "Sedere: parte in ritardo (quota del giro)", 0f, 0.5f, 0.25f, About: true),
+        new("aboutCurve", "Corpo: piegato a C (quota del ritardo)", 0f, 1f, 0.6f, About: true),
+        new("aboutLead", "Testa: anticipa il giro (gradi)", 0f, 80f, 42f, About: true),
+        new("aboutLean", "Corpo: inclinato nella curva (gradi)", 0f, 20f, 6f, About: true),
+        new("aboutTail", "Coda: spazza (gradi, alla base)", 0f, 40f, 12f, About: true),
+        new("aboutLow", "Corpo: si abbassa girando (cm)", 0f, 2.5f, 0.8f, About: true),
+        new("aboutLift", "Passi: quanto alza le zampe (cm)", 0f, 2.5f, 1.2f, About: true),
+        new("aboutSlide", "Sbandata: durata (s, di corsa)", 0f, 0.5f, 0.22f, About: true),
+        new("aboutSkidLow", "Sbandata: si abbassa (cm)", 0f, 3f, 1.6f, About: true),
+        new("aboutSkidNose", "Sbandata: muso su (gradi)", 0f, 20f, 7f, About: true),
+        new("aboutBrace", "Sbandata: zampe davanti puntate avanti (cm)", 0f, 4f, 2.4f, About: true),
 
         new("trotRate", "Passi al secondo (cicli)", 1.5f, 3.5f, 2.47f, Trot: true),
         new("trotDuty", "Tempo a terra di ogni zampa", 0.3f, 0.65f, 0.3f, Trot: true),

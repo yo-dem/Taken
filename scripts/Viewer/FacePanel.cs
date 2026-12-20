@@ -58,10 +58,13 @@ public partial class FacePanel : PanelContainer
         _group = Jumping;
         Section(list, "Salto sui blocchi  (B: salta su, N: scende, sul posto finché regoli)", s => s.Jump);
         Add(Reset("Valori iniziali del salto sui blocchi", s => s.Jump));
+        _group = Turning;
+        Section(list, "Giravolta  (G: si gira, di corsa sbanda; si ripete finché regoli)", s => s.About);
+        Add(Reset("Valori iniziali della giravolta", s => s.About));
         _group = "face";
-        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump);
+        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
-        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump));
+        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About));
         _group = "";
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
@@ -85,6 +88,9 @@ public partial class FacePanel : PanelContainer
     /// <summary>A slider of the jump onto a block moved.</summary>
     public System.Action? JumpEdited;
 
+    /// <summary>A slider of the about-turn moved.</summary>
+    public System.Action? AboutEdited;
+
     /// <summary>Called when a slider of the leap moves, for the viewer to make the cat run and leap.</summary>
     public System.Action? LeapEdited;
 
@@ -93,6 +99,9 @@ public partial class FacePanel : PanelContainer
 
     /// <summary>The group of the jump onto blocks, for <see cref="Only"/>.</summary>
     public const string Jumping = "jump";
+
+    /// <summary>The group of the about-turn, for <see cref="Only"/>.</summary>
+    public const string Turning = "about";
 
     private VBoxContainer _list = null!;
     private ScrollContainer _scroll = null!;
@@ -143,6 +152,7 @@ public partial class FacePanel : PanelContainer
                 else if (setting.Lick) LickEdited?.Invoke();
                 else if (setting.Leap) LeapEdited?.Invoke();
                 else if (setting.Jump) JumpEdited?.Invoke();
+                else if (setting.About) AboutEdited?.Invoke();
                 else if (setting.Body)
                 {
                     _cat.RequestBody(preview: true); // coarse, at once, in the background
@@ -170,6 +180,7 @@ public partial class FacePanel : PanelContainer
             else if (first.Lick) LickEdited?.Invoke();
             else if (first.Leap) LeapEdited?.Invoke();
             else if (first.Jump) JumpEdited?.Invoke();
+            else if (first.About) AboutEdited?.Invoke();
             else
             {
                 _cat.RebuildHead();

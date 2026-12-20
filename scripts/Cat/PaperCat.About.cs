@@ -16,11 +16,12 @@ public partial class PaperCat
     // Seconds since the turn began (negative: none); how far it turns (radians, + as the yaw goes);
     // the speed it came in with (cm a second); how long the skid and the whole turn last; how much of
     // a skid it is (0 to 1).
+    // how long the swing round lasts and how far behind the front the hindquarters start (a share of it).
+    // All but these, fixed for the turn, are read from their sliders as it goes.
     private float _aboutT = -1f, _aboutAngle, _aboutComing, _aboutSlide, _aboutLength, _aboutSkid;
+    private float _aboutSwing = 0.4f, _aboutDelay = 0.25f;
 
-    private const float AboutSwing = 0.4f;  // seconds the swing round takes
     private const float AboutPivot = 3.3f;  // cm ahead of the middle: the front paws, it turns round them
-    private const float AboutLift = 1.2f;   // cm a paw lifts as it steps
 
     // Each paw's steps, in shares of the swing: hind left, front left, hind right, front right.
     private static readonly (float From, float To)[][] AboutSteps =
@@ -43,8 +44,10 @@ public partial class PaperCat
         _aboutAngle = angle;
         _aboutComing = coming / PaperMesh.Cm;
         _aboutSkid = Mathf.Clamp((coming - 0.15f) / 0.75f, 0f, 1f);
-        _aboutSlide = 0.22f * _aboutSkid;
-        _aboutLength = _aboutSlide + AboutSwing;
+        _aboutSlide = Face["aboutSlide"] * _aboutSkid;
+        _aboutSwing = Mathf.Max(0.1f, Face["aboutSwing"]);
+        _aboutDelay = Mathf.Clamp(Face["aboutDelay"], 0f, 0.6f);
+        _aboutLength = _aboutSlide + _aboutSwing;
         _aboutT = 0f;
 
         // Whatever it was doing stops; the body eases from where it is into the turn.
@@ -77,7 +80,7 @@ public partial class PaperCat
     }
 
     // How far into the swing round (0 to 1), at a moment.
-    private float SwingShare(float t) => Mathf.Clamp((t - _aboutSlide) / AboutSwing, 0f, 1f);
+    private float SwingShare(float t) => Mathf.Clamp((t - _aboutSlide) / _aboutSwing, 0f, 1f);
 
     /// <summary>How far turned and where the middle is (cm, the axes it started in), at a moment.</summary>
     private (float Yaw, Vector3 At) AboutAt(float t)
@@ -93,13 +96,11 @@ public partial class PaperCat
 
     // How far round the front of the body has come (it leads), and the hindquarters (they follow), at
     // a share of the swing.
-    private static float Front(float k) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp(k / 0.75f, 0f, 1f));
-    private static float Rear(float k) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp((k - 0.25f) / 0.75f, 0f, 1f));
+    private float Front(float k) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp(k / (1f - _aboutDelay), 0f, 1f));
+    private float Rear(float k) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp((k - _aboutDelay) / (1f - _aboutDelay), 0f, 1f));
 
     /// <summary>How far the hindquarters lag behind the front (radians, as the yaw goes): the body's curve.</summary>
-    private float Lag(float k) => _aboutAngle * (Front(k) - Rear(k)) * AboutCurve;
-
-    private const float AboutCurve = 0.6f; // how much of the lag the spine takes up as a curve
+    private float Lag(float k) => _aboutAngle * (Front(k) - Rear(k)) * Face["aboutCurve"];
 
     private void StepAbout(float dt)
     {
@@ -129,19 +130,19 @@ public partial class PaperCat
         // behind the front, the spine curving between them, the neck taking the rest; the head looks
         // round first, before the body follows; the tail sweeps out after them, a wave running down it.
         float swing = Mathf.Sin(Mathf.Pi * k);
-        float low = (0.8f * swing + 1.6f * braced) * Mathf.SmoothStep(0f, 0.1f, t);
+        float low = (Face["aboutLow"] * swing + Face["aboutSkidLow"] * braced) * Mathf.SmoothStep(0f, 0.1f, t);
         float lag = Mathf.RadToDeg(Lag(k));
         Move("hips", new Vector3(0f, -low, 0f));
-        Pose("hips", Euler(-7f * braced, 0f, 0f) * Euler(0f, -lag, 0f));
-        float lead = sign * 42f * Mathf.Sin(Mathf.Pi * Mathf.Min(1f, k * 1.5f + 0.08f * _aboutSkid)) * Mathf.SmoothStep(0f, 0.12f, t);
-        float lean = sign * 6f * swing; // leaning into the turn
+        Pose("hips", Euler(-Face["aboutSkidNose"] * braced, 0f, 0f) * Euler(0f, -lag, 0f));
+        float lead = sign * Face["aboutLead"] * Mathf.Sin(Mathf.Pi * Mathf.Min(1f, k * 1.5f + 0.08f * _aboutSkid)) * Mathf.SmoothStep(0f, 0.12f, t);
+        float lean = sign * Face["aboutLean"] * swing; // leaning into the turn
         Turn("spine", Euler(0f, lag * 0.65f, -lean));
         Turn("neck", Euler(5f * braced, lag * 0.35f + lead * 0.45f, 0f));
         Turn("head", Euler(3f * braced, lead * 0.55f, -lead * 0.1f));
         for (int i = 0; i < 4; i++)
         {
             float wave = Mathf.Sin(Mathf.Pi * Mathf.Clamp((k - 0.08f * i) / 0.76f, 0f, 1f));
-            Turn("tail." + i, Euler(-8f * wave, -sign * (12f + 8f * i) * wave, 0f));
+            Turn("tail." + i, Euler(-8f * wave, -sign * Face["aboutTail"] * (1f + 0.67f * i) * wave, 0f));
         }
 
         var bodyTurn = _skeleton.GetBoneGlobalPose(B("spine")).Basis.GetRotationQuaternion();
@@ -150,7 +151,7 @@ public partial class PaperCat
             bool isFront = i is 1 or 3;
             var (stand, turn) = _standPaws[i];
             // Braced ahead while skidding: the front paws reach out in front, the hind ones a little.
-            var brace = Vector3.Back * (isFront ? 2.4f : 0.8f) * _aboutSkid * PaperMesh.Cm;
+            var brace = Vector3.Back * (isFront ? Face["aboutBrace"] : Face["aboutBrace"] / 3f) * _aboutSkid * PaperMesh.Cm;
 
             Vector3 target;
             float facingYaw;
@@ -169,7 +170,7 @@ public partial class PaperCat
                 // The hind paws stand under the hindquarters, turned behind the front by the lag.
                 Vector3 Spot(float share, Vector3 extra)
                 {
-                    var (y, a) = AboutAt(_aboutSlide + share * AboutSwing);
+                    var (y, a) = AboutAt(_aboutSlide + share * _aboutSwing);
                     var place = stand + extra;
                     if (!isFront) place = hipJoint + new Basis(Vector3.Up, -Lag(share)) * (place - hipJoint);
                     return a * PaperMesh.Cm + new Basis(Vector3.Up, y) * place;
@@ -190,7 +191,7 @@ public partial class PaperCat
                     if (k > from)
                     {
                         float u = Mathf.SmoothStep(0f, 1f, (k - from) / (to - from));
-                        target = placed.Lerp(next, u) + Vector3.Up * AboutLift * Mathf.Sin(Mathf.Pi * u) * PaperMesh.Cm;
+                        target = placed.Lerp(next, u) + Vector3.Up * Face["aboutLift"] * Mathf.Sin(Mathf.Pi * u) * PaperMesh.Cm;
                         facingYaw = Mathf.Lerp(placedYaw, nextYaw, u);
                     }
                     break;

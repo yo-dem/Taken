@@ -131,7 +131,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(_panel = new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap, JumpEdited = EditJump });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(_panel = new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap, JumpEdited = EditJump, AboutEdited = EditAbout });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
@@ -206,6 +206,14 @@ public partial class CatViewer : Node3D
                 if (_panel is not null) _panel.Visible = true;
                 return;
             }
+            if (key.Keycode == Key.G)
+            {
+                // G: an about-turn on the spot; running or trotting, it skids first.
+                TurnAbout();
+                _panel?.Only(FacePanel.Turning);
+                if (_panel is not null) _panel.Visible = true;
+                return;
+            }
             if (key.Keycode == Key.J)
             {
                 // J: a leap, while running.
@@ -269,6 +277,42 @@ public partial class CatViewer : Node3D
         if (_down) _cat.Jump(-0.5f, 0.3f, 0f, 0.04f); // the edge just ahead of it
         else _cat.Jump(0.5f, face + 0.1f, 0f, face);
         ShowKeys();
+    }
+
+    // ----- The about-turn -----
+
+    private float _aboutTuning, _aboutYaw, _aboutSign = 1f;
+    private Vector3 _aboutFrom;
+
+    /// <summary>Turns the cat round on the spot (skidding first if it was going), the other way each time.</summary>
+    private void TurnAbout()
+    {
+        if (_cat.Turning) return;
+        float coming = _cat.Speed;
+        _aboutFrom = _cat.Position;
+        _aboutYaw = _cat.Rotation.Y;
+        _cat.AboutTurn(Mathf.Pi * _aboutSign, coming);
+        _aboutSign = -_aboutSign; // back the way it came, next time
+        _pose = 0;
+        ShowKeys();
+    }
+
+    /// <summary>A slider of the about-turn moved: it turns, and keeps turning while the sliders move.</summary>
+    private void EditAbout()
+    {
+        _aboutTuning = 2.5f;
+        if (!_cat.Turning) TurnAbout();
+    }
+
+    /// <summary>Carries the cat round its about-turn, where the turn has it.</summary>
+    private void CarryAbout(float dt)
+    {
+        _aboutTuning = Mathf.Max(0f, _aboutTuning - dt);
+        if (_aboutTuning > 0f && !_cat.Turning) TurnAbout();
+        if (!_cat.Turning) return;
+        var (yaw, at) = _cat.AboutCarry;
+        _cat.Rotation = _cat.Rotation with { Y = _aboutYaw + yaw };
+        _cat.Position = _aboutFrom + Basis.FromEuler(new Vector3(0f, _aboutYaw, 0f)) * at;
     }
 
     private float _jumpTuning;
@@ -338,6 +382,7 @@ public partial class CatViewer : Node3D
 
     public override void _Process(double delta)
     {
+        CarryAbout((float)delta);
         _jumpTuning = Mathf.Max(0f, _jumpTuning - (float)delta);
         if (_jumpTuning > 0f && !_cat.Jumping) JumpInPlace();
         ShowBlock();
@@ -363,7 +408,7 @@ public partial class CatViewer : Node3D
             keys.Append(i == _pose ? $"[{label}  {Actions[i].Name}]" : $"{label}  {Actions[i].Name}");
         }
         if (Actions[_pose].Gait == Gait.Run) keys.Append("     J  Salta");
-        keys.Append("     B  Salta su un blocco     N  Scende");
+        keys.Append("     B  Salta su un blocco     N  Scende     G  Giravolta");
         keys.Append(_slow ? "     [L  Lento]" : "     L  Lento").Append("     P  Pavimento");
         _label.Text = keys.ToString();
     }
