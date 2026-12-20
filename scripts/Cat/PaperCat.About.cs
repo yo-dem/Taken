@@ -112,6 +112,25 @@ public partial class PaperCat
     /// <summary>How far the hindquarters lag behind the front (radians, as the yaw goes): the body's curve.</summary>
     private float Lag(float k) => _aboutAngle * (Front(k) - Rear(k)) * Face["aboutCurve"];
 
+    /// <summary>
+    /// Nearly round, and asked to go on: it sets off at once, rather than finish the turn standing; the
+    /// little turn left is the steering's. Returns whether it did.
+    /// </summary>
+    public bool EndAbout(Gait to)
+    {
+        if (!Turning || SwingShare(_aboutT) < 0.8f) return false;
+        _aboutT = -1f;
+        for (int i = 0; i < _fromPosition.Length; i++)
+            (_fromPosition[i], _fromRotation[i]) = (_skeleton.GetBonePosePosition(i), _skeleton.GetBonePoseRotation(i));
+        ReadPaws(_fromPaws);
+        _blend = 0f;
+        _blendSeconds = 0.25f;
+        _plan.Clear();
+        (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (Gait.Walk, Now(to), 0f, 0.45f);
+        _gait = _fromGait;
+        return true;
+    }
+
     private void StepAbout(float dt)
     {
         if (!Turning) return;

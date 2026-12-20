@@ -136,6 +136,22 @@ public partial class TestRoom : Node3D
             _player.Driver = t => t < startAt ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), 3, false);
             _player.View = null;
         }
+        if (Shot.Args.TryGetValue("drive", out var halt) && halt is "stop" or "back")
+        {
+            // Running along the free strip by the east wall, then the controls let go (stop: it runs on
+            // a little, slowing to a stop), or pulled back (back: it slows, turns round, and is off again).
+            _player.Position = new Vector3(11f, 0f, 1.5f);
+            bool back = halt == "back";
+            _player.Driver = t => t switch
+            {
+                < 1f => (Vector2.Zero, 0, false),
+                < 3f => (new Vector2(0f, 1f), 3, false),
+                _ => back && t < 7f ? (new Vector2(0f, -1f), 3, false) : (Vector2.Zero, 0, false),
+            };
+            _player.View = null;
+            view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 90f));
+            view.Distance = Shot.Number("camdist", 1.2f);
+        }
         if (Shot.Args.TryGetValue("drive", out var round) && round == "about")
         {
             // About-turns along the free strip by the east wall: running, back (it skids round); a stop;

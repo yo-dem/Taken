@@ -82,14 +82,17 @@ Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9*
 Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle zampe) e in
 `scripts/Game/CatController.cs` (`TryUp`, `TryDown`, `Carry`: cercare il blocco, guidare il corpo).
 
+- **Lasciando i comandi:** il gatto prosegue rallentando per circa un secondo e mezzo prima di fermarsi
+  (cursore «Lasciando i comandi: frena in», nella sezione della corsa). Davanti a un bordo o a un muro invece
+  si ferma in tempo.
 - **Partenza:** se il gatto è seduto o sta facendo un gesto, premendo una direzione prima si rimette in
   piedi (0,3 s) e poi parte camminando con le zampe, senza scivolare.
 - **Dietro front:** chiedendo una direzione a più di 120° da quella in cui va (per esempio S mentre corre
   avanti) il gatto non fa il giro largo ma si gira quasi sul posto, su un piccolo arco a U (circa 7 cm): le zampe davanti restano lì e zampettano, il
   sedere gira attorno a piccoli passi fitti. Niente gira tutto insieme: prima la testa, poi il petto, per ultimo il
-  sedere, col corpo che si piega a C tra loro e la coda che spazza come un timone. Di corsa
-  prima rallenta al trotto (circa 0,6 s, sempre a passi; cursore «Di corsa: frena prima di girarsi»), poi gira mentre la velocità si spegne, e riparte con
-  dolcezza
+  sedere, col corpo che si piega a C tra loro e la coda che spazza come un timone. Se va
+  veloce prima frena fin quasi a fermarsi (circa 0,6 s, sempre a passi; cursore «Di corsa: frena prima di
+  girarsi»), poi gira; se tieni premuto riparte già sulla fine del giro, senza pausa
   (`scripts/Cat/PaperCat.About.cs`).
 - **Davanti a un muro o a un blocco:** se ci vai contro senza Spazio, il gatto rallenta in tempo e si
   ferma a circa 22 cm (dove staccherebbe il salto), senza sbatterci; da lì Spazio fa il salto.

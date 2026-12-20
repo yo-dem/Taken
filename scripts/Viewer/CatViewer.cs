@@ -285,13 +285,13 @@ public partial class CatViewer : Node3D
     private Vector3 _aboutFrom;
     private bool _aboutSlowing; // slowing to a trot, to turn round once slow enough
 
-    /// <summary>Turns the cat round on the spot, the other way each time; running, it slows to a trot first.</summary>
+    /// <summary>Turns the cat round on the spot, the other way each time; going, it slows almost to a stop first.</summary>
     private void TurnAbout()
     {
         if (_cat.Turning) return;
-        if (_cat.Speed > _cat.TrotSpeed + 0.03f)
+        if (_cat.Speed > _cat.WalkSpeed + 0.02f)
         {
-            if (!_aboutSlowing) _cat.Transition(CatPose.Standing, Gait.Trot, _cat.Face["aboutBrake"]);
+            if (!_aboutSlowing) _cat.SlowTo(Gait.Walk, _cat.Face["aboutBrake"]);
             _aboutSlowing = true;
             return;
         }

@@ -111,6 +111,17 @@ public partial class PaperCat
     /// <summary>How fast it trots (metres a second), as the trot's sliders have it.</summary>
     public float TrotSpeed => Trot().Speed * PaperMesh.Cm;
 
+    /// <summary>How fast it walks (metres a second).</summary>
+    public float WalkSpeed => Gait.Walk.Speed * PaperMesh.Cm;
+
+    /// <summary>Slows (or speeds) straight to a gait over some seconds, without the gaits between.</summary>
+    public void SlowTo(Gait to, float seconds)
+    {
+        _plan.Clear();
+        _thenPose = null;
+        (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, Now(to), 0f, Mathf.Max(0.05f, seconds));
+    }
+
     /// <summary>Moves the gait's numbers toward the wanted ones, and the step cycle on.</summary>
     private void StepGait(float dt)
     {

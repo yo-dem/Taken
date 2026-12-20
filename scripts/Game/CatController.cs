@@ -65,8 +65,19 @@ public partial class CatController : CharacterBody3D
         }
         if (Cat.Turning || _turned)
         {
-            CarryRound();
-            return;
+            // Nearly round and still asked to go: off at once, no pause.
+            if (Cat.Turning && way.LengthSquared() > 0.01f && Cat.EndAbout(rung switch { 2 => Gait.Trot, _ => Gait.Run }))
+            {
+                _turned = false;
+                _rung = rung;
+                _spin = 0f;
+                if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"OFF {_time:0.00}s at={GlobalPosition}");
+            }
+            else
+            {
+                CarryRound();
+                return;
+            }
         }
 
         // Which way, on the floor, from the camera's point of view.
@@ -102,12 +113,13 @@ public partial class CatController : CharacterBody3D
         {
             float target = Mathf.Atan2(wanted.X, wanted.Z);
             float turn = Mathf.AngleDifference(Rotation.Y, target);
-            if (Mathf.Abs(turn) > AboutFrom && Cat.Speed > Cat.TrotSpeed + 0.03f)
+            if (Mathf.Abs(turn) > AboutFrom && Cat.Speed > Cat.WalkSpeed + 0.02f)
             {
-                // Too fast to turn round: first it slows to a trot, straight on, its legs stepping all the
-                // way; then it turns.
-                rung = Mathf.Min(rung, 2);
+                // Going: first it slows almost to a stop, straight on, its legs stepping all the way;
+                // then it turns.
+                if (!_slowing) Cat.SlowTo(Gait.Walk, Cat.Face["aboutBrake"]);
                 _slowing = true;
+                rung = _rung = 1;
                 wanted = Flat(GlobalBasis.Z);
             }
             else if (Mathf.Abs(turn) > AboutFrom)
@@ -166,7 +178,9 @@ public partial class CatController : CharacterBody3D
         if (rung != _rung)
         {
             _rung = rung;
-            float seconds = _quick ? 0.1f : _slowing ? Cat.Face["aboutBrake"] : _gentle ? 0.3f : 0.6f;
+            // Let go of, it runs on a while, slowing; stopping at an edge or short of a wall, it stops in time.
+            bool letGo = still && rung == 0 && !_braking && !edge;
+            float seconds = _quick ? 0.1f : _gentle ? 0.3f : letGo ? Cat.Face["runStop"] : 0.6f;
             Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run }, seconds);
         }
         _quick = _gentle = false;
