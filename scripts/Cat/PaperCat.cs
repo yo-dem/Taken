@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Taken.Cat;
@@ -279,8 +280,43 @@ public partial class PaperCat : Node3D
             _skin.SetBindPose(eye, new Transform3D(Basis.Identity, -at * PaperMesh.Cm));
             p.Disc(eye, Ink, at, normal, Vector3.Up, f["eyeWidth"], f["eyeTall"], 12, lift: 0.04f);
         }
+        float ns = f["noseSize"];
         if (p.Project(c + new Vector3(0f, ny, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
-            p.Disc(head, Nose, nose, noseNormal, Vector3.Down, f["noseSize"], f["noseSize"] * 0.8f, 3, lift: 0.04f);
+            p.Nose(head, Nose, nose, noseNormal, ns, ns * 0.8f, f["noseDepth"], f["noseRound"]);
+
+        // The mouth: a short line down from the nose's point, then each side a little curve down and
+        // out and up again at the corner, drawn on the muzzle.
+        {
+            float tip = ny - ns * 0.8f * 0.85f, drop = f["mouthDrop"], wide = f["mouthWidth"];
+            float curve = f["mouthCurve"], smile = f["mouthSmile"];
+            var line = new List<Vector3>();
+            var normals = new List<Vector3>();
+            void Through(IEnumerable<Vector2> path)
+            {
+                line.Clear();
+                normals.Clear();
+                foreach (var q in path)
+                    if (p.Project(c + new Vector3(q.X, q.Y, 12f), Vector3.Forward, first, last, out var on, out var n))
+                    {
+                        line.Add(on);
+                        normals.Add(n);
+                    }
+                if (line.Count > 1) p.Line(head, Nose, line, normals, f["mouthLine"]);
+            }
+            const int steps = 8;
+            if (drop > 0.01f) Through(Enumerable.Range(0, 4).Select(k => new Vector2(0f, tip - drop * k / 3f)));
+            if (wide > 0.01f)
+                foreach (float sign in new[] { 1f, -1f })
+                    Through(Enumerable.Range(0, steps + 1).Select(k =>
+                    {
+                        float t = (float)k / steps;
+                        return new Vector2(sign * wide * t, tip - drop - curve * Mathf.Sin(Mathf.Pi * t) + smile * t * t);
+                    }));
+            // No fur over it: at the line's middle and along each side.
+            foreach (var q in new[] { new Vector2(0f, tip - drop * 0.5f), new Vector2(wide * 0.5f, tip - drop - curve), new Vector2(-wide * 0.5f, tip - drop - curve) })
+                if (p.Project(c + new Vector3(q.X, q.Y, 12f), Vector3.Forward, first, last, out var on, out _))
+                    p.BareSpots.Add(new Vector4(on.X * PaperMesh.Cm, on.Y * PaperMesh.Cm, on.Z * PaperMesh.Cm, Mathf.Max(wide * 0.55f, drop * 0.6f) * PaperMesh.Cm));
+        }
 
         // Whiskers: a fan each side of the muzzle, rooted beside and under the nose, reaching out
         // sideways and a little forward, bending down toward the tips.
@@ -411,7 +447,7 @@ public partial class PaperCat : Node3D
         uniform float tip;
         uniform float droop;
         uniform float back;
-        uniform vec4 bare[4];         // eyes and nose: no fur on them or close round them
+        uniform vec4 bare[8];         // eyes and nose: no fur on them or close round them
         uniform float clear;          // how far round them (metres)
         //PATCHES
         varying vec3 paper;
@@ -436,7 +472,7 @@ public partial class PaperCat : Node3D
         }
         void fragment() {
             if (grows < 0.5) discard;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 8; i++)
                 if (bare[i].w > 0.0 && distance(rooted, bare[i].xyz) < bare[i].w + clear) discard;
             vec3 q = rooted * density;
             vec3 cell = floor(q);
@@ -462,7 +498,7 @@ public partial class PaperCat : Node3D
     private readonly System.Collections.Generic.List<ShaderMaterial> _shells = [], _headShells = [];
     private ShaderMaterial _headMaterial = null!;
     private Shader? _furShader;
-    private Vector4[] _bare = new Vector4[4];
+    private Vector4[] _bare = new Vector4[8];
 
     /// <summary>
     /// Every frame: the fur follows the sliders, the body's and the face's each with their own
@@ -478,7 +514,7 @@ public partial class PaperCat : Node3D
             Coat(m, coat);
             m.SetShaderParameter("whisker", whisker.SrgbToLinear());
         }
-        Shells(_material, _shells, "fur", new Vector4[4], coat);
+        Shells(_material, _shells, "fur", new Vector4[8], coat);
         Shells(_headMaterial, _headShells, "furFace", _bare, coat);
     }
 
@@ -585,8 +621,8 @@ public partial class PaperCat : Node3D
     {
         var paper = new PaperMesh();
         BuildHead(paper, Face);
-        _bare = new Vector4[4];
-        for (int i = 0; i < paper.BareSpots.Count && i < 4; i++) _bare[i] = paper.BareSpots[i];
+        _bare = new Vector4[8];
+        for (int i = 0; i < paper.BareSpots.Count && i < 8; i++) _bare[i] = paper.BareSpots[i];
         _head?.QueueFree();
         _head = new MeshInstance3D { Name = "Head", Mesh = paper.Build(_headMaterial), Skin = _skin };
         _skeleton.AddChild(_head);

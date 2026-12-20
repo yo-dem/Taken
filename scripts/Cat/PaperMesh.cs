@@ -202,6 +202,75 @@ public sealed class PaperMesh
         Bare = bare;
     }
 
+    /// <summary>
+    /// A small raised nose (centimetres): a rounded triangle, point down, lying on the surface at
+    /// <paramref name="centre"/>, standing out <paramref name="depth"/> along <paramref name="normal"/>
+    /// with sloping sides and a gently domed top. No fur on it.
+    /// </summary>
+    public void Nose(int bone, Color color, Vector3 centre, Vector3 normal, float width, float height, float depth, float round)
+    {
+        normal = normal.Normalized();
+        var x = Vector3.Up.Cross(normal).Normalized();
+        var y = normal.Cross(x).Normalized();
+        Vector2[] corners = [new(-width, height * 0.45f), new(width, height * 0.45f), new(0f, -height * 0.9f)];
+        var outline = new List<Vector2>();
+        const int perCorner = 4;
+        for (int i = 0; i < 3; i++)
+        {
+            Vector2 at = corners[i], before = corners[(i + 2) % 3], after = corners[(i + 1) % 3];
+            float r = round * 0.4f * Mathf.Min((before - at).Length(), (after - at).Length());
+            Vector2 from = at + (before - at).Normalized() * r, to = at + (after - at).Normalized() * r;
+            for (int k = 0; k < perCorner; k++)
+            {
+                float t = perCorner == 1 ? 0.5f : k / (perCorner - 1f);
+                outline.Add(from.Lerp(at, t).Lerp(at.Lerp(to, t), t)); // a rounded corner
+            }
+        }
+        Vector3 On(Vector2 p, float scale, float raise) => centre + normal * raise + (x * p.X + y * p.Y) * scale;
+        var inside = centre - normal * 2f;
+        bool bare = Bare;
+        Bare = true;
+        int n = outline.Count;
+        var apex = centre + normal * (depth * 1.12f + 0.03f) + y * (height * 0.08f);
+        for (int i = 0; i < n; i++)
+        {
+            int j = (i + 1) % n;
+            var a = On(outline[i], 1f, -0.05f);
+            var b = On(outline[j], 1f, -0.05f);
+            var c = On(outline[j], 0.72f, depth + 0.03f);
+            var d = On(outline[i], 0.72f, depth + 0.03f);
+            Quad(bone, color, a, b, c, d, inside);
+            Tri(bone, color, d, c, apex, inside);
+        }
+        Bare = bare;
+        BareSpots.Add(new Vector4(centre.X * Cm, centre.Y * Cm, centre.Z * Cm, width * 1.05f * Cm));
+    }
+
+    /// <summary>
+    /// A thin line drawn on a surface (centimetres): through <paramref name="points"/>, each with the
+    /// surface's normal there, <paramref name="width"/> wide and raised <paramref name="lift"/>. No fur on it.
+    /// </summary>
+    public void Line(int bone, Color color, IReadOnlyList<Vector3> points, IReadOnlyList<Vector3> normals, float width, float lift = 0.03f)
+    {
+        bool bare = Bare;
+        Bare = true;
+        for (int i = 0; i + 1 < points.Count; i++)
+        {
+            var along = points[i + 1] - points[i];
+            if (along.LengthSquared() < 1e-8f) continue;
+            Vector3 Side(int k) => normals[k].Cross(along).Normalized() * (width * 0.5f);
+            Vector3 P(int k) => points[k] + normals[k] * lift;
+            // A little past each end, so the pieces meet without gaps.
+            var ahead = along.Normalized() * (width * 0.4f);
+            var a = P(i) - ahead - Side(i);
+            var b = P(i) - ahead + Side(i);
+            var c = P(i + 1) + ahead + Side(i + 1);
+            var d = P(i + 1) + ahead - Side(i + 1);
+            Quad(bone, color, a, b, c, d, (points[i] + points[i + 1]) * 0.5f - normals[i] * 2f);
+        }
+        Bare = bare;
+    }
+
     /// <summary>A closed solid from a few points (ears): every face of their hull that contains the points.</summary>
     public void Pyramid(int bone, Color color, Vector3 apex, Vector3[] baseRing, Color? front = null, int frontFace = -1)
     {
