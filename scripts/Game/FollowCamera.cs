@@ -5,7 +5,9 @@ namespace Taken.Game;
 /// <summary>
 /// A camera behind the cat, a little above it. The mouse (click in the window to take it, Esc to let
 /// it go) or the right stick turn it round the cat; the wheel brings it nearer or further. It never
-/// goes through a wall: it comes in front of it. When the game starts it comes in from far off and
+/// goes through a wall: when something comes between it and the cat (the edge of a block the cat is
+/// climbing onto or jumping off, a wall) it rises, smoothly, to look over it, and only if that is not
+/// enough does it come in front of it. When the game starts it comes in from far off and
 /// high up, slowing as it nears the cat.
 /// </summary>
 public partial class FollowCamera : Node3D
@@ -27,7 +29,8 @@ public partial class FollowCamera : Node3D
 
     public override void _Ready()
     {
-        _arm = new SpringArm3D { SpringLength = Distance, Margin = 0.03f };
+        // The arm's own collision is off: how far out it reaches is worked out here (Reach).
+        _arm = new SpringArm3D { SpringLength = Distance, Margin = 0.03f, CollisionMask = 0 };
         _arm.Shape = new SphereShape3D { Radius = 0.03f };
         AddChild(_arm);
         _camera = new Camera3D { Fov = 55f, Near = 0.02f, Far = 80f };
@@ -39,7 +42,61 @@ public partial class FollowCamera : Node3D
     }
 
     /// <summary>The camera does not come in front of this (the cat itself).</summary>
-    public void Ignore(CollisionObject3D body) => _arm.AddExcludedObject(body.GetRid());
+    public void Ignore(CollisionObject3D body)
+    {
+        _arm.AddExcludedObject(body.GetRid());
+        _ignored.Add(body.GetRid());
+    }
+
+    private readonly Godot.Collections.Array<Rid> _ignored = [];
+    private float _rise;                        // radians: how much higher it looks from, to see over what is in the way
+    private readonly SphereShape3D _probe = new() { Radius = 0.03f };
+
+    /// <summary>
+    /// Where the view is looked along from: the camera's pivot, but never lower than where it aims,
+    /// just above the cat (lagging behind as the cat climbs, it would graze the edge the cat is on).
+    /// </summary>
+    private Vector3 From()
+    {
+        var from = GlobalPosition;
+        if (Target is not null) from.Y = Mathf.Max(from.Y, Aim().Y);
+        return from;
+    }
+
+    /// <summary>How far along the arm, at this pitch, the view is clear (a share of its length).</summary>
+    private float Clear(float pitch, float yaw, float length)
+    {
+        var along = Basis.FromEuler(new Vector3(pitch, yaw, 0f)) * Vector3.Back * length;
+        var query = new PhysicsShapeQueryParameters3D
+        {
+            Shape = _probe,
+            Transform = new Transform3D(Basis.Identity, From()),
+            Motion = along,
+            Exclude = _ignored,
+        };
+        var hit = GetWorld3D().DirectSpaceState.CastMotion(query);
+        return hit.Length > 0 ? hit[0] : 1f;
+    }
+
+    /// <summary>
+    /// How much higher to look from: none if the view is clear, else the least rise (in steps) that
+    /// sees past what is in the way, or the most there is. Rising is quick, settling back slow.
+    /// </summary>
+    private void Rise(float dt, float pitch, float yaw, float length)
+    {
+        float most = Mathf.DegToRad(-75f), step = Mathf.DegToRad(6f), want = 0f;
+        for (int k = 0; k <= 10; k++)
+        {
+            float p = Mathf.Max(pitch - step * k, most);
+            want = pitch - p;
+            if (Clear(p, yaw, length) >= 0.85f || p <= most) break;
+        }
+        // Rising is quick, and quicker still when the view is nearly shut (else the camera is pushed
+        // right up against the cat); settling back is slow.
+        float now = Clear(Mathf.Max(pitch - _rise, most), yaw, length);
+        float rate = want <= _rise ? 2f : now < 0.5f ? 10f : 5f;
+        _rise += (want - _rise) * (1f - Mathf.Exp(-dt * rate));
+    }
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -71,11 +128,14 @@ public partial class FollowCamera : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        _dt = dt;
         var look = Input.GetVector(Controls.LookLeft, Controls.LookRight, Controls.LookUp, Controls.LookDown);
         Yaw -= look.X * 2.5f * dt;
         Pitch -= look.Y * 1.8f * dt;
         if (_intro >= 0f && (_intro += dt) >= IntroSeconds) _intro = -1f;
         if (Target is not null) GlobalPosition = GlobalPosition.Lerp(Aim(), 1f - Mathf.Exp(-dt * 10f));
+        Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(20f));
+        if (_intro < 0f && IsInsideTree()) Rise(dt, Pitch, Yaw, Distance);
         Place();
     }
 
@@ -95,7 +155,47 @@ public partial class FollowCamera : Node3D
     {
         Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(20f));
         var (distance, rise, turn) = _intro >= 0f ? Glide() : (Distance, 0f, 0f);
-        Rotation = new Vector3(Mathf.Max(Pitch - rise, Mathf.DegToRad(-80f)), Yaw + turn, 0f);
-        _arm.SpringLength = distance;
+        Rotation = new Vector3(Mathf.Max(Pitch - rise - _rise, Mathf.DegToRad(-80f)), Yaw + turn, 0f);
+        if (_intro >= 0f || !IsInsideTree()) _reach = distance;
+        else
+        {
+            // In quickly (a wall), out again slowly: never a jump.
+            float want = Reach(distance);
+            var dir = Basis.FromEuler(new Vector3(Rotation.X, Rotation.Y, 0f)) * Vector3.Back;
+            if (want < _reach && !Free(GlobalPosition + dir * _reach, 0.03f)) _reach = want; // never inside a wall, not for a frame
+            else _reach += (want - _reach) * (1f - Mathf.Exp(-_dt * (want < _reach ? 25f : 4f)));
+        }
+        _arm.SpringLength = _reach;
     }
+
+    /// <summary>
+    /// How far out the camera goes. Something in the way right by the cat (the edge it is on, as it
+    /// climbs up or jumps down) only hides it a moment, while the camera rises to look over it: the
+    /// camera stays where it is, if that place is free, rather than be pushed up against the cat.
+    /// Anything else in the way (a wall behind the camera) brings it in, in front of it.
+    /// </summary>
+    private float Reach(float distance)
+    {
+        float clear = Clear(Rotation.X, Rotation.Y, distance);
+        if (clear >= 1f) return distance;
+        var at = GlobalPosition + Basis.FromEuler(new Vector3(Rotation.X, Rotation.Y, 0f)) * Vector3.Back * distance;
+        if (clear * distance < 0.4f && Free(at)) return distance;
+        return Mathf.Max(distance * clear - 0.03f, 0.05f);
+    }
+
+    /// <summary>Whether a camera could stand here, inside nothing.</summary>
+    private bool Free(Vector3 at, float radius = 0.06f)
+    {
+        _spot.Radius = radius;
+        var query = new PhysicsShapeQueryParameters3D
+        {
+            Shape = _spot,
+            Transform = new Transform3D(Basis.Identity, at),
+            Exclude = _ignored,
+        };
+        return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
+    }
+
+    private readonly SphereShape3D _spot = new() { Radius = 0.06f };
+    private float _reach = 1f, _dt;
 }
