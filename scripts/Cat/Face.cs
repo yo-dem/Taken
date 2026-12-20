@@ -16,7 +16,7 @@ public sealed class Face
     /// <c>Pose</c>: it bends the sitting pose. <c>Trot</c>: it shapes the trot, live.</summary>
     public readonly record struct Setting(string Key, string Label, float Min, float Max, float Default,
         bool Body = false, bool Pose = false, bool Trot = false, bool Lick = false, bool Leap = false, bool Run = false,
-        bool Curl = false, bool Jump = false, bool About = false);
+        bool Curl = false, bool Jump = false, bool About = false, bool Fur = false);
 
     public static readonly Setting[] Settings =
     [
@@ -137,6 +137,16 @@ public sealed class Face
         new("aboutLead", "Testa: anticipa il giro (gradi)", 0f, 80f, 42f, About: true),
         new("aboutLean", "Corpo: inclinato nella curva (gradi)", 0f, 20f, 6f, About: true),
         new("aboutTail", "Coda: spazza (gradi, alla base)", 0f, 40f, 18.38f, About: true),
+        new("furLength", "Pelo: lunghezza (cm, 0 senza pelo)", 0f, 1.5f, 0.3f, Fur: true),
+        new("furShells", "Pelo: strati (più strati, più morbido)", 2f, 40f, 16f, Fur: true),
+        new("furDensity", "Pelo: ciuffi per cm", 2f, 40f, 10f, Fur: true),
+        new("furThick", "Pelo: spessore dei ciuffi alla radice", 0.1f, 1.5f, 0.75f, Fur: true),
+        new("furTaper", "Pelo: si assottiglia verso la punta", 0f, 1f, 0.8f, Fur: true),
+        new("furUneven", "Pelo: lunghezze diverse", 0f, 1f, 0.4f, Fur: true),
+        new("furRoot", "Pelo: luce alla radice (scuro 0, chiaro 1)", 0f, 1f, 0.7f, Fur: true),
+        new("furTip", "Pelo: punte più chiare", 0f, 0.5f, 0.1f, Fur: true),
+        new("furDroop", "Pelo: piega verso il basso", 0f, 1.5f, 0.3f, Fur: true),
+        new("furBack", "Pelo: pettinato all'indietro", 0f, 1.5f, 0.4f, Fur: true),
         new("aboutLow", "Corpo: si abbassa girando (cm)", 0f, 2.5f, 0.8f, About: true),
         new("aboutLift", "Passi: quanto alza le zampe (cm)", 0f, 2.5f, 0.1f, About: true),
         new("aboutOffset", "Giro: largo, non sul posto (cm)", 0f, 20f, 3.85f, About: true),

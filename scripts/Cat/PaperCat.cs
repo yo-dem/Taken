@@ -337,6 +337,99 @@ public partial class PaperCat : Node3D
         }
         """;
 
+    // Fur, as shells: the whole cat drawn again a few times, each a little further out along its
+    // smooth normal, keeping only the dots where a strand passes. The strands are rooted in the rest
+    // position, so they stay put on the paper as it moves; nearer the tip, thinner, so they taper.
+    // (An experiment: with no fur the cat is drawn exactly as before.)
+    private const string FurShader = """
+        shader_type spatial;
+        render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+        uniform float shell;          // 0 at the skin, 1 at the tips
+        uniform float fur_length;     // metres
+        uniform float density;        // strands per metre
+        uniform float thick;
+        uniform float taper;
+        uniform float uneven;
+        uniform float root;
+        uniform float tip;
+        uniform float droop;
+        uniform float back;
+        uniform vec4 bare[4];         // eyes and nose: no fur on them or close round them
+        varying vec3 paper;
+        varying vec3 rooted;
+        varying float grows;
+        void vertex() {
+            vec3 c = COLOR.rgb;
+            paper = mix(pow((c + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+            rooted = CUSTOM0.xyz;
+            grows = CUSTOM0.w;
+            vec3 out_ = normalize(TANGENT);
+            float h = shell * fur_length * grows;
+            // Out along the smooth normal; the tip bends down and back (the model faces +Z) as it grows.
+            VERTEX += out_ * h;
+            VERTEX += (vec3(0.0, -droop, -back) * fur_length) * shell * shell * grows;
+        }
+        float hash(vec3 p) {
+            p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+            p += dot(p, p.yxz + 33.33);
+            return fract((p.x + p.y) * p.z);
+        }
+        void fragment() {
+            if (grows < 0.5) discard;
+            for (int i = 0; i < 4; i++)
+                if (bare[i].w > 0.0 && distance(rooted, bare[i].xyz) < bare[i].w + fur_length * 0.8) discard;
+            vec3 q = rooted * density;
+            vec3 cell = floor(q);
+            vec3 f = fract(q) - 0.5;
+            // Each strand somewhere in its cell, of its own length.
+            vec3 at = vec3(hash(cell), hash(cell + 17.0), hash(cell + 41.0)) - 0.5;
+            float reach = 1.0 - uneven * hash(cell + 73.0);
+            if (shell > reach) discard;
+            float r = thick * 0.5 * (1.0 - taper * shell / reach);
+            if (length(f - at * 0.4) > r) discard;
+            ALBEDO = paper * mix(root, 1.0, shell) * (1.0 + tip * shell);
+            METALLIC = 0.0;
+            SPECULAR = 0.5;
+            ROUGHNESS = 0.9;
+        }
+        """;
+
+    private readonly System.Collections.Generic.List<ShaderMaterial> _shells = [];
+    private Shader? _furShader;
+    private Vector4[] _bare = new Vector4[4];
+
+    /// <summary>Every frame: the fur's shells follow the sliders (none at all with no length).</summary>
+    private void UpdateFur()
+    {
+        if (_material is null) return;
+        float length = Face["furLength"];
+        int count = length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
+        if (count != _shells.Count)
+        {
+            _furShader ??= new Shader { Code = FurShader };
+            _shells.Clear();
+            for (int i = 0; i < count; i++)
+                _shells.Add(new ShaderMaterial { Shader = _furShader, RenderPriority = i + 1 });
+            for (int i = 0; i < count; i++) _shells[i].NextPass = i + 1 < count ? _shells[i + 1] : null;
+            _material.NextPass = count > 0 ? _shells[0] : null;
+        }
+        for (int i = 0; i < count; i++)
+        {
+            var m = _shells[i];
+            m.SetShaderParameter("shell", (i + 1f) / count);
+            m.SetShaderParameter("fur_length", length * PaperMesh.Cm);
+            m.SetShaderParameter("density", Face["furDensity"] / PaperMesh.Cm);
+            m.SetShaderParameter("thick", Face["furThick"]);
+            m.SetShaderParameter("taper", Face["furTaper"]);
+            m.SetShaderParameter("uneven", Face["furUneven"]);
+            m.SetShaderParameter("root", Face["furRoot"]);
+            m.SetShaderParameter("tip", Face["furTip"]);
+            m.SetShaderParameter("droop", Face["furDroop"]);
+            m.SetShaderParameter("back", Face["furBack"]);
+            m.SetShaderParameter("bare", _bare);
+        }
+    }
+
     /// <summary>Sculpts the body again from the current settings, now (about a second).</summary>
     public void RebuildBody() => ShowBody(SculptBody(Face, preview: false));
 
@@ -395,6 +488,8 @@ public partial class PaperCat : Node3D
     {
         var paper = new PaperMesh();
         BuildHead(paper, Face);
+        _bare = new Vector4[4];
+        for (int i = 0; i < paper.BareSpots.Count && i < 4; i++) _bare[i] = paper.BareSpots[i];
         _head?.QueueFree();
         _head = new MeshInstance3D { Name = "Head", Mesh = paper.Build(_material), Skin = _skin };
         _skeleton.AddChild(_head);

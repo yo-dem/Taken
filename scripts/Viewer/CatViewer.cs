@@ -214,6 +214,13 @@ public partial class CatViewer : Node3D
                 if (_panel is not null) _panel.Visible = true;
                 return;
             }
+            if (key.Keycode == Key.P)
+            {
+                // P: only the fur's sliders.
+                _panel?.Only(FacePanel.Fur);
+                if (_panel is not null) _panel.Visible = true;
+                return;
+            }
             if (key.Keycode == Key.J)
             {
                 // J: a leap, while running.

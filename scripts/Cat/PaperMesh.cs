@@ -21,6 +21,13 @@ public sealed class PaperMesh
     private readonly List<Color> _colors = [];
     private readonly List<int> _bones = [];
     private readonly List<float> _weights = [];
+    private readonly List<float> _fur = []; // per vertex: 1 where fur grows, 0 on bare parts (eyes, nose)
+
+    /// <summary>While set, what is added grows no fur (eyes, nose, the inside of the ears).</summary>
+    public bool Bare;
+
+    /// <summary>The bare discs (eyes, nose): rest centre (metres) and radius, so fur round them is kept off.</summary>
+    public readonly List<Vector4> BareSpots = [];
     private readonly List<(Vector3 A, Vector3 B, Vector3 C)> _shapes = []; // every triangle, in cm
     private int _faces, _lofts;
 
@@ -187,8 +194,12 @@ public sealed class PaperMesh
             float t = Mathf.Tau * k / sides + Mathf.Pi / 2f;
             ring[k] = c + x * (rx * Mathf.Cos(t)) + y * (ry * Mathf.Sin(t));
         }
+        BareSpots.Add(new Vector4(c.X * Cm, c.Y * Cm, c.Z * Cm, Mathf.Max(rx, ry) * Cm));
+        bool bare = Bare;
+        Bare = true;
         for (int k = 1; k + 1 < sides; k++)
             Tri(bone, color, ring[0], ring[k], ring[k + 1], c - normal, faceted: true, jitter: false);
+        Bare = bare;
     }
 
     /// <summary>A closed solid from a few points (ears): every face of their hull that contains the points.</summary>
@@ -225,7 +236,10 @@ public sealed class PaperMesh
         {
             int n = (k + 1) % 3;
             Quad(bone, color, front[k], front[n], inner[n], inner[k], centre);
+            bool bare = Bare;
+            Bare = true;
             Tri(bone, cavity, inner[k], inner[n], hollow, behind);
+            Bare = bare;
         }
     }
 
@@ -259,6 +273,7 @@ public sealed class PaperMesh
             _colors.Add(color);
             _bones.AddRange([bone, 0, 0, 0]);
             _weights.AddRange([1f, 0f, 0f, 0f]);
+            _fur.Add(Bare ? 0f : 1f);
         }
     }
 
@@ -292,6 +307,7 @@ public sealed class PaperMesh
                 _vertices.Add(vertices[i] * Cm);
                 _normals.Add(normal);
                 _colors.Add(shade);
+                _fur.Add(Bare ? 0f : 1f);
                 var bw = weights[i];
                 for (int k = 0; k < 4; k++)
                 {
@@ -311,8 +327,10 @@ public sealed class PaperMesh
         arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
         arrays[(int)Mesh.ArrayType.Bones] = _bones.ToArray();
         arrays[(int)Mesh.ArrayType.Weights] = _weights.ToArray();
+        (arrays[(int)Mesh.ArrayType.Tangent], arrays[(int)Mesh.ArrayType.Custom0]) = FurData();
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var custom = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, custom);
         mesh.SurfaceSetMaterial(0, material);
         // Posed parts move far from their rest place: never cull the cat by its rest box.
         mesh.CustomAabb = new Aabb(new Vector3(-1f, -1f, -1f), new Vector3(2f, 2f, 2f));
@@ -320,6 +338,42 @@ public sealed class PaperMesh
     }
 
     public int Triangles => _faces;
+
+    /// <summary>
+    /// For a fur shader, which grows the surface outward in shells. The tangent carries a smooth
+    /// normal (the facets' own normals, averaged where corners meet, weighted by area), so the shells
+    /// grow without opening at the folds; the tangent, unlike a custom value, turns with the bones.
+    /// The custom value is the rest position (metres), where the strands are rooted so they stay put
+    /// as the cat moves, and whether fur grows there.
+    /// </summary>
+    private (float[] Tangents, float[] Custom) FurData()
+    {
+        int count = _vertices.Count;
+        var sums = new Dictionary<(int, int, int), Vector3>();
+        (int, int, int) Key(Vector3 p) => (Mathf.RoundToInt(p.X * 2e4f), Mathf.RoundToInt(p.Y * 2e4f), Mathf.RoundToInt(p.Z * 2e4f));
+        for (int i = 0; i + 2 < count; i += 3)
+        {
+            var area = (_vertices[i + 1] - _vertices[i]).Cross(_vertices[i + 2] - _vertices[i]).Length();
+            for (int k = 0; k < 3; k++)
+            {
+                var key = Key(_vertices[i + k]);
+                sums[key] = sums.GetValueOrDefault(key) + _normals[i + k] * area;
+            }
+        }
+        var tangents = new float[count * 4];
+        var custom = new float[count * 4];
+        for (int i = 0; i < count; i++)
+        {
+            var smooth = sums[Key(_vertices[i])];
+            smooth = smooth.LengthSquared() > 1e-16f ? smooth.Normalized() : _normals[i];
+            // Never folded under its own facet: at least a little outward from it.
+            if (smooth.Dot(_normals[i]) < 0.2f) smooth = _normals[i];
+            (tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2], tangents[i * 4 + 3]) = (smooth.X, smooth.Y, smooth.Z, 1f);
+            var p = _vertices[i];
+            (custom[i * 4], custom[i * 4 + 1], custom[i * 4 + 2], custom[i * 4 + 3]) = (p.X, p.Y, p.Z, _fur[i]);
+        }
+        return (tangents, custom);
+    }
 
     /// <summary>Every vertex (metres, rest pose) with its bone: for measuring a pose.</summary>
     public IEnumerable<(Vector3 Position, int Bone)> Points()

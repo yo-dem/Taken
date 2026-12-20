@@ -61,10 +61,13 @@ public partial class FacePanel : PanelContainer
         _group = Turning;
         Section(list, "Giravolta  (G: si gira, di corsa prima rallenta; si ripete finché regoli)", s => s.About);
         Add(Reset("Valori iniziali della giravolta", s => s.About));
+        _group = Fur;
+        Section(list, "Pelo  (P: solo questi; prova, sul ramo prova-pelo)", s => s.Fur);
+        Add(Reset("Valori iniziali del pelo", s => s.Fur));
         _group = "face";
-        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About);
+        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
-        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About));
+        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur));
         _group = "";
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
@@ -99,6 +102,7 @@ public partial class FacePanel : PanelContainer
 
     /// <summary>The group of the curled-up pose's sliders, for <see cref="Only"/>.</summary>
     public const string Curled = "curl";
+    public const string Fur = "fur";
 
     /// <summary>The group of the jump onto blocks, for <see cref="Only"/>.</summary>
     public const string Jumping = "jump";
@@ -156,6 +160,7 @@ public partial class FacePanel : PanelContainer
                 else if (setting.Leap) LeapEdited?.Invoke();
                 else if (setting.Jump) JumpEdited?.Invoke();
                 else if (setting.About) AboutEdited?.Invoke();
+                else if (setting.Fur) { } // the cat reads it every frame
                 else if (setting.Body)
                 {
                     _cat.RequestBody(preview: true); // coarse, at once, in the background

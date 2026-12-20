@@ -138,6 +138,7 @@ public partial class PaperCat
     public override void _Process(double delta)
     {
         PollBody();
+        UpdateFur();
         if (_toPosition.Length == 0) return;
         float dt = (float)delta;
         _time += dt;
