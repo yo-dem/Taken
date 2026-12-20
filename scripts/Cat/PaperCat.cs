@@ -428,6 +428,7 @@ public partial class PaperCat : Node3D
         uniform float back;
         uniform vec4 bare[8];         // eyes and nose: no fur on them or close round them
         uniform float clear;          // how far round them (metres)
+        uniform float nose_short = 0.3; // round the nose, how long the fur is (of its length)
         //PATCHES
         varying vec3 paper;
         varying vec3 rooted;
@@ -451,14 +452,24 @@ public partial class PaperCat : Node3D
         }
         void fragment() {
             if (grows < 0.5) discard;
-            for (int i = 0; i < 8; i++)
-                if (bare[i].w > 0.0 && distance(rooted, bare[i].xyz) < bare[i].w + clear) discard;
             vec3 q = rooted * density;
             vec3 cell = floor(q);
             vec3 f = fract(q) - 0.5;
             // Each strand somewhere in its cell, of its own length.
             vec3 at = vec3(hash(cell), hash(cell + 17.0), hash(cell + 41.0)) - 0.5;
             float reach = 1.0 - uneven * hash(cell + 73.0);
+            // The eyes (a radius given as positive): none on them or close round them. The nose
+            // (negative): none under it, and short round it, growing to full length further off.
+            for (int i = 0; i < 8; i++)
+            {
+                float far = distance(rooted, bare[i].xyz), r = abs(bare[i].w);
+                if (bare[i].w > 0.0 && far < r + clear) discard;
+                if (bare[i].w < 0.0)
+                {
+                    if (far < r) discard;
+                    reach *= mix(nose_short, 1.0, smoothstep(r, r * 2.6, far));
+                }
+            }
             if (shell > reach) discard;
             float r = thick * 0.5 * (1.0 - taper * shell / reach);
             // Measured across the surface, not through it: every strand the same round dot wherever the
@@ -526,6 +537,7 @@ public partial class PaperCat : Node3D
             m.SetShaderParameter("tip", Face["furTip"]);
             m.SetShaderParameter("bare", bare);
             m.SetShaderParameter("clear", Face["furClear"] * PaperMesh.Cm);
+            m.SetShaderParameter("nose_short", Face["furNoseShort"]);
             Coat(m, coat);
         }
     }

@@ -243,7 +243,8 @@ public sealed class PaperMesh
             Tri(bone, color, d, c, apex, inside);
         }
         Bare = bare;
-        BareSpots.Add(new Vector4(centre.X * Cm, centre.Y * Cm, centre.Z * Cm, width * 1.05f * Cm));
+        // Negative: short fur round it, none only under it.
+        BareSpots.Add(new Vector4(centre.X * Cm, centre.Y * Cm, centre.Z * Cm, -width * 0.7f * Cm));
     }
 
     /// <summary>A closed solid from a few points (ears): every face of their hull that contains the points.</summary>
