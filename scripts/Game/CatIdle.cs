@@ -8,7 +8,7 @@ namespace Taken.Game;
 /// What the kitten does by itself while the player leaves it alone: a little story, never the same twice,
 /// more settled the longer it goes on.
 /// <list type="number">
-/// <item>Alert, standing: it breathes, looks round, perhaps shakes its head (in either order).</item>
+/// <item>Alert, standing (skipped when it is already sitting, as when the game starts): it breathes, looks round, perhaps shakes its head (in either order).</item>
 /// <item>Settling: perhaps a stretch, then it sits down, perhaps looks round.</item>
 /// <item>Washing, sitting: a bout on one side (licks that paw, wipes it over its head), perhaps a second
 /// on the other side.</item>
@@ -109,7 +109,17 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
         _twice = 0;
 
         // Alert, then settling: it looks round, perhaps shakes its head, perhaps stretches, in any order;
-        // then it sits down.
+        // then it sits down. Already sitting (as when the game starts), it goes straight on from there.
+        if (cat.CurrentPose != CatPose.Sitting) Settle();
+        Pause("sta seduto", 2f, 4f);
+        if (Chance(0.4f) && Try("look", Gesture.LookAround)) Pause("sta seduto", 2f, 4f);
+        WashAndSleep();
+        if (Log) GD.Print("IDLE STORY: " + string.Join(" > ", System.Linq.Enumerable.Select(_story, b => b.Doing)));
+    }
+
+    /// <summary>Standing: alert, then settling down to sit.</summary>
+    private void Settle()
+    {
         Pause("sta fermo", 2f, 4f);
         var standing = new List<(string Kind, Gesture Gesture)> { ("look", Gesture.LookAround) };
         if (Chance(0.5f)) standing.Add(("shake", Gesture.Shake));
@@ -122,9 +132,11 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
         foreach (var (kind, gesture) in standing)
             if (Try(kind, gesture)) Pause("sta fermo", 2f, 5f);
         Go("si siede", CatPose.Sitting, 0.8f);
-        Pause("sta seduto", 2f, 4f);
-        if (Chance(0.4f) && Try("look", Gesture.LookAround)) Pause("sta seduto", 2f, 4f);
+    }
 
+    /// <summary>Sitting: washing, resting, then off to sleep.</summary>
+    private void WashAndSleep()
+    {
         // Washing: a bout on one side, perhaps a second on the other.
         bool left = Chance(0.5f);
         Bout(left);
@@ -146,7 +158,6 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
             Pause("sta fermo", 0.5f, 1.2f);
         }
         Go("si acciambella e dorme", CatPose.Curled, 2.2f); // lies down slowly, and falls asleep
-        if (Log) GD.Print("IDLE STORY: " + string.Join(" > ", System.Linq.Enumerable.Select(_story, b => b.Doing)));
     }
 
     /// <summary>A washing bout on one side, one thing in the story: licks the paw, then wipes it over its head.</summary>

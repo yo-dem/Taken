@@ -16,7 +16,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | Esc | | lascia il mouse |
 | rotella | | visuale più vicina o più lontana |
 
-All'avvio la telecamera arriva da lontano e dall'alto e si avvicina rallentando fino al gatto (circa 4 s, a 1 m da lui); la rotella la interrompe subito, e intanto puoi già girarla col mouse.
+All'avvio il gatto è seduto. All'avvio la telecamera arriva da lontano e dall'alto e si avvicina rallentando fino al gatto (circa 4 s, a 1 m da lui); la rotella la interrompe subito, e intanto puoi già girarla col mouse.
 
 Le direzioni sono quelle della telecamera: avanti è "via da me".
 
@@ -61,7 +61,7 @@ mezzo, e frenando dalla corsa fino a fermarsi fa qualche passo di camminata.
 Se non tocchi i comandi, il gatto racconta da sé una piccola storia, ogni volta diversa e sempre più
 tranquilla (`scripts/Game/CatIdle.cs`). Dura circa uno o due minuti:
 
-1. **Vigile, in piedi:** respira, si guarda intorno, a volte scuote la testa, a volte si stiracchia,
+1. **Vigile, in piedi:** (salta questa parte se è già seduto, come all'avvio) respira, si guarda intorno, a volte scuote la testa, a volte si stiracchia,
    in ordine qualsiasi.
 2. **Si sistema:** si siede, a volte si guarda intorno.
 3. **Si lava:** si lecca una zampa e se la passa sulla testa; a volte rifà lo stesso con l'altra.
