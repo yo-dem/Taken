@@ -246,31 +246,6 @@ public sealed class PaperMesh
         BareSpots.Add(new Vector4(centre.X * Cm, centre.Y * Cm, centre.Z * Cm, width * 1.05f * Cm));
     }
 
-    /// <summary>
-    /// A thin line drawn on a surface (centimetres): through <paramref name="points"/>, each with the
-    /// surface's normal there, <paramref name="width"/> wide and raised <paramref name="lift"/>. No fur on it.
-    /// </summary>
-    public void Line(int bone, Color color, IReadOnlyList<Vector3> points, IReadOnlyList<Vector3> normals, float width, float lift = 0.03f)
-    {
-        bool bare = Bare;
-        Bare = true;
-        for (int i = 0; i + 1 < points.Count; i++)
-        {
-            var along = points[i + 1] - points[i];
-            if (along.LengthSquared() < 1e-8f) continue;
-            Vector3 Side(int k) => normals[k].Cross(along).Normalized() * (width * 0.5f);
-            Vector3 P(int k) => points[k] + normals[k] * lift;
-            // A little past each end, so the pieces meet without gaps.
-            var ahead = along.Normalized() * (width * 0.4f);
-            var a = P(i) - ahead - Side(i);
-            var b = P(i) - ahead + Side(i);
-            var c = P(i + 1) + ahead + Side(i + 1);
-            var d = P(i + 1) + ahead - Side(i + 1);
-            Quad(bone, color, a, b, c, d, (points[i] + points[i + 1]) * 0.5f - normals[i] * 2f);
-        }
-        Bare = bare;
-    }
-
     /// <summary>A closed solid from a few points (ears): every face of their hull that contains the points.</summary>
     public void Pyramid(int bone, Color color, Vector3 apex, Vector3[] baseRing, Color? front = null, int frontFace = -1)
     {

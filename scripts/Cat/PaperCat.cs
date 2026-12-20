@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.Linq;
 using Godot;
 
 namespace Taken.Cat;
@@ -284,39 +283,9 @@ public partial class PaperCat : Node3D
         if (p.Project(c + new Vector3(0f, ny, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
             p.Nose(head, Nose, nose, noseNormal, ns, ns * 0.8f, f["noseDepth"], f["noseRound"]);
 
-        // The mouth: a short line down from the nose's point, then each side a little curve down and
-        // out and up again at the corner, drawn on the muzzle.
-        {
-            float tip = ny - ns * 0.8f * 0.85f, drop = f["mouthDrop"], wide = f["mouthWidth"];
-            float curve = f["mouthCurve"], smile = f["mouthSmile"];
-            var line = new List<Vector3>();
-            var normals = new List<Vector3>();
-            void Through(IEnumerable<Vector2> path)
-            {
-                line.Clear();
-                normals.Clear();
-                foreach (var q in path)
-                    if (p.Project(c + new Vector3(q.X, q.Y, 12f), Vector3.Forward, first, last, out var on, out var n))
-                    {
-                        line.Add(on);
-                        normals.Add(n);
-                    }
-                if (line.Count > 1) p.Line(head, Nose, line, normals, f["mouthLine"]);
-            }
-            const int steps = 8;
-            if (drop > 0.01f) Through(Enumerable.Range(0, 4).Select(k => new Vector2(0f, tip - drop * k / 3f)));
-            if (wide > 0.01f)
-                foreach (float sign in new[] { 1f, -1f })
-                    Through(Enumerable.Range(0, steps + 1).Select(k =>
-                    {
-                        float t = (float)k / steps;
-                        return new Vector2(sign * wide * t, tip - drop - curve * Mathf.Sin(Mathf.Pi * t) + smile * t * t);
-                    }));
-            // No fur over it: at the line's middle and along each side.
-            foreach (var q in new[] { new Vector2(0f, tip - drop * 0.5f), new Vector2(wide * 0.5f, tip - drop - curve), new Vector2(-wide * 0.5f, tip - drop - curve) })
-                if (p.Project(c + new Vector3(q.X, q.Y, 12f), Vector3.Forward, first, last, out var on, out _))
-                    p.BareSpots.Add(new Vector4(on.X * PaperMesh.Cm, on.Y * PaperMesh.Cm, on.Z * PaperMesh.Cm, Mathf.Max(wide * 0.55f, drop * 0.6f) * PaperMesh.Cm));
-        }
+        // The mouth: no line, only a little shade on the muzzle under the nose's point, in the shader.
+        _mouthAt = p.Project(c + new Vector3(0f, ny - ns * 0.8f * 0.85f - f["mouthDrop"], 12f), Vector3.Forward, first, last, out var mouth, out _)
+            ? mouth * PaperMesh.Cm : new Vector3(0f, -100f, 0f);
 
         // Whiskers: a fan each side of the muzzle, rooted beside and under the nose, reaching out
         // sideways and a little forward, bending down toward the tips.
@@ -386,6 +355,9 @@ public partial class PaperCat : Node3D
         uniform float patch_soft = 0.1;
         uniform float patch_detail = 0.35;
         uniform vec3 patch_seed = vec3(0.0);
+        uniform vec3 mouth_at = vec3(0.0, -100.0, 0.0); // the mouth's shade: where (rest, metres),
+        uniform vec2 mouth_size = vec2(0.006, 0.0035);  // how wide and tall (half, metres)
+        uniform float mouth_shade = 0.0;                // and how dark
         float vhash(vec3 p) {
             p = fract(p * vec3(0.1031, 0.1030, 0.0973));
             p += dot(p, p.yxz + 33.33);
@@ -406,6 +378,13 @@ public partial class PaperCat : Node3D
             float soft = patch_soft * 0.25 + 0.005;
             return mix(coat, patch_colour, smoothstep(level - soft, level + soft, n));
         }
+        float mouth_dark(vec3 rest) {
+            vec3 d = rest - mouth_at;
+            float e = length(vec2(d.x / mouth_size.x, d.y / mouth_size.y));
+            float near = 1.0 - smoothstep(mouth_size.x, mouth_size.x * 2.0, abs(d.z)); // the muzzle's front only
+            return mouth_shade * (1.0 - smoothstep(0.2, 1.0, e)) * near;
+        }
+        vec3 coat_shaded(vec3 rest) { return coat_at(rest) * (1.0 - mouth_dark(rest)); }
         """;
 
     private const string PaperShader = """
@@ -423,7 +402,7 @@ public partial class PaperCat : Node3D
             rest = CUSTOM0.xyz;
         }
         void fragment() {
-            ALBEDO = mark > 1.5 ? whisker : paper * mix(vec3(1.0), coat_at(rest), clamp(mark, 0.0, 1.0));
+            ALBEDO = mark > 1.5 ? whisker : paper * mix(vec3(1.0), coat_shaded(rest), clamp(mark, 0.0, 1.0));
             METALLIC = 0.0;
             SPECULAR = 0.5;
             ROUGHNESS = 0.9;
@@ -488,7 +467,7 @@ public partial class PaperCat : Node3D
             vec3 d = f - at * 0.7;
             d -= n * dot(d, n);
             if (length(d) > r) discard;
-            ALBEDO = paper * coat_at(rooted) * mix(root, 1.0, shell) * (1.0 + tip * shell);
+            ALBEDO = paper * coat_shaded(rooted) * mix(root, 1.0, shell) * (1.0 + tip * shell);
             METALLIC = 0.0;
             SPECULAR = 0.5;
             ROUGHNESS = 0.9;
@@ -499,6 +478,7 @@ public partial class PaperCat : Node3D
     private ShaderMaterial _headMaterial = null!;
     private Shader? _furShader;
     private Vector4[] _bare = new Vector4[8];
+    private Vector3 _mouthAt = new(0f, -100f, 0f); // rest position (metres) of the mouth's shade
 
     /// <summary>
     /// Every frame: the fur follows the sliders, the body's and the face's each with their own
@@ -561,6 +541,9 @@ public partial class PaperCat : Node3D
         m.SetShaderParameter("patch_soft", Face["patchSoft"]);
         m.SetShaderParameter("patch_detail", Face["patchDetail"]);
         m.SetShaderParameter("patch_seed", new Vector3(seed * 1.73f, seed * 2.31f, seed * 3.17f));
+        m.SetShaderParameter("mouth_at", _mouthAt);
+        m.SetShaderParameter("mouth_size", new Vector2(Face["mouthWidth"], Face["mouthTall"]) * (0.5f * PaperMesh.Cm));
+        m.SetShaderParameter("mouth_shade", Face["mouthShade"]);
     }
 
     /// <summary>Sculpts the body again from the current settings, now (about a second).</summary>
