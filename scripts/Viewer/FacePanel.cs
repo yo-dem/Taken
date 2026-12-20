@@ -59,7 +59,7 @@ public partial class FacePanel : PanelContainer
         Section(list, "Salto sui blocchi  (B: salta su, N: scende, sul posto finché regoli)", s => s.Jump);
         Add(Reset("Valori iniziali del salto sui blocchi", s => s.Jump));
         _group = Turning;
-        Section(list, "Giravolta  (G: si gira, di corsa sbanda; si ripete finché regoli)", s => s.About);
+        Section(list, "Giravolta  (G: si gira, di corsa prima rallenta; si ripete finché regoli)", s => s.About);
         Add(Reset("Valori iniziali della giravolta", s => s.About));
         _group = "face";
         Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About);
