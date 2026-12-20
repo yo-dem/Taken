@@ -148,6 +148,7 @@ public partial class FacePanel : PanelContainer
                     if (_loading) return;
                     (_cat.Face[stem + "R"], _cat.Face[stem + "G"], _cat.Face[stem + "B"]) = (colour.R, colour.G, colour.B);
                     _cat.Face.Save();
+                    if (!setting.Fur) _cat.RebuildHead(); // drawn into the head (the nose)
                 };
                 Add(Text(setting.Label, 13));
                 Add(picker);

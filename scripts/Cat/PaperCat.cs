@@ -280,8 +280,31 @@ public partial class PaperCat : Node3D
             p.Disc(eye, Ink, at, normal, Vector3.Up, f["eyeWidth"], f["eyeTall"], 12, lift: 0.04f);
         }
         float ns = f["noseSize"];
+        var noseColour = new Color(f["noseColorR"], f["noseColorG"], f["noseColorB"]);
         if (p.Project(c + new Vector3(0f, ny, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
-            p.Nose(head, Nose, nose, noseNormal, ns, ns * 0.8f, f["noseDepth"], f["noseRound"]);
+            p.Nose(head, noseColour, nose, noseNormal, ns, ns * 0.8f, f["noseDepth"], f["noseRound"], f["noseTop"], f["noseNostril"]);
+
+        // The muzzle, as on a soft toy: two stuffed pads under the nose, side by side (the groove
+        // between them runs down from the nose's point), the whiskers set in them; a small chin
+        // below, further back. Their fur is short.
+        float noseTip = ny - ns * 0.8f * 0.85f;
+        int pads = p.Triangles;
+        float padX = f["padSize"], padY = f["padTall"];
+        if (padX > 0.01f)
+            foreach (float sign in new[] { 1f, -1f })
+                if (p.Project(c + new Vector3(f["padSpread"] * sign, noseTip - f["padDrop"], 12f), Vector3.Forward, first, last, out var on, out _))
+                {
+                    p.Puff(head, Paper, on, new Vector3(padX, padY, Mathf.Max(f["padPuff"], 0.05f)));
+                    p.ShortSpots.Add(new Vector4(on.X * PaperMesh.Cm, on.Y * PaperMesh.Cm, on.Z * PaperMesh.Cm, padX * PaperMesh.Cm));
+                }
+        int padsEnd = p.Triangles;
+        float chinR = f["chinSize"];
+        if (chinR > 0.01f && p.Project(c + new Vector3(0f, noseTip - f["padDrop"] - padY - f["chinGap"] - chinR * 0.4f, 12f), Vector3.Forward, first, last, out var chinAt, out _))
+        {
+            chinAt += Vector3.Back * (-chinR * 0.25f); // set back
+            p.Puff(head, Paper, chinAt, new Vector3(chinR, chinR * 0.7f, chinR * 0.6f));
+            p.ShortSpots.Add(new Vector4(chinAt.X * PaperMesh.Cm, chinAt.Y * PaperMesh.Cm, chinAt.Z * PaperMesh.Cm, chinR * PaperMesh.Cm));
+        }
 
         // The mouth: no line, only a little shade on the muzzle under the nose's point, in the shader.
         _mouthAt = p.Project(c + new Vector3(0f, ny - ns * 0.8f * 0.85f - f["mouthDrop"], 12f), Vector3.Forward, first, last, out var mouth, out _)
@@ -293,7 +316,9 @@ public partial class PaperCat : Node3D
         foreach (float sign in new[] { 1f, -1f })
         {
             var from = c + new Vector3(f["whiskerSide"] * sign, ny - f["whiskerDown"], 12f);
-            if (whiskers <= 0 || !p.Project(from, Vector3.Forward, first, last, out var root, out _)) continue;
+            if (whiskers <= 0) continue;
+            if (!p.Project(from, Vector3.Forward, pads, padsEnd, out var root, out _)
+                && !p.Project(from, Vector3.Forward, first, last, out root, out _)) continue;
             for (int k = 0; k < whiskers; k++)
             {
                 float rise = (k - (whiskers - 1) * 0.5f) * f["whiskerSpread"];
@@ -429,6 +454,8 @@ public partial class PaperCat : Node3D
         uniform vec4 bare[8];         // eyes and nose: no fur on them or close round them
         uniform float clear;          // how far round them (metres)
         uniform float nose_short = 0.3; // round the nose, how long the fur is (of its length)
+        uniform vec4 puffs[4];          // whisker pads and chin: short fur on them
+        uniform float puff_short = 0.3;
         //PATCHES
         varying vec3 paper;
         varying vec3 rooted;
@@ -470,6 +497,9 @@ public partial class PaperCat : Node3D
                     reach *= mix(nose_short, 1.0, smoothstep(r, r * 2.6, far));
                 }
             }
+            for (int i = 0; i < 4; i++)
+                if (puffs[i].w > 0.0)
+                    reach *= mix(puff_short, 1.0, smoothstep(puffs[i].w * 0.9, puffs[i].w * 1.8, distance(rooted, puffs[i].xyz)));
             if (shell > reach) discard;
             float r = thick * 0.5 * (1.0 - taper * shell / reach);
             // Measured across the surface, not through it: every strand the same round dot wherever the
@@ -478,7 +508,8 @@ public partial class PaperCat : Node3D
             vec3 d = f - at * 0.7;
             d -= n * dot(d, n);
             if (length(d) > r) discard;
-            ALBEDO = paper * coat_shaded(rooted) * mix(root, 1.0, shell) * (1.0 + tip * shell);
+            // Darker toward the root, as the fur shades itself; short fur hardly at all (there is little above it).
+            ALBEDO = paper * coat_shaded(rooted) * mix(root, 1.0, max(shell, 1.0 - reach)) * (1.0 + tip * shell);
             METALLIC = 0.0;
             SPECULAR = 0.5;
             ROUGHNESS = 0.9;
@@ -489,6 +520,7 @@ public partial class PaperCat : Node3D
     private ShaderMaterial _headMaterial = null!;
     private Shader? _furShader;
     private Vector4[] _bare = new Vector4[8];
+    private Vector4[] _puffs = new Vector4[4];
     private Vector3 _mouthAt = new(0f, -100f, 0f); // rest position (metres) of the mouth's shade
 
     /// <summary>
@@ -505,11 +537,11 @@ public partial class PaperCat : Node3D
             Coat(m, coat);
             m.SetShaderParameter("whisker", whisker.SrgbToLinear());
         }
-        Shells(_material, _shells, "fur", new Vector4[8], coat);
-        Shells(_headMaterial, _headShells, "furFace", _bare, coat);
+        Shells(_material, _shells, "fur", new Vector4[8], new Vector4[4], coat);
+        Shells(_headMaterial, _headShells, "furFace", _bare, _puffs, coat);
     }
 
-    private void Shells(ShaderMaterial skin, System.Collections.Generic.List<ShaderMaterial> shells, string prefix, Vector4[] bare, Color coat)
+    private void Shells(ShaderMaterial skin, System.Collections.Generic.List<ShaderMaterial> shells, string prefix, Vector4[] bare, Vector4[] puffs, Color coat)
     {
         float length = Face[prefix + "Length"];
         int count = length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
@@ -538,6 +570,8 @@ public partial class PaperCat : Node3D
             m.SetShaderParameter("bare", bare);
             m.SetShaderParameter("clear", Face["furClear"] * PaperMesh.Cm);
             m.SetShaderParameter("nose_short", Face["furNoseShort"]);
+            m.SetShaderParameter("puffs", puffs);
+            m.SetShaderParameter("puff_short", Face["furPadShort"]);
             Coat(m, coat);
         }
     }
@@ -616,6 +650,8 @@ public partial class PaperCat : Node3D
     {
         var paper = new PaperMesh();
         BuildHead(paper, Face);
+        _puffs = new Vector4[4];
+        for (int i = 0; i < paper.ShortSpots.Count && i < 4; i++) _puffs[i] = paper.ShortSpots[i];
         _bare = new Vector4[8];
         for (int i = 0; i < paper.BareSpots.Count && i < 8; i++) _bare[i] = paper.BareSpots[i];
         _head?.QueueFree();
