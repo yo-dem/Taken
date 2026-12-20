@@ -112,6 +112,7 @@ public partial class PaperCat
     private void StepGait(float dt)
     {
         StepJump(dt);
+        StepAbout(dt);
         if (_plan.Count > 0 && _time >= _nextAt && !Leaping)
         {
             var next = Now(_plan.Dequeue());
@@ -141,6 +142,7 @@ public partial class PaperCat
     {
         Apply(CatPose.Standing);
         if (Jumping) { PoseJump(); return; } // the jump has the body and the legs
+        if (Turning) { PoseAbout(); return; } // and so has the about-turn
         if (g.Going <= 0f) return; // standing still is the standing pose itself, untouched
 
         // Once a cycle, highest at `at`.

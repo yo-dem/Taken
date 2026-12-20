@@ -57,10 +57,15 @@ public partial class CatController : CharacterBody3D
         _time += dt;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
 
-        // A jump carries the cat by itself, from start to landing: the controls wait.
+        // A jump carries the cat by itself, from start to landing: the controls wait. So does an about-turn.
         if (Cat.Jumping || _jumped)
         {
             Carry(dt, way.LengthSquared() > 0.01f);
+            return;
+        }
+        if (Cat.Turning || _turned)
+        {
+            CarryRound();
             return;
         }
 
@@ -89,6 +94,29 @@ public partial class CatController : CharacterBody3D
         }
         else if (_runUp < 0f) _runUp = Mathf.Min(0f, _runUp + dt);
         if (still && !leap) Idle.Step(dt);
+
+        // Asked to go back the way it came: it turns round on the spot (skidding first, if running)
+        // rather than run round a wide curve.
+        if (!still && !leap && _runUp <= 0f && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
+        {
+            float target = Mathf.Atan2(wanted.X, wanted.Z);
+            float turn = Mathf.AngleDifference(Rotation.Y, target);
+            if (Mathf.Abs(turn) > AboutFrom)
+            {
+                Idle.Wake();
+                // No skid where it would slide over an edge or into a wall.
+                float coming = Cat.Speed;
+                if (Drop(0.07f + coming * 0.12f) is not null || WallAhead(Flat(GlobalBasis.Z)) is < 0.15f) coming = 0f;
+                _roundFrom = GlobalPosition;
+                _roundYaw = Rotation.Y;
+                Cat.AboutTurn(turn, coming);
+                if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ABOUT {_time:0.00}s turn={Mathf.RadToDeg(turn):0} coming={coming:0.00} from={GlobalPosition}");
+                _rung = -1; // after it, whatever gait is asked for, at once
+                _spin = 0f;
+                CarryRound();
+                return;
+            }
+        }
         else Idle.Wake();
 
         // At an edge with a drop ahead it stops rather than fall; pushing on toward it a moment, or
@@ -289,6 +317,31 @@ public partial class CatController : CharacterBody3D
         var c = Cat.JumpCarry;
         var basis = Basis.FromEuler(new Vector3(0f, _jumpYaw, 0f));
         GlobalPosition = _jumpFrom + basis * new Vector3(0f, c.Y, c.Z);
+        Velocity = Vector3.Zero;
+        Cat.LookYaw = Rotation.Y;
+    }
+
+    // ----- Turning round -----
+
+    private const float AboutFrom = 2.1f; // radians: asked to turn further than this, it turns round on the spot
+    private Vector3 _roundFrom;
+    private float _roundYaw;
+    private bool _turned; // an about-turn has just ended
+
+    /// <summary>Carries the cat round its about-turn; once round, off again at once.</summary>
+    private void CarryRound()
+    {
+        if (!Cat.Turning)
+        {
+            _turned = false;
+            _quick = true;
+            if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ROUND {_time:0.00}s at={GlobalPosition}");
+            return;
+        }
+        _turned = true;
+        var (yaw, at) = Cat.AboutCarry;
+        Rotation = Rotation with { Y = _roundYaw + yaw };
+        GlobalPosition = _roundFrom + Basis.FromEuler(new Vector3(0f, _roundYaw, 0f)) * at;
         Velocity = Vector3.Zero;
         Cat.LookYaw = Rotation.Y;
     }

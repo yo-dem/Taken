@@ -82,6 +82,11 @@ Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9*
 Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle zampe) e in
 `scripts/Game/CatController.cs` (`TryUp`, `TryDown`, `Carry`: cercare il blocco, guidare il corpo).
 
+- **Dietro front:** chiedendo una direzione a più di 120° da quella in cui va (per esempio S mentre corre
+  avanti) il gatto non fa il giro largo ma si gira sul posto: le zampe davanti restano lì e zampettano, il
+  sedere gira attorno a piccoli passi, il corpo si piega nella curva con la testa che anticipa. Di corsa
+  prima sbanda: si abbassa, punta le zampe davanti e frena in circa 10 cm; poi si gira e riparte subito
+  (`scripts/Cat/PaperCat.About.cs`).
 - **Davanti a un muro o a un blocco:** se ci vai contro senza Spazio, il gatto rallenta in tempo e si
   ferma a circa 22 cm (dove staccherebbe il salto), senza sbatterci; da lì Spazio fa il salto.
 - **Su:** vai verso un blocco e premi **Spazio**. Se la faccia del blocco è entro 1 m davanti, più o

@@ -127,6 +127,25 @@ public partial class TestRoom : Node3D
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
             view.Distance = Shot.Number("camdist", 1f);
         }
+        if (Shot.Args.TryGetValue("drive", out var round) && round == "about")
+        {
+            // About-turns along the free strip by the east wall: running, back (it skids round); a stop;
+            // trotting off the other way (round from standing); back again at a trot.
+            _player.Position = new Vector3(11f, 0f, 1.5f);
+            _player.Driver = t => t switch
+            {
+                < 1f => (Vector2.Zero, 0, false),
+                < 3f => (new Vector2(0f, 1f), 3, false),
+                < 4.5f => (new Vector2(0f, -1f), 3, false),
+                < 6f => (Vector2.Zero, 0, false),
+                < 7f => (new Vector2(0f, 1f), 2, false),
+                < 8.5f => (new Vector2(0f, -1f), 2, false),
+                _ => (Vector2.Zero, 0, false),
+            };
+            _player.View = null;
+            view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 90f));
+            view.Distance = Shot.Number("camdist", 1.2f);
+        }
         if (Shot.Args.TryGetValue("drive", out var run) && run == "jumprun")
         {
             // Running at the half block and the lone block behind it, Space held: up both, on running.
