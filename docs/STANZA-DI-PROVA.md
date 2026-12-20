@@ -16,6 +16,8 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | Esc | | lascia il mouse |
 | rotella | | visuale più vicina o più lontana |
 
+All'avvio la telecamera arriva da lontano e dall'alto e si avvicina rallentando fino al gatto (circa 4 s, a 1 m da lui); la rotella o il mouse la prendono subito in mano.
+
 Le direzioni sono quelle della telecamera: avanti è "via da me".
 
 ## Come è fatta (per leggere il codice)

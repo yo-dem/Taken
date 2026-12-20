@@ -86,7 +86,7 @@ public partial class TestRoom : Node3D
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7; // the same idle choices every run
         if (Shot.Args.TryGetValue("idleseed", out var idleSeed)) _player.IdleSeed = ulong.Parse(idleSeed);
         AddChild(_player);
-        var view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi };
+        var view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") };
         AddChild(view);
         _view = view;
         view.Ignore(_player);
@@ -115,7 +115,7 @@ public partial class TestRoom : Node3D
             _player.Driver = JumpDrive;
             _player.View = null;
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
-            view.Distance = Shot.Number("camdist", 0.7f);
+            view.Distance = Shot.Number("camdist", 1f);
         }
         if (Shot.Args.TryGetValue("drive", out var at) && at is "wall" or "walltrot")
         {
@@ -125,7 +125,7 @@ public partial class TestRoom : Node3D
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), gait, t > 6f && t < 6.05f);
             _player.View = null;
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
-            view.Distance = Shot.Number("camdist", 0.7f);
+            view.Distance = Shot.Number("camdist", 1f);
         }
         if (Shot.Args.TryGetValue("drive", out var run) && run == "jumprun")
         {
@@ -134,7 +134,7 @@ public partial class TestRoom : Node3D
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), 3, t < 8f);
             _player.View = null;
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
-            view.Distance = Shot.Number("camdist", 0.7f);
+            view.Distance = Shot.Number("camdist", 1f);
         }
         if (Shot.Args.ContainsKey("drive")) _hint.Visible = false;
     }
