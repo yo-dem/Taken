@@ -22,7 +22,9 @@ public partial class PaperCat
     private float _aboutSwing = 0.4f, _aboutDelay = 0.25f, _aboutWide;
 
     private const float AboutCarryOn = 0.15f; // seconds: how quickly the speed it came with dies away
-    private const float AboutPivot = 3.3f;  // cm ahead of the middle: the front paws, it turns round them
+    /// <summary>Where it turns round (cm ahead of the middle): the front paws, as a rule; the hind ones facing an edge.</summary>
+    public const float AboutPivotFront = 3.3f, AboutPivotHind = -3.3f;
+    private float _aboutPivot = AboutPivotFront;
 
     // Each paw's steps, in shares of the swing: hind left, front left, hind right, front right.
     private static readonly (float From, float To)[][] AboutSteps =
@@ -40,8 +42,9 @@ public partial class PaperCat
     /// Turns round on the spot by <paramref name="angle"/> (radians, as the yaw goes), coming in at
     /// <paramref name="coming"/> metres a second: from a run it skids to a stop first.
     /// </summary>
-    public void AboutTurn(float angle, float coming)
+    public void AboutTurn(float angle, float coming, float pivot = AboutPivotFront)
     {
+        _aboutPivot = pivot;
         _aboutAngle = angle;
         _aboutComing = coming / PaperMesh.Cm;
         // Whoever turns it slows it to a trot first; only coming faster than that does it skid.
@@ -88,18 +91,42 @@ public partial class PaperCat
     /// <summary>How far turned and where the middle is (cm, the axes it started in), at a moment.</summary>
     private (float Yaw, Vector3 At) AboutAt(float t)
     {
-        float s = Mathf.Min(t, _aboutSlide);
-        float slid = _aboutSlide > 0f ? _aboutComing * (s - s * s / (2f * _aboutSlide)) : 0f;
+        return AboutPath(t, _aboutAngle, _aboutComing, _aboutSlide, _aboutSwing, _aboutDelay, _aboutWide, _aboutPivot);
+    }
+
+    /// <summary>
+    /// Where an about-turn would take it, before it starts: how far turned (radians) and moved (metres,
+    /// its first axes), at moments through it, so that whoever turns it can see it keeps its paws on
+    /// the floor.
+    /// </summary>
+    public System.Collections.Generic.IEnumerable<(float Yaw, Vector3 At)> AboutPreview(float angle, float coming, float pivot, int samples = 16)
+    {
+        float comingCm = coming / PaperMesh.Cm;
+        float skid = Mathf.Clamp((coming - 0.5f) / 0.4f, 0f, 1f);
+        float slide = Face["aboutSlide"] * skid, swing = Mathf.Max(0.1f, Face["aboutSwing"]);
+        float delay = Mathf.Clamp(Face["aboutDelay"], 0f, 0.6f), wide = Mathf.Max(0f, Face["aboutOffset"]);
+        for (int i = 0; i <= samples; i++)
+        {
+            var (yaw, at) = AboutPath((slide + swing) * i / samples, angle, comingCm, slide, swing, delay, wide, pivot);
+            yield return (yaw, at * PaperMesh.Cm);
+        }
+    }
+
+    private static (float Yaw, Vector3 At) AboutPath(float t, float angle, float coming, float slide, float swing, float delay, float wide, float pivotAt)
+    {
+        float s = Mathf.Min(t, slide);
+        float slid = slide > 0f ? coming * (s - s * s / (2f * slide)) : 0f;
         // Not skidding, the speed it came with carries it on a little as it starts to turn, dying away:
         // never a stop dead.
-        if (_aboutSlide <= 0f) slid = _aboutComing * AboutCarryOn * (1f - Mathf.Exp(-t / AboutCarryOn));
-        float yaw = _aboutAngle * Front(SwingShare(t));
-        // Round the front paws: the middle swings round a point ahead of it. Never quite on the spot:
-        // the front paws themselves go round a small circle, a tight U-turn that ends a little to the
-        // side it turned to (as wide as the slider says, across).
-        var pivot = new Vector3(0f, 0f, AboutPivot);
-        float r = _aboutWide * 0.5f, round = Mathf.Abs(yaw);
-        var arc = new Vector3(Mathf.Sign(_aboutAngle) * r * (1f - Mathf.Cos(round)), 0f, r * Mathf.Sin(round));
+        if (slide <= 0f) slid = coming * AboutCarryOn * (1f - Mathf.Exp(-t / AboutCarryOn));
+        float k = Mathf.Clamp((t - slide) / swing, 0f, 1f);
+        float yaw = angle * Mathf.SmoothStep(0f, 1f, Mathf.Clamp(k / (1f - delay), 0f, 1f));
+        // Round the front paws (or, at an edge, the hind ones): the middle swings round a point on the
+        // body. Never quite on the spot: that point itself goes round a small circle, a tight U-turn
+        // that ends a little to the side it turned to (as wide as the slider says, across).
+        var pivot = new Vector3(0f, 0f, pivotAt);
+        float r = wide * 0.5f, round = Mathf.Abs(yaw);
+        var arc = new Vector3(Mathf.Sign(angle) * r * (1f - Mathf.Cos(round)), 0f, r * Mathf.Sin(round) * Mathf.Sign(pivotAt));
         var at = new Vector3(0f, 0f, slid) + arc + pivot - new Basis(Vector3.Up, yaw) * pivot;
         return (yaw, at);
     }

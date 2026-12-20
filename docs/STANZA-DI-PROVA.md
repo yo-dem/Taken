@@ -115,6 +115,13 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   blocco; resta un attimo in equilibrio, poi le zampe dietro lo spingono via; cade col corpo ripido, muso
   in giù, e atterra sulle zampe davanti; solo dopo la parte dietro scende e si riassetta (`scripts/Cat/PaperCat.Descend.cs`; cursori «Scende»). Fino a
   2,2 m.
+- **Mai con le zampe nel vuoto:** prima di ogni passo, svolta o giravolta il gioco controlla che sotto
+  tutte e quattro le zampe ci sia pavimento; se no, quel movimento non lo fa. Solo la testa può
+  sporgere oltre il bordo, quando guarda giù. La giravolta di solito fa perno sulle zampe davanti;
+  sul bordo sceglie da sola un perno che la tenga sul blocco (il centro del corpo o le zampe
+  dietro), e se nessuno va bene si gira sul posto a passi. Vicino al bordo, nell'attesa, non si
+  stiracchia e non si acciambella (resta seduto). Se mentre corre gli chiedi di tornare indietro
+  proprio sul bordo, si gira subito, senza la frenata lunga.
 - **Giù di corsa:** se corri verso il bordo e premi **Spazio**, anche quando ha già cominciato a frenare, non si ferma: passa il bordo nella sua
   falcata, senza restare in equilibrio, col muso in giù, si lancia con buona parte della velocità che
   aveva, e appena le zampe toccano terra riparte di corsa, dalla velocità con cui è atterrato. Anche

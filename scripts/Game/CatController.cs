@@ -38,7 +38,12 @@ public partial class CatController : CharacterBody3D
         Cat = new PaperCat { Name = "Cat" };
         AddChild(Cat);
         Cat.Transition(CatPose.Sitting); // sits, in its pose, from the first frame
-        Idle = new CatIdle(Cat, IdleSeed) { Log = Taken.Tools.Shot.Args.ContainsKey("idlelog") };
+        Idle = new CatIdle(Cat, IdleSeed)
+        {
+            Log = Taken.Tools.Shot.Args.ContainsKey("idlelog"),
+            // Room on the floor round it for a gesture or a pose that reaches out.
+            Room = (half, ahead, behind) => !IsOnFloor() || Supported(GlobalPosition, Rotation.Y, half, ahead, behind),
+        };
 
         // A capsule lying along the body, from the chest to the haunches, its bottom at the paws.
         AddChild(new CollisionShape3D
@@ -79,6 +84,7 @@ public partial class CatController : CharacterBody3D
                 return;
             }
         }
+        turning:
 
         // Which way, on the floor, from the camera's point of view.
         var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
@@ -109,12 +115,15 @@ public partial class CatController : CharacterBody3D
 
         // Asked to go back the way it came: it turns round on the spot (skidding first, if running)
         // rather than run round a wide curve.
+        bool reversing = false; // slowing to turn round: going on straight is not pushing on
         if (!still && !leap && _runUp <= 0f && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
         {
             float target = Mathf.Atan2(wanted.X, wanted.Z);
             float turn = Mathf.AngleDifference(Rotation.Y, target);
-            if (Mathf.Abs(turn) > AboutFrom && Cat.Speed > Cat.WalkSpeed + 0.02f)
+            // (Slowing for an edge already, it turns at once: there is no room to slow on.)
+            if (Mathf.Abs(turn) > AboutFrom && Cat.Speed > Cat.WalkSpeed + 0.02f && !_edgeBraking)
             {
+                reversing = true;
                 // Going: first it slows almost to a stop, straight on, its legs stepping all the way;
                 // then it turns.
                 if (!_slowing) Cat.SlowTo(Gait.Walk, Cat.Face["aboutBrake"]);
@@ -131,8 +140,13 @@ public partial class CatController : CharacterBody3D
                 if (Drop(0.07f + coming * 0.12f) is not null || WallAhead(Flat(GlobalBasis.Z)) is < 0.15f) coming = 0f;
                 _roundFrom = GlobalPosition;
                 _roundYaw = Rotation.Y;
-                Cat.AboutTurn(turn, coming);
-                if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ABOUT {_time:0.00}s turn={Mathf.RadToDeg(turn):0} coming={coming:0.00} from={GlobalPosition}");
+                // Round its front paws, as a rule; facing an edge, round its hind ones, the body staying
+                // back from it; where no way round keeps its paws on the floor, no about-turn: it turns
+                // on the spot as ever, a step at a time.
+                float? pivot = AboutPivot(turn, ref coming);
+                if (pivot is null) goto turning;
+                Cat.AboutTurn(turn, coming, pivot.Value);
+                if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ABOUT {_time:0.00}s turn={Mathf.RadToDeg(turn):0} pivot={pivot} coming={coming:0.00} from={GlobalPosition}");
                 _rung = -1; // after it, whatever gait is asked for, at once
                 _spin = 0f;
                 CarryRound();
@@ -167,7 +181,7 @@ public partial class CatController : CharacterBody3D
             // Once it has begun to slow for it, it goes on slowing, until it turns away.
             if (edgeAt - EdgeStop < Stopping(Cat.Speed)) _edgeBraking = true;
             if (_edgeBraking) rung = 0; // slows to a stop at the edge
-            if (Cat.Speed < 0.15f) _pressing += dt; // pushing on, stopped there: down
+            if (Cat.Speed < 0.15f && !reversing) _pressing += dt; // pushing on, stopped there: down
         }
         else (_pressing, _edgeBraking) = (0f, false);
 
@@ -217,10 +231,15 @@ public partial class CatController : CharacterBody3D
             spin = Mathf.Clamp(turn * 4f, -most, most);
         }
         _spin += (spin - _spin) * (1f - Mathf.Exp(-dt * 8f));
+        // Never a paw over an edge: a turn, or a step, that would leave one in the air is not taken
+        // (whatever has its paws on the floor keeps them there).
+        bool standing = IsOnFloor() && Supported(GlobalPosition, Rotation.Y);
+        if (standing && !Supported(GlobalPosition, Rotation.Y + _spin * dt)) _spin = 0f;
         Rotation = Rotation with { Y = Rotation.Y + _spin * dt };
 
         var ahead = GlobalBasis.Z * speed;
         if (IsOnFloor() && Drop(0.05f) is not null) ahead = Vector3.Zero; // never over the edge by itself
+        if (standing && !Supported(GlobalPosition + ahead * dt, Rotation.Y)) ahead = Vector3.Zero;
         if (wall is { } near && near <= stopAt) ahead = Vector3.Zero;      // nor into a wall
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
@@ -387,6 +406,43 @@ public partial class CatController : CharacterBody3D
     private Vector3 _roundFrom;
     private float _roundYaw;
     private bool _turned; // an about-turn has just ended
+
+    /// <summary>
+    /// Where to turn round so that its paws stay on the floor all the way round: the front paws, the
+    /// middle, or the hind ones (cm ahead of the middle); null if none will do. Coming at speed, and
+    /// that carries it too far, it turns without the drift.
+    /// </summary>
+    private float? AboutPivot(float turn, ref float coming)
+    {
+        var start = Basis.FromEuler(new Vector3(0f, _roundYaw, 0f));
+        foreach (float c in coming > 0f ? [coming, 0f] : new[] { 0f })
+            foreach (float pivot in new[] { PaperCat.AboutPivotFront, 0f, PaperCat.AboutPivotHind })
+            {
+                bool all = true;
+                foreach (var (yaw, at) in Cat.AboutPreview(turn, c, pivot))
+                    if (!Supported(_roundFrom + start * at, _roundYaw + yaw)) { all = false; break; }
+                if (!all) continue;
+                coming = c;
+                return pivot;
+            }
+        return null;
+    }
+
+    /// <summary>
+    /// Whether the cat, its middle at <paramref name="at"/> and turned to <paramref name="yaw"/>, has
+    /// floor under all its paws: a box round them, <paramref name="half"/> to either side, from
+    /// <paramref name="behind"/> back to <paramref name="ahead"/> on (metres).
+    /// </summary>
+    public bool Supported(Vector3 at, float yaw, float half = 0.018f, float ahead = 0.04f, float behind = 0.04f)
+    {
+        var basis = Basis.FromEuler(new Vector3(0f, yaw, 0f));
+        foreach (var corner in new[] { new Vector3(-half, 0f, ahead), new Vector3(half, 0f, ahead), new Vector3(-half, 0f, -behind), new Vector3(half, 0f, -behind) })
+        {
+            var p = at + basis * corner;
+            if (Ray(p + Vector3.Up * 0.02f, p + Vector3.Down * 0.04f).Count == 0) return false;
+        }
+        return true;
+    }
 
     /// <summary>Carries the cat round its about-turn; once round, off again at once.</summary>
     private void CarryRound()

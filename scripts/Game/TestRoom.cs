@@ -112,7 +112,7 @@ public partial class TestRoom : Node3D
             // Square to the half block before the lone block, its face 0.7 m ahead; the controls read
             // without the camera.
             _player.Position = new Vector3(9.5f, 0f, 3.3f);
-            _player.Driver = JumpDrive;
+            _player.Driver = Shot.Args.ContainsKey("edgeback") ? EdgeBackDrive : JumpDrive;
             _player.View = null;
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
             view.Distance = Shot.Number("camdist", 1f);
@@ -225,6 +225,14 @@ public partial class TestRoom : Node3D
         < 20f => (new Vector2(0f, -1f), 2, true),       // Space: too high, no jump
         _ => (Vector2.Zero, 0, false),
     };
+
+    // As the jump drive up onto the lone block and to its far edge; there, after standing a while
+    // (edgeback=<s>; 0: at once), back the way it came.
+    private static (Vector2, int, bool) EdgeBackDrive(float t)
+    {
+        float wait = Shot.Number("edgeback", 0f), back = 12.5f + wait;
+        return t < 12.5f ? JumpDrive(t) : t < back ? (Vector2.Zero, 0, false) : t < back + 2.5f ? (new Vector2(0f, -1f), 3, false) : (Vector2.Zero, 0, false);
+    }
 
     private static StandardMaterial3D Grey(float v) => new()
     {

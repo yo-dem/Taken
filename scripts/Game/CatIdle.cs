@@ -32,6 +32,16 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
     private bool _asleep;
     private float _clock;     // seconds left alone, for the log
 
+    /// <summary>
+    /// Whether there is floor round it for something that reaches out: half as wide, as far ahead and
+    /// as far behind as given (metres). Near an edge it neither stretches nor curls up: it would hang
+    /// over it.
+    /// </summary>
+    public System.Func<float, float, float, bool>? Room;
+
+    private bool RoomToStretch => Room?.Invoke(0.03f, 0.11f, 0.10f) ?? true;
+    private bool RoomToCurl => Room?.Invoke(0.06f, 0.07f, 0.08f) ?? true;
+
     /// <summary>Prints each beat as it starts, for checking.</summary>
     public bool Log;
 
@@ -72,6 +82,14 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
         if (_wait > 0f || _story.Count == 0) return;
 
         var beat = _story.Dequeue();
+        // Near an edge it neither stretches nor curls up (it would hang over it): looked at as it comes.
+        if (beat.Gesture == Gesture.Stretch && !RoomToStretch) return;
+        if (beat.Pose == CatPose.Curled && !RoomToCurl)
+        {
+            Doing = "resta seduto (sul bordo non si acciambella)";
+            if (Log) GD.Print($"IDLE {_clock:0.0}s: {Doing}");
+            return;
+        }
         Doing = beat.Doing;
         if (Log) GD.Print($"IDLE {_clock:0.0}s: {Doing}");
         if (beat.Gesture is { } g) cat.Play(g);
