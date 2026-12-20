@@ -49,7 +49,7 @@ public partial class FacePanel : PanelContainer
         _group = "lick";
         Section(list, "Si lecca  (continua finché regoli)", s => s.Lick);
         Add(Reset("Valori iniziali della leccata", s => s.Lick));
-        _group = "pose";
+        _group = Sitting;
         Section(list, "Posa seduta", s => s.Pose);
         Add(Reset("Valori iniziali della posa", s => s.Pose));
         _group = Curled;
@@ -93,6 +93,9 @@ public partial class FacePanel : PanelContainer
 
     /// <summary>Called when a slider of the leap moves, for the viewer to make the cat run and leap.</summary>
     public System.Action? LeapEdited;
+
+    /// <summary>The group of the sitting pose's sliders, for <see cref="Only"/>.</summary>
+    public const string Sitting = "pose";
 
     /// <summary>The group of the curled-up pose's sliders, for <see cref="Only"/>.</summary>
     public const string Curled = "curl";

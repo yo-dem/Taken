@@ -223,10 +223,12 @@ public partial class CatViewer : Node3D
             int n = key.Keycode switch { Key.Key0 => 9, Key.Z => 10, _ => (int)key.Keycode - (int)Key.Key1 }; // 1 to 9, 0, Z
             if (n >= 0 && n < Actions.Length)
             {
-                // Z shows only the curled-up pose's sliders; any other pose, all of them again.
-                bool curled = Actions[n].Pose == CatPose.Curled;
-                _panel?.Only(curled ? FacePanel.Curled : null);
-                if (curled && _panel is not null) _panel.Visible = true;
+                // Z shows only the curled-up pose's sliders, 2 only the sitting pose's; any other, all of them again.
+                string? only = Actions[n].Gesture is not null ? null
+                    : Actions[n].Pose == CatPose.Curled ? FacePanel.Curled
+                    : Actions[n].Pose == CatPose.Sitting ? FacePanel.Sitting : null;
+                _panel?.Only(only);
+                if (only is not null && _panel is not null) _panel.Visible = true;
             }
             if (n >= 0 && n < Actions.Length && !(Actions[n].Gesture is not null && _cat.Gesturing))
             {
