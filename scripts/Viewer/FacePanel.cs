@@ -36,7 +36,7 @@ public partial class FacePanel : PanelContainer
 
         _list = list;
         _scroll = scroll;
-        list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento", 12));
+        list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento, M naso e bocca, F pelo", 12));
         _group = "trot";
         Section(list, "Trotto  (lo mostra mentre trotta)", s => s.Trot);
         Add(Reset("Valori iniziali del trotto", s => s.Trot));
@@ -62,15 +62,19 @@ public partial class FacePanel : PanelContainer
         Section(list, "Giravolta  (G: si gira, di corsa prima rallenta; si ripete finché regoli)", s => s.About);
         Add(Reset("Valori iniziali della giravolta", s => s.About));
         _group = Fur;
-        Section(list, "Pelo  (P: solo questi; prova, sul ramo prova-pelo)", s => s.Fur);
+        Section(list, "Pelo  (F: solo questi; prova, sul ramo prova-pelo)", s => s.Fur);
         Add(Reset("Valori iniziali del pelo", s => s.Fur));
+        _group = Muzzle;
+        Section(list, "Naso e bocca  (M: solo questi)", s => s.Muzzle);
+        Add(Reset("Valori iniziali di naso e bocca", s => s.Muzzle));
         _group = "face";
-        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur);
+        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur && !s.Muzzle);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
         Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur));
         _group = "";
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
+        Only(StartOnly);
     }
 
     /// <summary>Called when a slider of the sitting pose moves, for the viewer to show that pose.</summary>
@@ -103,6 +107,12 @@ public partial class FacePanel : PanelContainer
     /// <summary>The group of the curled-up pose's sliders, for <see cref="Only"/>.</summary>
     public const string Curled = "curl";
     public const string Fur = "fur";
+
+    /// <summary>The group of the nose and the mouth's shade, for <see cref="Only"/>.</summary>
+    public const string Muzzle = "muzzle";
+
+    /// <summary>The group shown alone when the panel opens (null: all).</summary>
+    public string? StartOnly;
 
     /// <summary>The group of the jump onto blocks, for <see cref="Only"/>.</summary>
     public const string Jumping = "jump";
