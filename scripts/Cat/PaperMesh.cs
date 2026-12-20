@@ -318,6 +318,36 @@ public sealed class PaperMesh
         }
     }
 
+    /// <summary>
+    /// A whisker (centimetres): a thin tapering strand from <paramref name="root"/> along
+    /// <paramref name="along"/>, bending down by <paramref name="droop"/> at the tip. Two crossed
+    /// ribbons, each seen from both sides, so it shows from anywhere. Marked for the shader to colour.
+    /// </summary>
+    public void Whisker(int bone, Vector3 root, Vector3 along, float length, float width, float droop, int segments = 6)
+    {
+        along = along.Normalized();
+        var across = along.Cross(Vector3.Up).Normalized();
+        var up = across.Cross(along).Normalized();
+        Vector3 At(float t) => root + along * (length * t) + Vector3.Down * (droop * t * t);
+        float Half(float t) => width * 0.5f * (1f - 0.85f * t);
+        int from = _vertices.Count;
+        foreach (var side in new[] { up, across })
+            for (int i = 0; i < segments; i++)
+            {
+                float t0 = (float)i / segments, t1 = (float)(i + 1) / segments;
+                Vector3 a = At(t0) - side * Half(t0), b = At(t0) + side * Half(t0);
+                Vector3 c = At(t1) + side * Half(t1), d = At(t1) - side * Half(t1);
+                var normal = side.Cross(At(t1) - At(t0)).Normalized();
+                var middle = (a + b + c + d) / 4f;
+                foreach (var inside in new[] { middle - normal, middle + normal })
+                {
+                    Tri(bone, Colors.White, a, b, c, inside, jitter: false);
+                    Tri(bone, Colors.White, a, c, d, inside, jitter: false);
+                }
+            }
+        for (int i = from; i < _fur.Count; i++) _fur[i] = 2f;
+    }
+
     public ArrayMesh Build(Material material)
     {
         var arrays = new Godot.Collections.Array();

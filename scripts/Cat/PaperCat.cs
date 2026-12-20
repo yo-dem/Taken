@@ -88,6 +88,7 @@ public partial class PaperCat : Node3D
 
         _skin = skin;
         _material = new ShaderMaterial { Shader = new Shader { Code = PaperShader } };
+        _headMaterial = new ShaderMaterial { Shader = _material.Shader }; // the same paper, its own fur
         RebuildBody();
         RebuildHead();
     }
@@ -281,6 +282,24 @@ public partial class PaperCat : Node3D
         if (p.Project(c + new Vector3(0f, ny, 12f), Vector3.Forward, first, last, out var nose, out var noseNormal))
             p.Disc(head, Nose, nose, noseNormal, Vector3.Down, f["noseSize"], f["noseSize"] * 0.8f, 3, lift: 0.04f);
 
+        // Whiskers: a fan each side of the muzzle, rooted beside and under the nose, reaching out
+        // sideways and a little forward, bending down toward the tips.
+        int whiskers = Mathf.RoundToInt(f["whiskerCount"]);
+        foreach (float sign in new[] { 1f, -1f })
+        {
+            var from = c + new Vector3(f["whiskerSide"] * sign, ny - f["whiskerDown"], 12f);
+            if (whiskers <= 0 || !p.Project(from, Vector3.Forward, first, last, out var root, out _)) continue;
+            for (int k = 0; k < whiskers; k++)
+            {
+                float rise = (k - (whiskers - 1) * 0.5f) * f["whiskerSpread"];
+                var along = new Basis(Vector3.Up, Mathf.DegToRad(-f["whiskerForward"] * sign))
+                    * new Basis(Vector3.Back, Mathf.DegToRad(rise * sign)) * new Vector3(sign, 0f, 0f);
+                // Rooted a little apart, one above another, as the fan's own angle sets them.
+                var at = root + new Vector3(0f, rise * 0.012f, 0f) - along * 0.05f;
+                p.Whisker(head, at, along, f["whiskerLength"], f["whiskerWidth"], f["whiskerDroop"]);
+            }
+        }
+
         // Ears: hollow pyramids on the crown's corners, every corner of them set by the face settings.
         float spread = f["earSpread"], size = f["earSize"], width = f["earBase"], tilt = f["earTilt"];
         float slope = f["earSlope"], front = f["earForward"];
@@ -324,13 +343,17 @@ public partial class PaperCat : Node3D
     private const string PaperShader = """
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+        uniform vec3 coat = vec3(1.0);       // the fur's colour, over the paper (white: as it is)
+        uniform vec3 whisker = vec3(0.3);
         varying vec3 paper;
+        varying float mark;                  // 0 bare (eyes, nose), 1 fur, 2 whisker
         void vertex() {
             vec3 c = COLOR.rgb;
             paper = mix(pow((c + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+            mark = CUSTOM0.w;
         }
         void fragment() {
-            ALBEDO = paper;
+            ALBEDO = mark > 1.5 ? whisker : paper * mix(vec3(1.0), coat, clamp(mark, 0.0, 1.0));
             METALLIC = 0.0;
             SPECULAR = 0.5;
             ROUGHNESS = 0.9;
@@ -355,6 +378,8 @@ public partial class PaperCat : Node3D
         uniform float droop;
         uniform float back;
         uniform vec4 bare[4];         // eyes and nose: no fur on them or close round them
+        uniform float clear;          // how far round them (metres)
+        uniform vec3 coat = vec3(1.0);
         varying vec3 paper;
         varying vec3 rooted;
         varying float grows;
@@ -364,6 +389,7 @@ public partial class PaperCat : Node3D
             rooted = CUSTOM0.xyz;
             grows = CUSTOM0.w;
             vec3 out_ = normalize(TANGENT);
+            grows = grows > 0.5 && grows < 1.5 ? 1.0 : 0.0; // whiskers grow none
             float h = shell * fur_length * grows;
             // Out along the smooth normal; the tip bends down and back (the model faces +Z) as it grows.
             VERTEX += out_ * h;
@@ -377,7 +403,7 @@ public partial class PaperCat : Node3D
         void fragment() {
             if (grows < 0.5) discard;
             for (int i = 0; i < 4; i++)
-                if (bare[i].w > 0.0 && distance(rooted, bare[i].xyz) < bare[i].w + fur_length * 0.8) discard;
+                if (bare[i].w > 0.0 && distance(rooted, bare[i].xyz) < bare[i].w + clear) discard;
             vec3 q = rooted * density;
             vec3 cell = floor(q);
             vec3 f = fract(q) - 0.5;
@@ -386,47 +412,71 @@ public partial class PaperCat : Node3D
             float reach = 1.0 - uneven * hash(cell + 73.0);
             if (shell > reach) discard;
             float r = thick * 0.5 * (1.0 - taper * shell / reach);
-            if (length(f - at * 0.4) > r) discard;
-            ALBEDO = paper * mix(root, 1.0, shell) * (1.0 + tip * shell);
+            // Measured across the surface, not through it: every strand the same round dot wherever the
+            // paper cuts its cell (no moire of bigger and smaller dots).
+            vec3 n = normalize(cross(dFdx(rooted), dFdy(rooted)));
+            vec3 d = f - at * 0.7;
+            d -= n * dot(d, n);
+            if (length(d) > r) discard;
+            ALBEDO = paper * coat * mix(root, 1.0, shell) * (1.0 + tip * shell);
             METALLIC = 0.0;
             SPECULAR = 0.5;
             ROUGHNESS = 0.9;
         }
         """;
 
-    private readonly System.Collections.Generic.List<ShaderMaterial> _shells = [];
+    private readonly System.Collections.Generic.List<ShaderMaterial> _shells = [], _headShells = [];
+    private ShaderMaterial _headMaterial = null!;
     private Shader? _furShader;
     private Vector4[] _bare = new Vector4[4];
 
-    /// <summary>Every frame: the fur's shells follow the sliders (none at all with no length).</summary>
+    /// <summary>
+    /// Every frame: the fur follows the sliders, the body's and the face's each with their own
+    /// (no shells at all with no length); its colour, and the whiskers'.
+    /// </summary>
     private void UpdateFur()
     {
         if (_material is null) return;
-        float length = Face["furLength"];
+        var coat = new Color(Face["furColorR"], Face["furColorG"], Face["furColorB"]);
+        var whisker = new Color(Face["whiskerColorR"], Face["whiskerColorG"], Face["whiskerColorB"]);
+        foreach (var m in new[] { _material, _headMaterial })
+        {
+            m.SetShaderParameter("coat", coat.SrgbToLinear());
+            m.SetShaderParameter("whisker", whisker.SrgbToLinear());
+        }
+        Shells(_material, _shells, "fur", new Vector4[4], coat);
+        Shells(_headMaterial, _headShells, "furFace", _bare, coat);
+    }
+
+    private void Shells(ShaderMaterial skin, System.Collections.Generic.List<ShaderMaterial> shells, string prefix, Vector4[] bare, Color coat)
+    {
+        float length = Face[prefix + "Length"];
         int count = length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
-        if (count != _shells.Count)
+        if (count != shells.Count)
         {
             _furShader ??= new Shader { Code = FurShader };
-            _shells.Clear();
+            shells.Clear();
             for (int i = 0; i < count; i++)
-                _shells.Add(new ShaderMaterial { Shader = _furShader, RenderPriority = i + 1 });
-            for (int i = 0; i < count; i++) _shells[i].NextPass = i + 1 < count ? _shells[i + 1] : null;
-            _material.NextPass = count > 0 ? _shells[0] : null;
+                shells.Add(new ShaderMaterial { Shader = _furShader, RenderPriority = i + 1 });
+            for (int i = 0; i < count; i++) shells[i].NextPass = i + 1 < count ? shells[i + 1] : null;
+            skin.NextPass = count > 0 ? shells[0] : null;
         }
         for (int i = 0; i < count; i++)
         {
-            var m = _shells[i];
+            var m = shells[i];
             m.SetShaderParameter("shell", (i + 1f) / count);
             m.SetShaderParameter("fur_length", length * PaperMesh.Cm);
-            m.SetShaderParameter("density", Face["furDensity"] / PaperMesh.Cm);
-            m.SetShaderParameter("thick", Face["furThick"]);
+            m.SetShaderParameter("density", Face[prefix + "Density"] / PaperMesh.Cm);
+            m.SetShaderParameter("thick", Face[prefix + "Thick"]);
+            m.SetShaderParameter("uneven", Face[prefix + "Uneven"]);
+            m.SetShaderParameter("droop", Face[prefix + "Droop"]);
+            m.SetShaderParameter("back", Face[prefix + "Back"]);
             m.SetShaderParameter("taper", Face["furTaper"]);
-            m.SetShaderParameter("uneven", Face["furUneven"]);
             m.SetShaderParameter("root", Face["furRoot"]);
             m.SetShaderParameter("tip", Face["furTip"]);
-            m.SetShaderParameter("droop", Face["furDroop"]);
-            m.SetShaderParameter("back", Face["furBack"]);
-            m.SetShaderParameter("bare", _bare);
+            m.SetShaderParameter("bare", bare);
+            m.SetShaderParameter("clear", Face["furClear"] * PaperMesh.Cm);
+            m.SetShaderParameter("coat", coat.SrgbToLinear());
         }
     }
 
@@ -491,7 +541,7 @@ public partial class PaperCat : Node3D
         _bare = new Vector4[4];
         for (int i = 0; i < paper.BareSpots.Count && i < 4; i++) _bare[i] = paper.BareSpots[i];
         _head?.QueueFree();
-        _head = new MeshInstance3D { Name = "Head", Mesh = paper.Build(_material), Skin = _skin };
+        _head = new MeshInstance3D { Name = "Head", Mesh = paper.Build(_headMaterial), Skin = _skin };
         _skeleton.AddChild(_head);
         _head.Skeleton = _head.GetPathTo(_skeleton);
     }

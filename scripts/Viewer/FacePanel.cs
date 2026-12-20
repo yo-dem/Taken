@@ -113,6 +113,7 @@ public partial class FacePanel : PanelContainer
     private VBoxContainer _list = null!;
     private ScrollContainer _scroll = null!;
     private string _group = "";
+    private readonly System.Collections.Generic.List<(ColorPickerButton Picker, string Stem)> _pickers = [];
     private readonly System.Collections.Generic.List<(string Group, Control Item)> _items = [];
 
     /// <summary>Adds a control of the section being built, remembering its group.</summary>
@@ -136,6 +137,23 @@ public partial class FacePanel : PanelContainer
         foreach (var setting in Face.Settings)
         {
             if (!belongs(setting)) continue;
+            if (setting.Colour)
+            {
+                // Three settings (…R, …G, …B), one colour picker.
+                if (!setting.Key.EndsWith('R')) continue;
+                string stem = setting.Key[..^1];
+                var picker = new ColorPickerButton { Text = setting.Label, FocusMode = FocusModeEnum.None, EditAlpha = false, CustomMinimumSize = new Vector2(0f, 26f) };
+                picker.ColorChanged += colour =>
+                {
+                    if (_loading) return;
+                    (_cat.Face[stem + "R"], _cat.Face[stem + "G"], _cat.Face[stem + "B"]) = (colour.R, colour.G, colour.B);
+                    _cat.Face.Save();
+                };
+                Add(Text(setting.Label, 13));
+                Add(picker);
+                _pickers.Add((picker, stem));
+                continue;
+            }
             var label = Text("", 13);
             var slider = new HSlider
             {
@@ -160,7 +178,7 @@ public partial class FacePanel : PanelContainer
                 else if (setting.Leap) LeapEdited?.Invoke();
                 else if (setting.Jump) JumpEdited?.Invoke();
                 else if (setting.About) AboutEdited?.Invoke();
-                else if (setting.Fur) { } // the cat reads it every frame
+                else if (setting.Fur) { if (setting.Whisker) _cat.RebuildHead(); } // the rest it reads every frame
                 else if (setting.Body)
                 {
                     _cat.RequestBody(preview: true); // coarse, at once, in the background
@@ -217,6 +235,8 @@ public partial class FacePanel : PanelContainer
             slider.Value = _cat.Face[setting.Key];
             slider.EmitSignal(Godot.Range.SignalName.ValueChanged, slider.Value);
         }
+        foreach (var (picker, stem) in _pickers)
+            picker.Color = new Color(_cat.Face[stem + "R"], _cat.Face[stem + "G"], _cat.Face[stem + "B"]);
         _loading = false;
     }
 
