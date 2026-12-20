@@ -87,7 +87,7 @@ public partial class PaperCat : Node3D
         _skeleton.ResetBonePoses();
 
         _skin = skin;
-        _material = new ShaderMaterial { Shader = new Shader { Code = PaperShader } };
+        _material = new ShaderMaterial { Shader = new Shader { Code = PaperShader.Replace("//PATCHES", PatchCode) } };
         _headMaterial = new ShaderMaterial { Shader = _material.Shader }; // the same paper, its own fur
         RebuildBody();
         RebuildHead();
@@ -340,20 +340,54 @@ public partial class PaperCat : Node3D
 
     // The paper: each facet its own colour, given as sRGB. (Godot's own "vertex colour is sRGB" turns
     // a skinned mesh black once it is away from the world's origin, so the conversion is done here.)
+    // Patches: a second colour over the coat, where a smooth noise in the rest position (so they
+    // stay put on the cat as it moves) rises above a level; the same in the paper and in the fur.
+    private const string PatchCode = """
+        uniform vec3 coat = vec3(1.0);       // the fur's colour, over the paper (white: as it is)
+        uniform vec3 patch_colour = vec3(0.1);
+        uniform float patch_cover = 0.0;     // 0 none, 1 all over
+        uniform float patch_size = 0.04;     // metres
+        uniform float patch_soft = 0.1;
+        uniform float patch_detail = 0.35;
+        uniform vec3 patch_seed = vec3(0.0);
+        float vhash(vec3 p) {
+            p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+            p += dot(p, p.yxz + 33.33);
+            return fract((p.x + p.y) * p.z);
+        }
+        float vnoise(vec3 p) {
+            vec3 i = floor(p);
+            vec3 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(mix(vhash(i), vhash(i + vec3(1, 0, 0)), f.x), mix(vhash(i + vec3(0, 1, 0)), vhash(i + vec3(1, 1, 0)), f.x), f.y),
+                       mix(mix(vhash(i + vec3(0, 0, 1)), vhash(i + vec3(1, 0, 1)), f.x), mix(vhash(i + vec3(0, 1, 1)), vhash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }
+        vec3 coat_at(vec3 rest) {
+            if (patch_cover <= 0.0) return coat;
+            vec3 p = rest / patch_size + patch_seed;
+            float n = mix(vnoise(p), 0.6 * vnoise(p) + 0.4 * vnoise(p * 3.1 + 11.7), patch_detail);
+            float level = 1.0 - patch_cover;
+            float soft = patch_soft * 0.25 + 0.005;
+            return mix(coat, patch_colour, smoothstep(level - soft, level + soft, n));
+        }
+        """;
+
     private const string PaperShader = """
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
-        uniform vec3 coat = vec3(1.0);       // the fur's colour, over the paper (white: as it is)
+        //PATCHES
         uniform vec3 whisker = vec3(0.3);
         varying vec3 paper;
+        varying vec3 rest;
         varying float mark;                  // 0 bare (eyes, nose), 1 fur, 2 whisker
         void vertex() {
             vec3 c = COLOR.rgb;
             paper = mix(pow((c + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
             mark = CUSTOM0.w;
+            rest = CUSTOM0.xyz;
         }
         void fragment() {
-            ALBEDO = mark > 1.5 ? whisker : paper * mix(vec3(1.0), coat, clamp(mark, 0.0, 1.0));
+            ALBEDO = mark > 1.5 ? whisker : paper * mix(vec3(1.0), coat_at(rest), clamp(mark, 0.0, 1.0));
             METALLIC = 0.0;
             SPECULAR = 0.5;
             ROUGHNESS = 0.9;
@@ -379,7 +413,7 @@ public partial class PaperCat : Node3D
         uniform float back;
         uniform vec4 bare[4];         // eyes and nose: no fur on them or close round them
         uniform float clear;          // how far round them (metres)
-        uniform vec3 coat = vec3(1.0);
+        //PATCHES
         varying vec3 paper;
         varying vec3 rooted;
         varying float grows;
@@ -418,7 +452,7 @@ public partial class PaperCat : Node3D
             vec3 d = f - at * 0.7;
             d -= n * dot(d, n);
             if (length(d) > r) discard;
-            ALBEDO = paper * coat * mix(root, 1.0, shell) * (1.0 + tip * shell);
+            ALBEDO = paper * coat_at(rooted) * mix(root, 1.0, shell) * (1.0 + tip * shell);
             METALLIC = 0.0;
             SPECULAR = 0.5;
             ROUGHNESS = 0.9;
@@ -441,7 +475,7 @@ public partial class PaperCat : Node3D
         var whisker = new Color(Face["whiskerColorR"], Face["whiskerColorG"], Face["whiskerColorB"]);
         foreach (var m in new[] { _material, _headMaterial })
         {
-            m.SetShaderParameter("coat", coat.SrgbToLinear());
+            Coat(m, coat);
             m.SetShaderParameter("whisker", whisker.SrgbToLinear());
         }
         Shells(_material, _shells, "fur", new Vector4[4], coat);
@@ -454,7 +488,7 @@ public partial class PaperCat : Node3D
         int count = length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
         if (count != shells.Count)
         {
-            _furShader ??= new Shader { Code = FurShader };
+            _furShader ??= new Shader { Code = FurShader.Replace("//PATCHES", PatchCode) };
             shells.Clear();
             for (int i = 0; i < count; i++)
                 shells.Add(new ShaderMaterial { Shader = _furShader, RenderPriority = i + 1 });
@@ -476,8 +510,21 @@ public partial class PaperCat : Node3D
             m.SetShaderParameter("tip", Face["furTip"]);
             m.SetShaderParameter("bare", bare);
             m.SetShaderParameter("clear", Face["furClear"] * PaperMesh.Cm);
-            m.SetShaderParameter("coat", coat.SrgbToLinear());
+            Coat(m, coat);
         }
+    }
+
+    /// <summary>The coat's colour and its patches, the same on the paper and in every shell.</summary>
+    private void Coat(ShaderMaterial m, Color coat)
+    {
+        float seed = Face["patchSeed"];
+        m.SetShaderParameter("coat", coat.SrgbToLinear());
+        m.SetShaderParameter("patch_colour", new Color(Face["patchColorR"], Face["patchColorG"], Face["patchColorB"]).SrgbToLinear());
+        m.SetShaderParameter("patch_cover", Face["patchCover"]);
+        m.SetShaderParameter("patch_size", Face["patchSize"] * PaperMesh.Cm);
+        m.SetShaderParameter("patch_soft", Face["patchSoft"]);
+        m.SetShaderParameter("patch_detail", Face["patchDetail"]);
+        m.SetShaderParameter("patch_seed", new Vector3(seed * 1.73f, seed * 2.31f, seed * 3.17f));
     }
 
     /// <summary>Sculpts the body again from the current settings, now (about a second).</summary>
