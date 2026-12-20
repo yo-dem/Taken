@@ -154,6 +154,7 @@ public partial class TestRoom : Node3D
             _player.View = null;
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 90f));
             view.Distance = Shot.Number("camdist", 1.2f);
+            view.Pitch = Mathf.DegToRad(Shot.Number("campitch", -14f));
         }
         if (Shot.Args.TryGetValue("drive", out var run) && run == "jumprun")
         {
