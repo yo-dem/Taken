@@ -291,7 +291,7 @@ public partial class CatViewer : Node3D
         if (_cat.Turning) return;
         if (_cat.Speed > _cat.TrotSpeed + 0.03f)
         {
-            if (!_aboutSlowing) _cat.Transition(CatPose.Standing, Gait.Trot, 0.3f);
+            if (!_aboutSlowing) _cat.Transition(CatPose.Standing, Gait.Trot, _cat.Face["aboutBrake"]);
             _aboutSlowing = true;
             return;
         }

@@ -129,6 +129,7 @@ public sealed class Face
         new("dropOut", "Scende: slancio in avanti (cm/s)", 20f, 120f, 37.23f, Jump: true),
         new("jumpHaulTime", "Si tira su: durata (s)", 0.3f, 1.5f, 0.57f, Jump: true),
         new("jumpHaulHead", "Si tira su: testa giù nello sforzo (cm)", 0f, 8f, 5f, Jump: true),
+        new("aboutBrake", "Di corsa: frena prima di girarsi (s)", 0.2f, 2f, 0.7f, About: true),
         new("aboutSwing", "Durata del giro (s)", 0.2f, 1.6f, 1.17f, About: true),
         new("aboutDelay", "Sedere: parte in ritardo (quota del giro)", 0f, 0.5f, 0.05f, About: true),
         new("aboutCurve", "Corpo: piegato a C (quota del ritardo)", 0f, 1.5f, 0.99f, About: true),

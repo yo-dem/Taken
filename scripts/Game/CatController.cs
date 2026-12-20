@@ -166,7 +166,7 @@ public partial class CatController : CharacterBody3D
         if (rung != _rung)
         {
             _rung = rung;
-            float seconds = _quick ? 0.1f : _slowing || _gentle ? 0.3f : 0.6f;
+            float seconds = _quick ? 0.1f : _slowing ? Cat.Face["aboutBrake"] : _gentle ? 0.3f : 0.6f;
             Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run }, seconds);
         }
         _quick = _gentle = false;
