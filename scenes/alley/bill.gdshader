@@ -19,26 +19,30 @@ float box(vec2 p, vec2 lo, vec2 hi) { return step(lo.x, p.x) * step(p.x, hi.x) *
 void fragment() {
 	vec2 uv = vec2(UV.x, 1.0 - UV.y); // 0..1, up is up
 	vec2 s = vec2(seed * 0.071, seed * 0.113);
-	float grain = n(uv * 3.0 + s);
+	float grain = n(uv * 1.5 + s);
 
 	if (kind == 2) {
 		// Loops of spray: where a slow noise crosses a few levels, a line; overspray round it.
-		float f = n(uv * vec2(0.9, 0.6) + s) * 0.7 + n(uv * vec2(2.1, 1.4) + s + 0.3) * 0.3;
-		float d = 1.0;
-		for (int i = 0; i < 3; i++) d = min(d, abs(f - (0.42 + float(i) * 0.06)));
-		float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-		float line = (1.0 - smoothstep(0.006, 0.012, d)) * smoothstep(0.02, 0.12, edge);
-		float mist = (1.0 - smoothstep(0.0, 0.035, d)) * 0.35 * smoothstep(0.02, 0.12, edge);
-		float paint = max(line, mist);
-		if (paint < 0.3) discard;
-		ALBEDO = ink * (0.75 + 0.25 * grain) * (0.55 + 0.45 * line);
+		// Bubble letters: four or five fat blobs side by side, filled, with a dark outline.
+		// (The noise holds about 13 features a tile: read slowly, so the shapes are big and whole.)
+		float letters = 5.0;
+		float i = floor(uv.x * letters);
+		vec2 q = vec2(fract(uv.x * letters) - 0.5, (uv.y - 0.5) * 1.3);
+		q.y += (hash(i) - 0.5) * 0.15;
+		float body = length(q * vec2(1.0, 0.9)) + (n(uv * vec2(0.35, 0.2) + s + i * 0.13) - 0.5) * 0.7;
+		float hole = length(q - vec2(0.0, 0.05)) + (n(uv * 0.3 + s + i * 0.31) - 0.5) * 0.4;
+		float fill = step(body, 0.42) * step(0.12 + 0.08 * hash(i + 2.0), hole);
+		float line = step(body, 0.5) * (1.0 - fill);
+		if (fill + line < 0.5) discard;
+		vec3 shade = ink * (0.8 + 0.2 * grain) * (0.85 + 0.3 * uv.y);
+		ALBEDO = mix(vec3(0.03), shade, fill);
 		ROUGHNESS = 0.6;
 	} else {
 	// Torn edges and peeled places.
 	float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-	float rip = n(uv * 2.2 + s + 0.5);
+	float rip = n(uv * 0.22 + s + 0.5);
 	if (edge < 0.05 * rip * (0.4 + torn)) discard;
-	float peel = n(uv * 0.8 + s + 0.9) + (n(uv * 6.0 + s) - 0.5) * 0.08;
+	float peel = n(uv * 0.07 + s + 0.9) + (n(uv * 0.5 + s) - 0.5) * 0.08;
 	if (peel > 0.82 - torn * 0.25) discard;
 
 	vec3 c = paper;
@@ -51,21 +55,21 @@ void fragment() {
 		float title = top ? 0.25 : 0.72;
 		c = mix(c, ink * 0.35, box(uv, vec2(0.1, title), vec2(0.1 + 0.8 * (0.6 + 0.4 * hash(3.0)), title + 0.09)));
 		float rows = top ? box(uv, vec2(0.12, 0.06), vec2(0.88, 0.2)) : box(uv, vec2(0.12, 0.6), vec2(0.88, 0.68));
-		rows *= step(0.5, fract(uv.y * 55.0)) * step(0.25, n(vec2(uv.x * 4.0, floor(uv.y * 55.0) * 0.37) + s));
+		rows *= step(0.5, fract(uv.y * 55.0)) * step(0.25, n(vec2(uv.x * 0.5, floor(uv.y * 55.0) * 0.37) + s));
 		c = mix(c, vec3(0.15), rows * 0.8);
 	} else {
 		// A headline, then columns of grey lines; a grey picture in one of them.
-		c = mix(c, vec3(0.12), box(uv, vec2(0.07, 0.84), vec2(0.93, 0.93)) * step(0.3, n(vec2(uv.x * 7.0, 0.1) + s)));
+		c = mix(c, vec3(0.12), box(uv, vec2(0.07, 0.84), vec2(0.93, 0.93)) * step(0.3, n(vec2(uv.x * 0.7, 0.1) + s)));
 		float col = fract(uv.x * 3.0);
 		float text = step(0.08, col) * step(col, 0.92) * step(0.45, fract(uv.y * 70.0)) * box(uv, vec2(0.05, 0.05), vec2(0.95, 0.8));
-		text *= step(0.2, n(vec2(uv.x * 9.0, floor(uv.y * 70.0) * 0.41) + s));
+		text *= step(0.2, n(vec2(uv.x * 1.0, floor(uv.y * 70.0) * 0.41) + s));
 		c = mix(c, vec3(0.3), text * 0.7);
 		float pic = box(uv, vec2(0.38, 0.45), vec2(0.62, 0.78));
-		c = mix(c, vec3(0.25 + 0.3 * n(uv * 4.0 + s)), pic);
+		c = mix(c, vec3(0.25 + 0.3 * n(uv * 0.4 + s)), pic);
 	}
 	// Faded by the weather, yellowed, stained by rain running down; the paste soaked through.
 	c = mix(c, paper * 0.9 + vec3(0.05, 0.03, -0.02), 0.25 + 0.2 * grain);
-	float runs = smoothstep(0.55, 0.8, n(vec2(uv.x * 6.0, uv.y * 0.4) + s + 0.2));
+	float runs = smoothstep(0.55, 0.8, n(vec2(uv.x * 0.5, uv.y * 0.04) + s + 0.2));
 	c *= 1.0 - 0.3 * runs;
 	c *= 0.85 + 0.25 * grain;
 	ALBEDO = c;

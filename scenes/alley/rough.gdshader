@@ -79,13 +79,13 @@ void fragment() {
 	if (age > 0.0 && !ground) {
 		vec3 c0 = vec3(1.0);
 		// Dirt splashed up from the lane, ragged at its top.
-		float splash = 1.0 - smoothstep(0.0, 0.25 + 0.55 * n(vec2(uv.x / 1.7, 0.3)), world.y + (g2 - 0.5) * 0.12);
+		float splash = 1.0 - smoothstep(0.0, 0.25 + 0.55 * n(vec2(uv.x / 20.0, 0.3)), world.y + (g2 - 0.5) * 0.12);
 		shade *= 1.0 - 0.45 * age * splash;
 		// Streaks run down: a noise stretched tall, thin, here and there.
-		float streak = n(vec2(uv.x / 0.22, world.y / 9.0 + 0.4)) * n(vec2(uv.x / 1.3 + 0.2, 0.7));
+		float streak = n(vec2(uv.x / 2.5, world.y / 110.0 + 0.4)) * n(vec2(uv.x / 16.0 + 0.2, 0.7));
 		shade *= 1.0 - 0.5 * age * smoothstep(0.32, 0.5, streak) * smoothstep(0.3, 1.5, world.y);
 		// Damp: large, soft, darker and greener, low on the wall.
-		float damp = smoothstep(0.55, 0.72, n(uv / 3.1 + vec2(0.61, 0.17))) * (1.0 - smoothstep(0.4, 2.2, world.y));
+		float damp = smoothstep(0.55, 0.72, n(uv / 36.0 + vec2(0.61, 0.17))) * (1.0 - smoothstep(0.4, 2.2, world.y));
 		shade *= 1.0 - 0.3 * age * damp;
 		// Patches: plaster put on later, squarish, a shade off, with a dark seam round them.
 		vec2 cell = floor(uv / vec2(1.4, 1.1));
@@ -102,7 +102,8 @@ void fragment() {
 		height += patch * 0.5;
 		// On plaster, places fallen away to the bricks under it.
 		if (brick.x == 0.0) {
-			float gone = smoothstep(0.74, 0.76, n(uv / 2.3 + vec2(0.13, 0.77)) + (g1 - 0.5) * 0.08) * age;
+			// The noise spans about 13 of its features a tile: 30 m a tile is a place fallen away every few metres.
+			float gone = smoothstep(0.68, 0.7, n(uv / 30.0 + vec2(0.13, 0.77)) + (n(uv / 2.0) - 0.5) * 0.06 + (g1 - 0.5) * 0.03) * age;
 			vec2 bs = vec2(0.24, 0.075);
 			float row = floor(uv.y / bs.y);
 			vec2 bc = vec2(uv.x / bs.x + 0.5 * mod(row, 2.0), uv.y / bs.y);
