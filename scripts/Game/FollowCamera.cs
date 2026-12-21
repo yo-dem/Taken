@@ -134,7 +134,7 @@ public partial class FollowCamera : Node3D
         Pitch -= look.Y * 1.8f * dt;
         if (_intro >= 0f && (_intro += dt) >= IntroSeconds) _intro = -1f;
         if (Target is not null) GlobalPosition = GlobalPosition.Lerp(Aim(), 1f - Mathf.Exp(-dt * 10f));
-        Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(20f));
+        Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
         if (_intro < 0f && IsInsideTree()) Rise(dt, Pitch, Yaw, Distance);
         Place();
     }
@@ -153,7 +153,7 @@ public partial class FollowCamera : Node3D
 
     private void Place()
     {
-        Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(20f));
+        Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
         var (distance, rise, turn) = _intro >= 0f ? Glide() : (Distance, 0f, 0f);
         Rotation = new Vector3(Mathf.Max(Pitch - rise - _rise, Mathf.DegToRad(-80f)), Yaw + turn, 0f);
         if (_intro >= 0f || !IsInsideTree()) _reach = distance;
@@ -166,6 +166,7 @@ public partial class FollowCamera : Node3D
             else _reach += (want - _reach) * (1f - Mathf.Exp(-_dt * (want < _reach ? 25f : 4f)));
         }
         _arm.SpringLength = _reach;
+        FadeCat();
     }
 
     /// <summary>
@@ -194,6 +195,22 @@ public partial class FollowCamera : Node3D
             Exclude = _ignored,
         };
         return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
+    }
+
+    /// <summary>How far up the camera may look (degrees): looking up, it comes down behind the cat, which fades to let the view through.</summary>
+    private const float MaxPitch = 60f;
+
+    /// <summary>
+    /// The cat fades as the camera comes close behind it (looking up, it comes down to the ground just
+    /// behind it): see-through from 45 cm in, mostly gone at 20 cm, so what is above it can be seen.
+    /// </summary>
+    private void FadeCat()
+    {
+        if (Target is not CatController player) return;
+        float near = _reach;
+        float fade = Mathf.SmoothStep(0.2f, 0.45f, near);
+        float up = Mathf.SmoothStep(Mathf.DegToRad(5f), Mathf.DegToRad(25f), Pitch);
+        player.Cat.Fade = Mathf.Max(Mathf.Min(fade, 1f - up * 0.75f), 0.15f);
     }
 
     private readonly SphereShape3D _spot = new() { Radius = 0.06f };

@@ -96,10 +96,10 @@ public partial class Alley : Node3D
     /// <summary>The wet ground, the lane and the street, and a low kerb along the left of the lane.</summary>
     private void Ground()
     {
-        var wet = Night.Wet(new Color(0.22f, 0.22f, 0.25f));
+        var wet = Night.Wet(new Color(0.2f, 0.2f, 0.22f), 0.45f); // asphalt
         Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), wet);
         // The kerb: 14 cm, a step the cat takes going on; a pavement 80 cm wide.
-        Box(new Vector3(0f, 0f, 1f), new Vector3(0.8f, 0.14f, Length - 1f), Night.Wet(new Color(0.34f, 0.33f, 0.35f)));
+        Box(new Vector3(0f, 0f, 1f), new Vector3(0.8f, 0.14f, Length - 1f), Night.Wet(new Color(0.34f, 0.33f, 0.35f), 0.25f));
     }
 
     /// <summary>Both sides of the lane: buildings of a few metres each, their heights, colours and fronts varied.</summary>
@@ -141,8 +141,8 @@ public partial class Alley : Node3D
         if (pick < 0.45f && long_ >= 3f)
         {
             // A shop: a lit window, an awning over it, the light it throws on the lane.
-            var glow = _random.Randf() < 0.5f ? Warm : Teal;
-            Night.Panel(this, new Vector3(Out(0.02f), 1.2f, mid), new Vector3(0.04f, 1.3f, long_ - 1.4f), glow, 0.5f);
+            var glow = _random.Randf() < 0.35f ? Warm : _random.Randf() < 0.5f ? Teal : Cold;
+            Night.Panel(this, new Vector3(Out(0.02f), 1.2f, mid), new Vector3(0.04f, 1.3f, long_ - 1.4f), glow, 0.3f);
             var cloth = _random.Randf() < 0.5f ? new Color(0.55f, 0.12f, 0.1f) : new Color(0.1f, 0.35f, 0.33f);
             var awning = new MeshInstance3D
             {
@@ -153,7 +153,7 @@ public partial class Alley : Node3D
             };
             AddChild(awning);
             // Low, so it lights the lane and not the underside of the awning above it.
-            Night.Lamp(this, new Vector3(Out(0.3f), 0.5f, mid), glow, 1.2f, 2f);
+            Night.Lamp(this, new Vector3(Out(0.3f), 0.5f, mid), glow, 1f, 1.8f);
         }
         else if (pick < 0.75f)
         {
@@ -168,7 +168,7 @@ public partial class Alley : Node3D
             // A door, dark, and a small lamp over it.
             Box(new Vector3(side < 0 ? front : front - 0.04f, 0f, mid - 0.5f), new Vector3(0.04f, 2.1f, 1f), Plain(wall * 0.45f), false);
             Night.Panel(this, new Vector3(Out(0.08f), 2.35f, mid), new Vector3(0.12f, 0.1f, 0.2f), Warm, 3f);
-            Night.Lamp(this, new Vector3(Out(0.4f), 1.6f, mid), Warm, 0.7f, 2.2f);
+            Night.Lamp(this, new Vector3(Out(0.4f), 1.6f, mid), Warm, 0.5f, 1.8f);
         }
 
         // Windows up the wall: a few lit, most dark glass.
@@ -178,8 +178,8 @@ public partial class Alley : Node3D
                 float lit = _random.Randf();
                 var at = new Vector3(Out(0.02f), y + 0.65f, z + 0.45f);
                 var size = new Vector3(0.04f, 1f, 0.7f);
-                if (lit < 0.18f) Night.Panel(this, at, size, Warm, _random.RandfRange(0.25f, 0.55f));
-                else if (lit < 0.26f) Night.Panel(this, at, size, Cold, 0.35f);
+                if (lit < 0.1f) Night.Panel(this, at, size, Warm, _random.RandfRange(0.25f, 0.5f));
+                else if (lit < 0.22f) Night.Panel(this, at, size, _random.Randf() < 0.5f ? Cold : Teal, 0.35f);
                 else AddChild(new MeshInstance3D { Position = at, Mesh = new BoxMesh { Size = size }, MaterialOverride = Glass });
             }
 
@@ -235,7 +235,7 @@ public partial class Alley : Node3D
             var a = new Vector3(0f, y, z);
             var b = new Vector3(Width, y - 0.2f, z + (i % 2 == 0 ? 1.6f : -1.2f));
             Night.Bulbs(this, a, b, 14, 0.35f);
-            if (i % 2 == 0) Night.Lamp(this, (a + b) / 2f + Vector3.Down * 0.5f, Warm, 0.7f, 3.5f);
+            if (i == 2) Night.Lamp(this, (a + b) / 2f + Vector3.Down * 0.5f, Warm, 0.6f, 3f); // one pool of their light, the rest dark
         }
     }
 
@@ -244,14 +244,14 @@ public partial class Alley : Node3D
     {
         Night.Panel(this, new Vector3(Width - 0.35f, 3.4f, 8f), new Vector3(0.5f, 1.6f, 0.08f), Red, 5f);
         Box(new Vector3(Width - 0.12f, 3.35f, 7.97f), new Vector3(0.12f, 0.06f, 0.06f), Plain(new Color(0.2f, 0.2f, 0.22f)), false);
-        Night.Lamp(this, new Vector3(Width - 0.6f, 3f, 8.4f), Red, 1.6f, 4.5f);
+        Night.Lamp(this, new Vector3(Width - 0.6f, 3f, 8.4f), Red, 1f, 3f);
 
         Night.Panel(this, new Vector3(0.06f, 2.9f, 13.5f), new Vector3(0.08f, 0.35f, 1.2f), Teal, 4f);
         Night.Lamp(this, new Vector3(0.6f, 2.6f, 13.5f), Teal, 2f, 4f);
 
         // The lantern: hung from a bracket on the right wall, low; the one light that casts shadows.
         Box(new Vector3(Width - 0.5f, 2.05f, 11f - 0.02f), new Vector3(0.5f, 0.04f, 0.04f), Plain(new Color(0.2f, 0.2f, 0.22f)), false);
-        Night.Lantern(this, new Vector3(Width - 0.45f, 1.85f, 11f), 3f, 6f);
+        Night.Lantern(this, new Vector3(Width - 0.45f, 1.85f, 11f), 2f, 4f);
     }
 
     /// <summary>Something to jump on: a crate by a bin on the right, crates and bags on the kerb.</summary>

@@ -20,8 +20,8 @@ public static class Night
             BackgroundMode = Godot.Environment.BGMode.Color,
             BackgroundColor = new Color(0.015f, 0.018f, 0.04f),
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.25f, 0.28f, 0.5f),
-            AmbientLightEnergy = 0.3f,
+            AmbientLightColor = new Color(0.2f, 0.26f, 0.48f),
+            AmbientLightEnergy = 0.22f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
             TonemapExposure = 1.1f,
@@ -34,7 +34,7 @@ public static class Night
             // Haze: distance fades into a dark blue; and volumetric, so the lights make glowing pools in
             // the air (vfog=0 leaves it out: it costs this card under half a millisecond).
             FogEnabled = true,
-            FogLightColor = new Color(0.06f, 0.06f, 0.12f),
+            FogLightColor = new Color(0.04f, 0.05f, 0.11f),
             FogDensity = 0.06f,
             FogSkyAffect = 0f,
             AdjustmentEnabled = true,
@@ -50,14 +50,18 @@ public static class Night
         {
             environment.VolumetricFogEnabled = true;
             environment.VolumetricFogDensity = 0.05f;
-            environment.VolumetricFogAlbedo = new Color(0.8f, 0.8f, 0.9f);
+            environment.VolumetricFogAlbedo = new Color(0.7f, 0.8f, 1f);
             environment.VolumetricFogLength = 14f;
         }
         return environment;
     }
 
-    /// <summary>A dark wet ground: puddles (in its roughness) shine, the rest is dull. Laid on in world space, seamless from block to block.</summary>
-    public static StandardMaterial3D Wet(Color color)
+    /// <summary>
+    /// A dark wet ground: puddles (in its roughness) shine, the rest is dull; with grain, asphalt or
+    /// concrete: specks of lighter and darker stone at the cat's scale (some 8 mm), and the bumps they
+    /// make catching the light. Laid on in world space, seamless from block to block, every 4 m.
+    /// </summary>
+    public static StandardMaterial3D Wet(Color color, float grain = 0f)
     {
         var noise = new FastNoiseLite { Seed = 5, Frequency = 0.012f, FractalOctaves = 3 };
         var ramp = new Gradient();
@@ -65,7 +69,7 @@ public static class Night
         ramp.SetColor(1, new Color(0.7f, 0.7f, 0.7f));
         ramp.SetOffset(0, 0.42f);
         ramp.SetOffset(1, 0.6f);
-        return new StandardMaterial3D
+        var material = new StandardMaterial3D
         {
             AlbedoColor = color,
             Roughness = 1f,
@@ -75,6 +79,23 @@ public static class Night
             Uv1Scale = new Vector3(0.25f, 0.25f, 0.25f),
             MetallicSpecular = 0.6f,
         };
+        if (grain > 0f) Grain(material, grain);
+        return material;
+    }
+
+    private static void Grain(StandardMaterial3D material, float grain)
+    {
+        // Fine noise over coarser blotches: the stones in it, and worn and patched places.
+        var specks = new FastNoiseLite { Seed = 9, NoiseType = FastNoiseLite.NoiseTypeEnum.Value, Frequency = 0.45f, FractalOctaves = 4, FractalGain = 0.6f };
+        var shades = new Gradient();
+        shades.SetColor(0, new Color(1f - grain, 1f - grain, 1f - grain));
+        shades.SetColor(1, new Color(1f + grain * 0.6f, 1f + grain * 0.6f, 1f + grain * 0.6f));
+        material.AlbedoTexture = new NoiseTexture2D { Noise = specks, ColorRamp = shades, Seamless = true, Width = 512, Height = 512 };
+        material.NormalEnabled = true;
+        // The bumps: only the finest specks, low, so the wet ground does not ripple like water.
+        var bumps = new FastNoiseLite { Seed = 13, NoiseType = FastNoiseLite.NoiseTypeEnum.Value, Frequency = 0.9f, FractalType = FastNoiseLite.FractalTypeEnum.None };
+        material.NormalScale = 0.25f;
+        material.NormalTexture = new NoiseTexture2D { Noise = bumps, Seamless = true, Width = 512, Height = 512, AsNormalMap = true, BumpStrength = 4f };
     }
 
     /// <summary>A glowing box: a sign, a lit window, a doorway.</summary>

@@ -373,6 +373,14 @@ public partial class PaperCat : Node3D
     // Patches: a second colour over the coat, where a smooth noise in the rest position (so they
     // stay put on the cat as it moves) rises above a level; the same in the paper and in the fur.
     private const string PatchCode = """
+        uniform float fade = 1.0;            // 1 the cat as it is; lower, see-through, as a fine screen of holes
+        bool faded_out(vec2 pixel) {
+            if (fade >= 1.0) return false;
+            ivec2 p = ivec2(pixel) % 4;      // a 4x4 ordered pattern: as much of it is kept as fade says
+            int i = p.x + p.y * 4;
+            float[16] order = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+            return (order[i] + 0.5) / 16.0 >= fade;
+        }
         uniform vec3 coat = vec3(1.0);       // the fur's colour, over the paper (white: as it is)
         uniform vec3 patch_colour = vec3(0.1);
         uniform float patch_cover = 0.0;     // 0 none, 1 all over
@@ -427,6 +435,7 @@ public partial class PaperCat : Node3D
             rest = CUSTOM0.xyz;
         }
         void fragment() {
+            if (faded_out(FRAGCOORD.xy)) discard;
             ALBEDO = mark > 1.5 ? whisker : paper * mix(vec3(1.0), coat_shaded(rest), clamp(mark, 0.0, 1.0));
             METALLIC = 0.0;
             SPECULAR = 0.5;
@@ -478,6 +487,7 @@ public partial class PaperCat : Node3D
             return fract((p.x + p.y) * p.z);
         }
         void fragment() {
+            if (faded_out(FRAGCOORD.xy)) discard;
             if (grows < 0.5) discard;
             vec3 q = rooted * density;
             vec3 cell = floor(q);
@@ -518,6 +528,9 @@ public partial class PaperCat : Node3D
 
     private readonly System.Collections.Generic.List<ShaderMaterial> _shells = [], _headShells = [];
     private ShaderMaterial _headMaterial = null!;
+
+    /// <summary>How much of the cat is drawn: 1 all of it, lower see-through (a camera close behind it looking up sees past it).</summary>
+    public float Fade = 1f;
     private Shader? _furShader;
     private Vector4[] _bare = new Vector4[8];
     private Vector4[] _puffs = new Vector4[4];
@@ -534,6 +547,7 @@ public partial class PaperCat : Node3D
         var whisker = new Color(Face["whiskerColorR"], Face["whiskerColorG"], Face["whiskerColorB"]);
         foreach (var m in new[] { _material, _headMaterial })
         {
+            m.SetShaderParameter("fade", Fade);
             Coat(m, coat);
             m.SetShaderParameter("whisker", whisker.SrgbToLinear());
         }
@@ -558,6 +572,7 @@ public partial class PaperCat : Node3D
         {
             var m = shells[i];
             m.SetShaderParameter("shell", (i + 1f) / count);
+            m.SetShaderParameter("fade", Fade);
             m.SetShaderParameter("fur_length", length * PaperMesh.Cm);
             m.SetShaderParameter("density", Face[prefix + "Density"] / PaperMesh.Cm);
             m.SetShaderParameter("thick", Face[prefix + "Thick"]);
