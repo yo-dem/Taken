@@ -185,6 +185,7 @@ public partial class Alley : Node3D
             var glow = _random.Randf() < 0.35f ? Warm : _random.Randf() < 0.5f ? Teal : Cold;
             float wide = long_ - 1.4f;
             Pane(side, new Vector3(Out(0.012f), 1.2f, mid), new Vector2(wide, 1.3f), 0, glow, 0.5f, new Vector2(Mathf.Max(2f, Mathf.Round(wide / 0.9f)), 1f));
+            _lastPane!.SetShaderParameter("scene", _shopScenes[_shops++ % _shopScenes.Length]);
             Box(new Vector3(side < 0 ? front : front - 0.08f, 0.5f, mid - wide / 2f - 0.05f), new Vector3(0.08f, 0.05f, wide + 0.1f), Plain(new Color(0.12f, 0.12f, 0.13f)), false);
             var cloth = _random.Randf() < 0.5f ? new Color(0.55f, 0.12f, 0.1f) : new Color(0.1f, 0.35f, 0.33f);
             Awning(side, front, mid, long_ - 0.8f, cloth);
@@ -459,6 +460,7 @@ public partial class Alley : Node3D
     {
         _windowShader ??= GD.Load<Shader>("res://scenes/alley/window.gdshader");
         var material = new ShaderMaterial { Shader = _windowShader };
+        _lastPane = material;
         material.SetShaderParameter("kind", kind);
         material.SetShaderParameter("glow", glow);
         material.SetShaderParameter("energy", energy);
@@ -476,6 +478,10 @@ public partial class Alley : Node3D
     }
 
     private static Shader? _windowShader;
+    private ShaderMaterial? _lastPane;
+    // Each shop holds something else: a bar, a store room, a workshop, a laundry, clothes, flowers, in an order of their own.
+    private readonly int[] _shopScenes = { 3, 0, 5, 2, 4, 1 };
+    private int _shops;
 
     /// <summary>A striped awning: cloth sloping out and down from the wall, a hanging edge, two arms under it.</summary>
     private void Awning(int side, float front, float mid, float wide, Color cloth)

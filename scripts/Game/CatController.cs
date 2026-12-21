@@ -275,10 +275,22 @@ public partial class CatController : CharacterBody3D
         MoveAndSlide();
     }
 
-    private float _hop = -1f; // how far through a little hop at a kerb (seconds), or none
-    private float _hopRest;
+    private float _leapRest;
 
-    /// <summary>How far ahead the ground changes level by a kerb's height, up or down, if it does within a metre.</summary>
+    /// <summary>
+    /// Running up to a kerb, it takes it as it takes a leap with Space: the same leap, timed to be in
+    /// the air over the edge. Going down off one, or slower, it just goes on, over the slope there.
+    /// </summary>
+    private void Hop(Vector3 ahead, float dt)
+    {
+        if (_leapRest > 0f) _leapRest -= dt;
+        if (_rung != 3 || _leapRest > 0f || !IsOnFloor() || Cat.Leaping || Cat.Speed < 0.4f) return;
+        if (KerbAhead(ahead) is not { } kerb || kerb > 0.9f) return;
+        if (WallAhead(Flat(GlobalBasis.Z)) is { } before && (before < kerb - 0.15f || (before > kerb + 0.1f && before < kerb + 0.4f))) return;
+        if (Cat.LeapOver(kerb / Mathf.Max(ahead.Length(), 0.1f))) _leapRest = 1f;
+    }
+
+    /// <summary>How far ahead the ground rises by a kerb's height, if it does within a metre.</summary>
     private float? KerbAhead(Vector3 ahead)
     {
         float speed = ahead.Length();
@@ -290,49 +302,11 @@ public partial class CatController : CharacterBody3D
             if (Ray(GlobalPosition + Vector3.Up * 0.1f, over + Vector3.Up * 0.1f).Count > 0) return null; // a wall before it
             var hit = Ray(over + Vector3.Up * (SmallStep + 0.02f), over + Vector3.Down * (SmallStep + 0.02f));
             if (hit.Count == 0) return null; // a drop, not a kerb
-            float change = Mathf.Abs(((Vector3)hit["position"]).Y - GlobalPosition.Y);
-            if (change > SmallStep) return null;
+            float change = ((Vector3)hit["position"]).Y - GlobalPosition.Y;
+            if (change < -0.025f || change > SmallStep) return null; // down, or more than a kerb
             if (change > 0.025f) return d;
         }
         return null;
-    }
-
-    /// <summary>
-    /// A moment before the ground changes level by a kerb's height, up or down, a little hop: the
-    /// body lifts a few centimetres and comes down past the edge (only the drawing: the body that
-    /// collides goes on as it was, over the slope that is there).
-    /// </summary>
-    private void Hop(Vector3 ahead, float dt)
-    {
-        const float Time = 0.22f, High = 0.03f;
-        // Running, it takes the kerb as it takes a leap with Space: the same leap, timed to be in the
-        // air over the edge. Slower, a little hop of the body alone.
-        if (_hopRest > 0f) _hopRest -= dt;
-        if (_rung == 3 && _hop < 0f && _hopRest <= 0f && IsOnFloor() && !Cat.Leaping && Cat.Speed > 0.4f
-            && KerbAhead(ahead) is { } kerb && kerb < 0.9f && !(WallAhead(Flat(GlobalBasis.Z)) is { } before && (before < kerb - 0.15f || (before > kerb + 0.1f && before < kerb + 0.4f))))
-        {
-            if (Cat.LeapOver(kerb / Mathf.Max(ahead.Length(), 0.1f))) { _hopRest = 1f; if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "poslog=1") >= 0) GD.Print($"KERBLEAP kerb={kerb:0.00}m t={_time:0.00}"); }
-        }
-        if (_rung == 3 || Cat.Leaping) { Cat.Position = Vector3.Zero; return; }
-        if (_hop >= 0f)
-        {
-            _hop += dt;
-            float t = Mathf.Clamp(_hop / Time, 0f, 1f);
-            Cat.Position = new Vector3(0f, High * Mathf.Sin(Mathf.Pi * t), 0f);
-            if (t >= 1f) (_hop, _hopRest) = (-1f, 0.35f);
-            return;
-        }
-        Cat.Position = Vector3.Zero;
-        if (_hopRest > 0f) return; // one hop a step, not another on its slope
-        float speed = ahead.Length();
-        if (speed < 0.3f || !IsOnFloor()) return;
-        var way = ahead / speed;
-        float reach = 0.1f + speed * Time * 0.6f; // where it will be at the hop's height
-        var over = GlobalPosition + way * reach;
-        var hit = Ray(over + Vector3.Up * (SmallStep + 0.02f), over + Vector3.Down * (SmallStep + 0.02f));
-        if (hit.Count == 0) return;
-        float change = Mathf.Abs(((Vector3)hit["position"]).Y - GlobalPosition.Y);
-        if (change > 0.025f && change < SmallStep) _hop = 0f;
     }
 
     /// <summary>A step lower than this (a kerb) is walked up, not jumped: no gathering, no pause.</summary>

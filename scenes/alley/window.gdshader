@@ -18,6 +18,7 @@ uniform float energy = 0.3;
 uniform vec2 size = vec2(1.0, 1.0);   // metres: wide, high
 uniform vec2 panes = vec2(2.0, 1.0);  // glass panes across and up
 uniform float seed = 0.0;
+uniform int scene = -1;              // what a shop holds (0..5), or -1: by chance
 uniform vec3 frame : source_color = vec3(0.08, 0.08, 0.09);
 
 varying vec3 local;
@@ -170,10 +171,136 @@ float shop_near(vec2 p, float b) {
 	return c;
 }
 
-float scene_layer(int scene, int layer, vec2 p, float b) {
-	if (scene == 0) return layer == 0 ? bar_far(p, b) : layer == 1 ? bar_mid(p, b) : bar_near(p, b);
-	if (scene == 1) return layer == 0 ? store_far(p, b) : layer == 1 ? store_mid(p, b) : store_near(p, b);
-	return layer == 0 ? shop_far(p, b) : layer == 1 ? shop_mid(p, b) : shop_near(p, b);
+// ---- A laundry ----
+float laundry_far(vec2 p, float b) {
+	// A row of machines along the back, their round doors light, a shelf of soap over them.
+	float c = rect(p, vec2(-1.0, -1.0), vec2(size.x + 1.0, 0.62), b) * 0.8;
+	float x = p.x / 0.42;
+	vec2 door = vec2((floor(x) + 0.5) * 0.42, 0.36);
+	c *= 1.0 - 0.7 * disc(p, door, 0.12, b) * (1.0 - disc(p, door, 0.09, b));
+	c = max(c, rect(p, vec2(-1.0, 0.9), vec2(size.x + 1.0, 0.92), b));
+	float k = floor(p.x / 0.12);
+	if (hash(vec2(k, 40.0)) < 0.6) c = max(c, rect(vec2(fract(p.x / 0.12) - 0.5, p.y), vec2(-0.3, 0.92), vec2(0.3, 0.92 + 0.06 + 0.05 * hash(vec2(k, 41.0))), b));
+	return c;
+}
+float laundry_mid(vec2 p, float b) {
+	// A basket on a table, a chair.
+	float x = size.x * (0.25 + 0.5 * hash(vec2(42.0)));
+	float c = rect(p, vec2(x - 0.3, 0.5), vec2(x + 0.3, 0.54), b);
+	c = max(c, bar(p, vec2(x - 0.27, 0.5), vec2(x - 0.27, -0.2), 0.012, b));
+	c = max(c, bar(p, vec2(x + 0.27, 0.5), vec2(x + 0.27, -0.2), 0.012, b));
+	c = max(c, rect(p, vec2(x - 0.14, 0.54), vec2(x + 0.14, 0.68), b));
+	float y = x + (x > size.x * 0.5 ? -0.55 : 0.55);
+	c = max(c, rect(p, vec2(y - 0.12, 0.3), vec2(y + 0.12, 0.33), b));
+	c = max(c, bar(p, vec2(y + 0.1, 0.3), vec2(y + 0.12, 0.62), 0.012, b));
+	c = max(c, bar(p, vec2(y - 0.1, 0.3), vec2(y - 0.1, -0.2), 0.01, b));
+	c = max(c, bar(p, vec2(y + 0.1, 0.3), vec2(y + 0.1, -0.2), 0.01, b));
+	return c;
+}
+float laundry_near(vec2 p, float b) {
+	// A machine right at the glass, its round door big.
+	float x0 = hash(vec2(43.0)) < 0.5 ? 0.05 : size.x - 0.5;
+	float c = rect(p, vec2(x0, -1.0), vec2(x0 + 0.45, 0.5), b);
+	vec2 door = vec2(x0 + 0.225, 0.26);
+	c *= 1.0 - disc(p, door, 0.15, b) * (1.0 - disc(p, door, 0.12, b) * 0.7);
+	return c;
+}
+
+// ---- A clothes shop ----
+float clothes_far(vec2 p, float b) {
+	// A rail of hanging clothes along the back: shoulders, sleeves, lengths that vary.
+	float c = rect(p, vec2(-1.0, 1.08), vec2(size.x + 1.0, 1.1), b);
+	float x = p.x / 0.16;
+	float id = floor(x);
+	float fx = (fract(x) - 0.5) * 0.16;
+	float len = 0.35 + 0.35 * hash(vec2(id, 50.0));
+	float y = 1.06 - p.y;
+	if (hash(vec2(id, 51.0)) < 0.8) {
+		float w = y < 0.06 ? mix(0.02, 0.065, y / 0.06) : 0.065 - 0.01 * y;
+		c = max(c, smoothstep(b, -b, abs(fx) - w) * step(0.0, y) * step(y, len));
+	}
+	return c;
+}
+float clothes_mid(vec2 p, float b) {
+	// A dummy on a stand: head, shoulders, a dress flaring down.
+	float x = size.x * (0.3 + 0.4 * hash(vec2(52.0)));
+	float c = disc(p, vec2(x, 1.08), 0.07, b);
+	c = max(c, bar(p, vec2(x, 1.0), vec2(x, 0.98), 0.03, b));
+	float y = 0.95 - p.y;
+	float w = y < 0.12 ? mix(0.15, 0.1, y / 0.12) : 0.1 + (y - 0.12) * 0.35;
+	c = max(c, smoothstep(b, -b, abs(p.x - x) - w) * step(0.0, y) * step(y, 0.65));
+	c = max(c, bar(p, vec2(x, 0.3), vec2(x, -0.2), 0.012, b));
+	return c;
+}
+float clothes_near(vec2 p, float b) {
+	// A low table with folded clothes piled on it.
+	float x0 = size.x * (0.1 + 0.5 * hash(vec2(53.0)));
+	float c = rect(p, vec2(x0, 0.28), vec2(x0 + 0.6, 0.32), b);
+	c = max(c, rect(p, vec2(x0 + 0.04, -1.0), vec2(x0 + 0.08, 0.28), b));
+	c = max(c, rect(p, vec2(x0 + 0.52, -1.0), vec2(x0 + 0.56, 0.28), b));
+	for (int i = 0; i < 3; i++) {
+		float h = 0.04 + 0.05 * hash(vec2(float(i), 54.0));
+		float cx = x0 + 0.1 + float(i) * 0.17;
+		c = max(c, rect(p, vec2(cx, 0.32), vec2(cx + 0.13, 0.32 + h), b));
+	}
+	return c;
+}
+
+// ---- A florist ----
+float leaves(vec2 p, vec2 o, vec2 r, float lobes, float b) {
+	vec2 d = (p - o) / r;
+	return smoothstep(1.0 + b * 10.0, 1.0 - b * 10.0, length(d) + 0.22 * sin(atan(d.y, d.x) * lobes));
+}
+float florist_far(vec2 p, float b) {
+	// Stepped shelves of pots, plants spilling over them.
+	float c = 0.0;
+	for (int r = 0; r < 3; r++) {
+		float base = 0.4 + float(r) * 0.3;
+		c = max(c, rect(p, vec2(-1.0, base - 0.02), vec2(size.x + 1.0, base), b));
+		float x = p.x / 0.2;
+		float id = floor(x) + float(r) * 13.0;
+		float cx = (floor(x) + 0.5) * 0.2;
+		if (hash(vec2(id, 60.0)) < 0.7) {
+			c = max(c, rect(p, vec2(cx - 0.05, base), vec2(cx + 0.05, base + 0.08), b));
+			c = max(c, leaves(p, vec2(cx, base + 0.15), vec2(0.08, 0.09) * (0.7 + 0.6 * hash(vec2(id, 61.0))), 5.0 + floor(hash(vec2(id, 62.0)) * 4.0), b));
+		}
+	}
+	return c;
+}
+float florist_mid(vec2 p, float b) {
+	// Buckets of cut flowers: stems up, heads round.
+	float c = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float x = size.x * (0.2 + 0.3 * float(i)) + (hash(vec2(float(i), 63.0)) - 0.5) * 0.15;
+		c = max(c, rect(p, vec2(x - 0.1, -1.0), vec2(x + 0.1, 0.28), b));
+		for (int k = 0; k < 5; k++) {
+			float sx = x + (float(k) - 2.0) * 0.04;
+			float top = 0.45 + 0.2 * hash(vec2(float(i * 5 + k), 64.0));
+			c = max(c, bar(p, vec2(x + (float(k) - 2.0) * 0.015, 0.28), vec2(sx, top), 0.006, b));
+			c = max(c, disc(p, vec2(sx, top), 0.03, b));
+		}
+	}
+	return c;
+}
+float florist_near(vec2 p, float b) {
+	// A big plant in a pot at the glass, its leaves long.
+	float x = hash(vec2(65.0)) < 0.5 ? 0.25 : size.x - 0.25;
+	float c = rect(p, vec2(x - 0.12, -1.0), vec2(x + 0.12, 0.25), b);
+	for (int k = 0; k < 6; k++) {
+		float a = -1.2 + float(k) * 0.48;
+		vec2 tip = vec2(x + sin(a) * 0.35, 0.25 + cos(a) * 0.45 + 0.1);
+		c = max(c, bar(p, vec2(x, 0.25), tip, 0.03 * (1.0 - 0.4 * abs(a)), b));
+	}
+	return c;
+}
+
+float scene_layer(int what, int layer, vec2 p, float b) {
+	if (what == 0) return layer == 0 ? bar_far(p, b) : layer == 1 ? bar_mid(p, b) : bar_near(p, b);
+	if (what == 1) return layer == 0 ? store_far(p, b) : layer == 1 ? store_mid(p, b) : store_near(p, b);
+	if (what == 2) return layer == 0 ? shop_far(p, b) : layer == 1 ? shop_mid(p, b) : shop_near(p, b);
+	if (what == 3) return layer == 0 ? laundry_far(p, b) : layer == 1 ? laundry_mid(p, b) : laundry_near(p, b);
+	if (what == 4) return layer == 0 ? clothes_far(p, b) : layer == 1 ? clothes_mid(p, b) : clothes_near(p, b);
+	return layer == 0 ? florist_far(p, b) : layer == 1 ? florist_mid(p, b) : florist_near(p, b);
 }
 
 void fragment() {
@@ -183,23 +310,28 @@ void fragment() {
 	if (kind == 0) {
 		vec3 v = normalize(eye - local);
 		vec2 slant = v.xy / max(v.z, 0.08);
-		int scene = int(hash(vec2(17.0)) * 3.0);
+		int holds = scene >= 0 ? scene : int(hash(vec2(17.0)) * 6.0);
 		// The back wall, 1.3 m in: lit, darker at its sides; lamps hanging inside.
 		vec2 wall = local.xy - slant * 1.3 + size * 0.5;
 		vec3 light = glow * energy * (0.5 + 0.7 * clamp(wall.y / size.y, 0.0, 1.2)) * (0.55 + 0.45 * sin(clamp(wall.x / size.x, 0.0, 1.0) * 3.14159));
 		vec2 hang = local.xy - slant * 0.8 + size * 0.5;
-		for (int i = 0; i < 3; i++) {
-			vec2 lamp = vec2((float(i) + 0.5) / 3.0 * size.x, size.y * 0.86);
+		// One to four lamps, hung at a height of their own; the wall a shade warmer or colder.
+		light *= mix(vec3(1.0), vec3(1.15, 0.95, 0.8), hash(vec2(18.0))) * (0.75 + 0.5 * hash(vec2(19.0)));
+		int lamps = 1 + int(hash(vec2(20.0)) * 4.0);
+		float drop = 0.78 + 0.12 * hash(vec2(21.0));
+		for (int i = 0; i < 4; i++) {
+			if (i >= lamps) break;
+			vec2 lamp = vec2((float(i) + 0.5) / float(lamps) * size.x, size.y * drop);
 			light += glow * energy * 1.4 * exp(-dot(hang - lamp, hang - lamp) * 50.0);
 			if (abs(hang.x - lamp.x) < 0.006 && hang.y > lamp.y) light *= 0.4;
 		}
 		c = light;
 		// Far, middle and near: each further in is softer and paler in the haze.
-		float far = scene_layer(scene, 0, local.xy - slant * 1.05 + size * 0.5, 0.02);
+		float far = scene_layer(holds, 0, local.xy - slant * 1.05 + size * 0.5, 0.02);
 		c = mix(c, c * 0.5 + glow * energy * 0.12, far * 0.8);
-		float mid = scene_layer(scene, 1, local.xy - slant * 0.55 + size * 0.5, 0.008);
+		float mid = scene_layer(holds, 1, local.xy - slant * 0.55 + size * 0.5, 0.008);
 		c = mix(c, c * 0.18, mid * 0.9);
-		float near = scene_layer(scene, 2, local.xy - slant * 0.15 + size * 0.5, 0.003);
+		float near = scene_layer(holds, 2, local.xy - slant * 0.15 + size * 0.5, 0.003);
 		c = mix(c, c * 0.06, near);
 	} else if (kind == 1) {
 		c = glow * energy;
