@@ -373,14 +373,6 @@ public partial class PaperCat : Node3D
     // Patches: a second colour over the coat, where a smooth noise in the rest position (so they
     // stay put on the cat as it moves) rises above a level; the same in the paper and in the fur.
     private const string PatchCode = """
-        uniform float fade = 1.0;            // 1 the cat as it is; lower, see-through, as a fine screen of holes
-        bool faded_out(vec2 pixel) {
-            if (fade >= 1.0) return false;
-            ivec2 p = ivec2(pixel) % 4;      // a 4x4 ordered pattern: as much of it is kept as fade says
-            int i = p.x + p.y * 4;
-            float[16] order = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-            return (order[i] + 0.5) / 16.0 >= fade;
-        }
         uniform vec3 coat = vec3(1.0);       // the fur's colour, over the paper (white: as it is)
         uniform vec3 patch_colour = vec3(0.1);
         uniform float patch_cover = 0.0;     // 0 none, 1 all over
@@ -435,7 +427,6 @@ public partial class PaperCat : Node3D
             rest = CUSTOM0.xyz;
         }
         void fragment() {
-            if (faded_out(FRAGCOORD.xy)) discard;
             ALBEDO = mark > 1.5 ? whisker : paper * mix(vec3(1.0), coat_shaded(rest), clamp(mark, 0.0, 1.0));
             METALLIC = 0.0;
             SPECULAR = 0.5;
@@ -487,7 +478,6 @@ public partial class PaperCat : Node3D
             return fract((p.x + p.y) * p.z);
         }
         void fragment() {
-            if (faded_out(FRAGCOORD.xy)) discard;
             if (grows < 0.5) discard;
             vec3 q = rooted * density;
             vec3 cell = floor(q);
@@ -529,8 +519,60 @@ public partial class PaperCat : Node3D
     private readonly System.Collections.Generic.List<ShaderMaterial> _shells = [], _headShells = [];
     private ShaderMaterial _headMaterial = null!;
 
-    /// <summary>How much of the cat is drawn: 1 all of it, lower see-through (a camera close behind it looking up sees past it).</summary>
+    /// <summary>
+    /// How much of the cat is drawn: 1 all of it; lower, a ghost of it (a camera close behind it, looking up,
+    /// sees past it): its faces nearly clear, the edges of its paper facets drawn, darker, and no fur.
+    /// </summary>
     public float Fade = 1f;
+
+    private ShaderMaterial? _ghost;
+
+    // The ghost, as Roads draws its trees when they hide the player: first the cat's depth alone (so of
+    // the whole cat only the surface nearest is coloured, no faces behind showing through), then, on
+    // that, its colour: the faces nearly clear, the edges marked. Each corner of a triangle is told
+    // apart by its vertex number (the paper's triangles share no vertices), for how near an edge a
+    // point of it is.
+    private const string GhostDepthShader = """
+        shader_type spatial;
+        render_mode blend_mix, depth_draw_always, cull_back, unshaded;
+        void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }
+        """;
+
+    private ShaderMaterial Ghost()
+    {
+        if (_ghost is not null) return _ghost;
+        string code = PaperShader.Replace("//PATCHES", PatchCode)
+            .Replace("render_mode blend_mix, depth_draw_opaque,", "render_mode blend_mix, depth_draw_never, depth_test_disabled_never_mind,")
+            .Replace("varying float mark;", "varying float mark;\n        varying vec3 corner;\n        uniform float fade = 1.0;")
+            .Replace("rest = CUSTOM0.xyz;", "rest = CUSTOM0.xyz;\n            int k = VERTEX_ID % 3;\n            corner = vec3(k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, k == 2 ? 1.0 : 0.0);")
+            .Replace("ROUGHNESS = 0.9;", """
+                ROUGHNESS = 0.9;
+                            vec3 near_edge = smoothstep(vec3(0.0), fwidth(corner) * 1.4, corner);
+                            float edge = 1.0 - min(min(near_edge.x, near_edge.y), near_edge.z);
+                            ALBEDO = mix(ALBEDO, ALBEDO * 0.55, edge);
+                            ALPHA = mix(mix(0.12, 0.95, edge), 1.0, fade);
+                """)
+            .Replace(" depth_test_disabled_never_mind,", "");
+        var colour = new ShaderMaterial { Shader = new Shader { Code = code }, RenderPriority = 1 };
+        _ghost = new ShaderMaterial { Shader = new Shader { Code = GhostDepthShader }, NextPass = colour };
+        return _ghost;
+    }
+
+    /// <summary>Every frame: the cat drawn whole, or its ghost (see <see cref="Fade"/>).</summary>
+    private void UpdateGhost(Color coat)
+    {
+        Material? over = null;
+        if (Fade < 0.99f)
+        {
+            var depth = Ghost();
+            var colour = (ShaderMaterial)depth.NextPass;
+            Coat(colour, coat);
+            colour.SetShaderParameter("fade", Mathf.Clamp(Fade, 0f, 1f));
+            over = depth;
+        }
+        if (_body is not null) _body.MaterialOverride = over;
+        if (_head is not null) _head.MaterialOverride = over;
+    }
     private Shader? _furShader;
     private Vector4[] _bare = new Vector4[8];
     private Vector4[] _puffs = new Vector4[4];
@@ -547,12 +589,12 @@ public partial class PaperCat : Node3D
         var whisker = new Color(Face["whiskerColorR"], Face["whiskerColorG"], Face["whiskerColorB"]);
         foreach (var m in new[] { _material, _headMaterial })
         {
-            m.SetShaderParameter("fade", Fade);
             Coat(m, coat);
             m.SetShaderParameter("whisker", whisker.SrgbToLinear());
         }
         Shells(_material, _shells, "fur", new Vector4[8], new Vector4[4], coat);
         Shells(_headMaterial, _headShells, "furFace", _bare, _puffs, coat);
+        UpdateGhost(coat);
     }
 
     private void Shells(ShaderMaterial skin, System.Collections.Generic.List<ShaderMaterial> shells, string prefix, Vector4[] bare, Vector4[] puffs, Color coat)
@@ -572,7 +614,6 @@ public partial class PaperCat : Node3D
         {
             var m = shells[i];
             m.SetShaderParameter("shell", (i + 1f) / count);
-            m.SetShaderParameter("fade", Fade);
             m.SetShaderParameter("fur_length", length * PaperMesh.Cm);
             m.SetShaderParameter("density", Face[prefix + "Density"] / PaperMesh.Cm);
             m.SetShaderParameter("thick", Face[prefix + "Thick"]);

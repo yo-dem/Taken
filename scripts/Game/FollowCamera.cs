@@ -135,12 +135,18 @@ public partial class FollowCamera : Node3D
         if (_intro >= 0f && (_intro += dt) >= IntroSeconds) _intro = -1f;
         if (Target is not null) GlobalPosition = GlobalPosition.Lerp(Aim(), 1f - Mathf.Exp(-dt * 10f));
         Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
-        if (_intro < 0f && IsInsideTree()) Rise(dt, Pitch, Yaw, Distance);
+        if (_intro < 0f && IsInsideTree()) Rise(dt, Mathf.Min(Pitch, 0f), Yaw, Distance * Closer());
         Place();
     }
 
-    // A point just above the cat's back.
-    private Vector3 Aim() => Target!.GlobalPosition + new Vector3(0f, 0.09f, 0f);
+    // A point just above the cat's back; looking up, lower, nearly at the ground (the camera goes down
+    // with it, behind the cat, to look up at the sky).
+    private Vector3 Aim() => Target!.GlobalPosition + new Vector3(0f, 0.09f - LookUpDrop * Mathf.SmoothStep(0f, Mathf.DegToRad(17f), Mathf.Max(Pitch, 0f)), 0f);
+
+    // Looking up (as Roads does): past level the camera does not go round under the cat; it comes down
+    // nearly to the ground, closer, and tilts its view up, so the sky fills the screen.
+    private const float LookUpDrop = 0.07f;   // how much lower it goes (metres)
+    private const float LookUpCloser = 0.45f; // how much nearer, looking right up
 
     // Where the opening glide has got to: how far, how much higher and how much aside. It slows to
     // a stop on arrival, never ending with a jolt.
@@ -155,7 +161,9 @@ public partial class FollowCamera : Node3D
     {
         Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
         var (distance, rise, turn) = _intro >= 0f ? Glide() : (Distance, 0f, 0f);
-        Rotation = new Vector3(Mathf.Max(Pitch - rise - _rise, Mathf.DegToRad(-80f)), Yaw + turn, 0f);
+        distance *= Closer();
+        Rotation = new Vector3(Mathf.Max(Mathf.Min(Pitch, 0f) - rise - _rise, Mathf.DegToRad(-80f)), Yaw + turn, 0f);
+        _camera.Rotation = new Vector3(Mathf.Max(Pitch, 0f), 0f, 0f); // the view tilted up, from where the camera is
         if (_intro >= 0f || !IsInsideTree()) _reach = distance;
         else
         {
@@ -197,20 +205,21 @@ public partial class FollowCamera : Node3D
         return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
     }
 
-    /// <summary>How far up the camera may look (degrees): looking up, it comes down behind the cat, which fades to let the view through.</summary>
+    /// <summary>How far up the camera may look (degrees).</summary>
     private const float MaxPitch = 60f;
 
+    private float Closer() => 1f - LookUpCloser * Mathf.SmoothStep(0f, Mathf.DegToRad(MaxPitch), Mathf.Max(Pitch, 0f));
+
     /// <summary>
-    /// The cat fades as the camera comes close behind it (looking up, it comes down to the ground just
-    /// behind it): see-through from 45 cm in, mostly gone at 20 cm, so what is above it can be seen.
+    /// The cat turns to a ghost of itself (its facets' edges) when it stands in front of the view: looking
+    /// up, or with the camera pressed close behind it (as Roads does with its player).
     /// </summary>
     private void FadeCat()
     {
         if (Target is not CatController player) return;
-        float near = _reach;
-        float fade = Mathf.SmoothStep(0.2f, 0.45f, near);
-        float up = Mathf.SmoothStep(Mathf.DegToRad(5f), Mathf.DegToRad(25f), Pitch);
-        player.Cat.Fade = Mathf.Max(Mathf.Min(fade, 1f - up * 0.75f), 0.15f);
+        float near = Mathf.SmoothStep(0.12f, 0.5f, _reach);
+        float up = Mathf.SmoothStep(Mathf.DegToRad(3f), Mathf.DegToRad(23f), Mathf.Max(Pitch, 0f));
+        player.Cat.Fade = Mathf.Min(1f - up, near);
     }
 
     private readonly SphereShape3D _spot = new() { Radius = 0.06f };
