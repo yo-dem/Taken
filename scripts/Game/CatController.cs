@@ -285,13 +285,20 @@ public partial class CatController : CharacterBody3D
     {
         if (_leapRest > 0f) _leapRest -= dt;
         if (_rung != 3 || _leapRest > 0f || !IsOnFloor() || Cat.Leaping || Cat.Speed < 0.4f) return;
-        if (KerbAhead(ahead) is not { } kerb || kerb > 0.9f) return;
+        // Only going straight at it: not turning, and not running along it, nearly parallel.
+        if (Mathf.Abs(_spin) > 0.6f) return;
+        if (KerbAhead(ahead) is not { } found || found.At > 0.9f) return;
+        float kerb = found.At;
+        if (ahead.Normalized().Dot(-found.Face) < 0.5f) return; // less than 30 degrees onto it
         if (WallAhead(Flat(GlobalBasis.Z)) is { } before && (before < kerb - 0.15f || (before > kerb + 0.1f && before < kerb + 0.4f))) return;
         if (Cat.LeapOver(kerb / Mathf.Max(ahead.Length(), 0.1f))) _leapRest = 1f;
     }
 
-    /// <summary>How far ahead the ground rises by a kerb's height, if it does within a metre.</summary>
-    private float? KerbAhead(Vector3 ahead)
+    /// <summary>
+    /// How far ahead the ground rises by a kerb's height, if it does within a metre, and which way
+    /// the kerb's face looks (flat, out from it).
+    /// </summary>
+    private (float At, Vector3 Face)? KerbAhead(Vector3 ahead)
     {
         float speed = ahead.Length();
         if (speed < 0.01f) return null;
@@ -304,7 +311,12 @@ public partial class CatController : CharacterBody3D
             if (hit.Count == 0) return null; // a drop, not a kerb
             float change = ((Vector3)hit["position"]).Y - GlobalPosition.Y;
             if (change < -0.025f || change > SmallStep) return null; // down, or more than a kerb
-            if (change > 0.025f) return d;
+            if (change > 0.025f)
+            {
+                // The face: the slope there, or failing that, straight at it.
+                var face = Flat((Vector3)hit["normal"]);
+                return (d, face.LengthSquared() > 0.0001f ? face.Normalized() : -way);
+            }
         }
         return null;
     }

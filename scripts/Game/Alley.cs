@@ -89,6 +89,12 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("shot")) AddChild(new Shot { Name = "Shot" });
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
+        if (drive == "along")
+        {
+            // Running up the lane close by the kerb, weaving a little toward it and away, never onto it; then onto it.
+            _player.Position = new Vector3(1.05f, 0f, 2f);
+            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 7f ? (new Vector2(0.2f * Mathf.Sin(t * 2f) + 0.06f, 1f).Normalized(), 3, false) : t < 9f ? (new Vector2(1f, 0.6f).Normalized(), 3, false) : (Vector2.Zero, 0, false);
+        }
         if (drive == "kerb")
         {
             // Across the lane slantwise, up onto the pavement, along it, and down off it again.
