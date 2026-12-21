@@ -25,7 +25,10 @@ public partial class Alley : Node3D
 
     public override void _Ready()
     {
-        AddChild(new WorldEnvironment { Environment = Night.Environment() });
+        var environment = Night.Environment();
+        environment.BackgroundMode = Godot.Environment.BGMode.Sky;
+        environment.Sky = Night.Sky();
+        AddChild(new WorldEnvironment { Environment = environment });
         AddChild(new DirectionalLight3D
         {
             Name = "Moon",
@@ -83,6 +86,11 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("shot")) AddChild(new Shot { Name = "Shot" });
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
+        if (drive == "kerb")
+        {
+            // Across the lane slantwise, up onto the pavement, along it, and down off it again.
+            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 4f ? (new Vector2(Shot.Number("side", 1f), 1f).Normalized(), 3, false) : t < 6f ? (new Vector2(0f, 1f), 3, false) : t < 8.5f ? (new Vector2(-Shot.Number("side", 1f), 1f).Normalized(), 3, false) : (Vector2.Zero, 0, false);
+        }
         if (drive == "bin")
         {
             // Up onto the crate by the bin, onto the bin, along it and down off its end, in the run.
@@ -91,15 +99,38 @@ public partial class Alley : Node3D
         }
     }
 
+    private float _logT;
+
+    public override void _Process(double delta)
+    {
+        // For checking: poslog=1 prints where the cat is, how high, how fast.
+        _logT += (float)delta;
+        if (!Shot.Args.ContainsKey("poslog") || _logT < 0.25f) return;
+        _logT = 0f;
+        var at = _player.GlobalPosition;
+        GD.Print($"POS {at.X:0.00} {at.Y:0.000} {at.Z:0.00} speed={_player.Cat.Speed:0.00}");
+    }
+
     // ---- The pieces ----
 
-    /// <summary>The wet ground, the lane and the street, and a low kerb along the left of the lane.</summary>
+    /// <summary>
+    /// The wet ground: asphalt, dark, its grain fine and uneven, worn and patched here and there,
+    /// puddles; along the left a pavement of pale concrete slabs, 6 cm up (walked up, never jumped),
+    /// edged with a kerb of lighter stone, and a dark wet gutter below it.
+    /// </summary>
     private void Ground()
     {
-        var wet = Night.Wet(new Color(0.2f, 0.2f, 0.22f), 0.45f); // asphalt
-        Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), wet);
-        // The kerb: 14 cm, a step the cat takes going on; a pavement 80 cm wide.
-        Box(new Vector3(0f, 0f, 1f), new Vector3(0.8f, 0.14f, Length - 1f), Night.Wet(new Color(0.34f, 0.33f, 0.35f), 0.25f));
+        var asphalt = Night.Rough(new Color(0.21f, 0.21f, 0.23f), 1.1f, 0.7f, 4f, 0.3f, 0.003f, 0.25f, 0.92f);
+        asphalt.SetShaderParameter("puddle_tile", 5f);
+        Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), asphalt);
+        const float Kerb = 0.06f;
+        var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
+        slabs.SetShaderParameter("slab", 0.6f);
+        Box(new Vector3(0f, 0f, 1f), new Vector3(0.68f, Kerb, Length - 1f), slabs);
+        var stone = Night.Rough(new Color(0.55f, 0.55f, 0.57f), 0.04f, 0.2f, 2f, 0.15f, 0.0006f, 0.05f, 0.7f);
+        stone.SetShaderParameter("slab", 0.9f);
+        Box(new Vector3(0.68f, 0f, 1f), new Vector3(0.12f, Kerb + 0.002f, Length - 1f), stone);
+        Box(new Vector3(0.8f, 0f, 1f), new Vector3(0.14f, 0.002f, Length - 1f), Night.Rough(new Color(0.08f, 0.08f, 0.09f), 0.05f, 0.3f, 2f, 0.3f, 0.0006f, 1.4f), false);
     }
 
     /// <summary>Both sides of the lane: buildings of a few metres each, their heights, colours and fronts varied.</summary>
@@ -123,7 +154,7 @@ public partial class Alley : Node3D
                 // The front at x = 0 (left) or x = Width (right), the building behind it.
                 float front = side < 0 ? -inset : Width + inset;
                 float back = side < 0 ? front - 5f : front + 5f;
-                Box(new Vector3(Mathf.Min(front, back), 0f, z), new Vector3(5f, high, long_), Plain(color));
+                Box(new Vector3(Mathf.Min(front, back), 0f, z), new Vector3(5f, high, long_), Wall(color));
                 Front(side, front, z, long_, high, color);
                 z += long_;
             }
@@ -201,7 +232,7 @@ public partial class Alley : Node3D
     /// <summary>Behind the cat the lane ends at a wall, with a door and a lamp.</summary>
     private void DeadEnd()
     {
-        Box(new Vector3(-0.5f, 0f, -1.5f), new Vector3(Width + 1f, 8f, 1f), Plain(new Color(0.36f, 0.34f, 0.38f)));
+        Box(new Vector3(-0.5f, 0f, -1.5f), new Vector3(Width + 1f, 8f, 1f), Wall(new Color(0.36f, 0.34f, 0.38f)));
         Box(new Vector3(0.9f, 0f, -0.53f), new Vector3(1f, 2.1f, 0.04f), Plain(new Color(0.15f, 0.14f, 0.16f)), false);
         Night.Panel(this, new Vector3(1.4f, 2.4f, -0.48f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 2f);
         Night.Lamp(this, new Vector3(1.4f, 2.2f, 0f), Cold, 1.2f, 3f);
@@ -211,7 +242,7 @@ public partial class Alley : Node3D
     private void FarSide()
     {
         float z = Length + Street;
-        Box(new Vector3(-12f, 0f, z), new Vector3(Width + 24f, 14f, 3f), Plain(new Color(0.3f, 0.3f, 0.36f)));
+        Box(new Vector3(-12f, 0f, z), new Vector3(Width + 24f, 14f, 3f), Wall(new Color(0.3f, 0.3f, 0.36f)));
         for (float y = 1f; y < 13f; y += 2.2f)
             for (float x = -10.5f; x < Width + 10f; x += 1.4f)
             {
@@ -273,6 +304,19 @@ public partial class Alley : Node3D
         Roughness = 0.15f,
         MetallicSpecular = 0.8f,
     };
+
+    /// <summary>A wall: rough plaster, stained and patched, or bricks; one or the other by chance.</summary>
+    private ShaderMaterial Wall(Color color)
+    {
+        if (_random.Randf() < 0.45f)
+        {
+            var bricks = Night.Rough(color * new Color(1.1f, 0.92f, 0.85f), 0.07f, 0.16f, 3f, 0.22f, 0.003f);
+            bricks.SetShaderParameter("brick", new Vector2(0.24f, 0.075f));
+            bricks.SetShaderParameter("brick_vary", 0.14f);
+            return bricks;
+        }
+        return Night.Rough(color, 0.12f, 0.2f, 2.5f, 0.3f, 0.0025f);
+    }
 
     private StandardMaterial3D Plain(Color color)
     {

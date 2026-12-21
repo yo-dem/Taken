@@ -217,8 +217,8 @@ public partial class FollowCamera : Node3D
     private void FadeCat()
     {
         if (Target is not CatController player) return;
-        float near = Mathf.SmoothStep(0.12f, 0.5f, _reach);
-        float up = Mathf.SmoothStep(Mathf.DegToRad(3f), Mathf.DegToRad(23f), Mathf.Max(Pitch, 0f));
+        float near = Mathf.SmoothStep(0.08f, 0.3f, _reach);
+        float up = Mathf.SmoothStep(Mathf.DegToRad(16f), Mathf.DegToRad(40f), Mathf.Max(Pitch, 0f));
         player.Cat.Fade = Mathf.Min(1f - up, near);
     }
 

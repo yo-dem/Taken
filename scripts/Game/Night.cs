@@ -98,6 +98,63 @@ public static class Night
         material.NormalTexture = new NoiseTexture2D { Noise = bumps, Seamless = true, Width = 512, Height = 512, AsNormalMap = true, BumpStrength = 4f };
     }
 
+    private static NoiseTexture2D? _noise;
+
+    /// <summary>The one seamless noise the rough surfaces and the sky read, at many sizes.</summary>
+    public static NoiseTexture2D Noise => _noise ??= new NoiseTexture2D
+    {
+        Noise = new FastNoiseLite { Seed = 21, NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.05f, FractalOctaves = 2 },
+        Seamless = true,
+        Width = 256,
+        Height = 256,
+        GenerateMipmaps = true,
+        Normalize = true,
+    };
+
+    private static NoiseTexture2D? _grain;
+
+    /// <summary>A sharp, fine noise: the grain of rough surfaces.</summary>
+    public static NoiseTexture2D GrainNoise => _grain ??= new NoiseTexture2D
+    {
+        Noise = new FastNoiseLite { Seed = 33, NoiseType = FastNoiseLite.NoiseTypeEnum.Value, Frequency = 0.3f, FractalOctaves = 2, FractalGain = 0.45f },
+        Seamless = true,
+        Width = 256,
+        Height = 256,
+        GenerateMipmaps = true,
+        Normalize = true,
+    };
+
+    /// <summary>
+    /// A rough surface (scenes/alley/rough.gdshader): its colour, the size of its grain (metres the
+    /// noise spans) and how strong it is, its blotches, how deep its bumps are, and how wet it is.
+    /// </summary>
+    public static ShaderMaterial Rough(Color colour, float grainTile, float grain, float blotchTile, float blotch,
+        float bump = 0.0015f, float wet = 0f, float rough = 0.88f)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/rough.gdshader") };
+        material.SetShaderParameter("noise", Noise);
+        material.SetShaderParameter("colour", colour);
+        material.SetShaderParameter("grain_noise", GrainNoise);
+        material.SetShaderParameter("grain_tile", grainTile);
+        material.SetShaderParameter("grain", grain);
+        material.SetShaderParameter("blotch_tile", blotchTile);
+        material.SetShaderParameter("blotch", blotch);
+        material.SetShaderParameter("bump", bump);
+        material.SetShaderParameter("wet", wet);
+        material.SetShaderParameter("puddle_tile", 9f);
+        material.SetShaderParameter("rough", rough);
+        return material;
+    }
+
+    /// <summary>The sky over the lane (scenes/alley/night_sky.gdshader): city glow, a few stars, a thin moon, clouds, a plane.</summary>
+    public static Sky Sky()
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/night_sky.gdshader") };
+        material.SetShaderParameter("noise", Noise);
+        // Its light is not used (the ambient light is a colour): the least work for it.
+        return new Sky { SkyMaterial = material, ProcessMode = Godot.Sky.ProcessModeEnum.Incremental, RadianceSize = Godot.Sky.RadianceSizeEnum.Size32 };
+    }
+
     /// <summary>A glowing box: a sign, a lit window, a doorway.</summary>
     public static MeshInstance3D Panel(Node3D parent, Vector3 at, Vector3 size, Color color, float glow)
     {

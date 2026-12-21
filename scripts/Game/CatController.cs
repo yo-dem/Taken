@@ -52,7 +52,7 @@ public partial class CatController : CharacterBody3D
             Position = new Vector3(0f, 0.046f, 0.01f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
         });
-        FloorSnapLength = 0.05f;
+        FloorSnapLength = 0.09f; // down a small step (a kerb) it stays on its feet, never falling
         FloorMaxAngle = Mathf.DegToRad(40f);
     }
 
@@ -205,7 +205,8 @@ public partial class CatController : CharacterBody3D
         if (wall is { } low && StepAhead(facing) is { } rise && rise <= LowStep)
         {
             wall = null;
-            if (low <= stopAt + Cat.Speed * 0.25f && IsOnFloor() && TryUp(facing)) return;
+            // (Lower than a small step, a kerb, it is not jumped at all: walked up, below.)
+            if (rise >= SmallStep && low <= stopAt + Cat.Speed * 0.25f && IsOnFloor() && TryUp(facing)) return;
         }
         // Once it has begun to slow for it, it goes on slowing (never speeding up again as it slows),
         // until it turns away.
@@ -269,7 +270,30 @@ public partial class CatController : CharacterBody3D
         if (wall is { } near && near <= stopAt) ahead = Vector3.Zero;      // nor into a wall
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
+        if (IsOnFloor()) StepOnto(ahead, dt);
         MoveAndSlide();
+    }
+
+    /// <summary>A step lower than this (a kerb) is walked up, not jumped: no gathering, no pause.</summary>
+    private const float SmallStep = 0.08f;
+
+    /// <summary>
+    /// Going at a small step (a kerb): as its body reaches it, it is lifted onto it, and goes on (a
+    /// body sliding on the floor would stop dead against its face).
+    /// </summary>
+    private void StepOnto(Vector3 ahead, float dt)
+    {
+        float speed = ahead.Length();
+        if (speed < 0.01f) return;
+        var way = ahead / speed;
+        var from = GlobalPosition + Vector3.Up * 0.012f;
+        var hit = Ray(from, from + way * (0.12f + speed * dt));
+        if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-way) < 0.25f) return; // going at it, or slanting on
+        var over = (Vector3)hit["position"] + way * 0.03f;
+        var top = Ray(over + Vector3.Up * (SmallStep + 0.02f), new Vector3(over.X, GlobalPosition.Y, over.Z));
+        if (top.Count == 0) return;
+        float rise = ((Vector3)top["position"]).Y - GlobalPosition.Y;
+        if (rise > 0.004f && rise < SmallStep) GlobalPosition += Vector3.Up * (rise + 0.002f);
     }
 
     // ----- Jumping up and down -----
@@ -500,7 +524,7 @@ public partial class CatController : CharacterBody3D
         foreach (var corner in new[] { new Vector3(-half, 0f, ahead), new Vector3(half, 0f, ahead), new Vector3(-half, 0f, -behind), new Vector3(half, 0f, -behind) })
         {
             var p = at + basis * corner;
-            if (Ray(p + Vector3.Up * 0.02f, p + Vector3.Down * 0.04f).Count == 0) return false;
+            if (Ray(p + Vector3.Up * 0.02f, p + Vector3.Down * (SmallStep + 0.01f)).Count == 0) return false; // a small step down (a kerb) still holds it
         }
         return true;
     }
