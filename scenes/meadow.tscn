@@ -1,6 +1,0 @@
-[gd_scene load_steps=2 format=3]
-
-[ext_resource type="Script" path="res://scripts/Meadow/Meadow.cs" id="1_meadow"]
-
-[node name="Meadow" type="Node3D"]
-script = ExtResource("1_meadow")
