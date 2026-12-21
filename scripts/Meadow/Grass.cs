@@ -12,7 +12,7 @@ public partial class Grass : Node3D
 {
     private const int ChunkTiles = 8;                 // 4 m
     private const float PerSquareMetre = 700f;
-    private const float MakeWithin = 15f, DropBeyond = 21f; // metres from the camera to a chunk's middle
+    private const float MakeWithin = 11f, DropBeyond = 15f; // metres from the camera to a chunk's middle
     public ShaderMaterial Material { get; private set; } = null!;
     public Node3D? Viewer;
 

@@ -171,7 +171,8 @@ public sealed class Terraces
         mesh.SurfaceSetMaterial(0, material);
         var body = new StaticBody3D { Name = "Terraces" };
         body.AddChild(new MeshInstance3D { Mesh = mesh, Name = "Mesh" });
-        var shape = new ConcavePolygonShape3D();
+        // Solid from both sides: a cat pressed a hair past a wall's face would otherwise be inside, and fall through.
+        var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
         shape.SetFaces(faces.ToArray());
         body.AddChild(new CollisionShape3D { Shape = shape });
         return body;

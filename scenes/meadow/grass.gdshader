@@ -5,8 +5,8 @@ shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, diffuse_lambert, specular_disabled;
 
 uniform vec3 cat_position = vec3(0.0, -100.0, 0.0);
-uniform float thin_from = 7.0;   // metres from the camera where the blades begin to thin out
-uniform float thin_to = 15.0;    // and where they are all gone
+uniform float thin_from = 5.0;   // metres from the camera where the blades begin to thin out
+uniform float thin_to = 10.0;    // and where they are all gone
 
 varying float tip;
 varying vec3 tint;

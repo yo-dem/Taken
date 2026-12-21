@@ -132,9 +132,37 @@ public partial class Meadow : Node3D
         }
     }
 
+    private bool _checked;
+
+    /// <summary>For checking (holecheck=1): rays down over the whole ground, every 5 cm; where none hits the ground, a hole.</summary>
+    private void CheckHoles()
+    {
+        var space = GetViewport().World3D.DirectSpaceState;
+        int holes = 0, wrong = 0;
+        for (float x = -Terraces.Half + 0.5f; x < Terraces.Half - 0.5f; x += 0.05f)
+            for (float z = -Terraces.Half + 0.5f; z < Terraces.Half - 0.5f; z += 0.05f)
+            {
+                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(x, 5f, z), new Vector3(x, -10f, z)));
+                float want = _land.HeightAt(x, z);
+                if (hit.Count == 0) { if (holes++ < 12) GD.Print($"HOLE {x:0.00} {z:0.00} want={want:0.00}"); }
+                else if (Mathf.Abs(((Vector3)hit["position"]).Y - want) > 0.01f && ((Vector3)hit["position"]).Y < want) { if (wrong++ < 12) GD.Print($"LOW {x:0.00} {z:0.00} got={((Vector3)hit["position"]).Y:0.00} want={want:0.00}"); }
+            }
+        GD.Print($"HOLES {holes} LOW {wrong}");
+    }
+
     public override void _Process(double delta)
     {
+        if (!_checked && Shot.Args.ContainsKey("holecheck") && Engine.GetProcessFrames() > 5) { _checked = true; CheckHoles(); }
         var at = _player.GlobalPosition;
+        // A safety net: should the cat ever get under the ground (inside a terrace), it is set back on top.
+        float ground = _land.HeightAt(at.X, at.Z);
+        if (!_player.Cat.Jumping && at.Y < ground - 0.1f && Mathf.Abs(at.X) < Terraces.Half && Mathf.Abs(at.Z) < Terraces.Half)
+        {
+            GD.Print($"UNDER at={at} ground={ground:0.00}: set back on top");
+            _player.GlobalPosition = at with { Y = ground + 0.01f };
+            _player.Velocity = Vector3.Zero;
+            at = _player.GlobalPosition;
+        }
         _grass.Material.SetShaderParameter("cat_position", at);
         _motes.SetShaderParameter("ground", at.Y);
         _logT += (float)delta;

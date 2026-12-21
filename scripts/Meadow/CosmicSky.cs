@@ -38,8 +38,8 @@ public partial class CosmicSky : Node
         return new Sky
         {
             SkyMaterial = Material,
-            ProcessMode = Sky.ProcessModeEnum.Realtime,
-            RadianceSize = Sky.RadianceSizeEnum.Size256,
+            ProcessMode = Sky.ProcessModeEnum.Incremental, // the light it gives is redone over several frames: redone whole every frame it was too much for a small graphics card (the driver reset)
+            RadianceSize = Sky.RadianceSizeEnum.Size128,
         };
     }
 
