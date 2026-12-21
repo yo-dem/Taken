@@ -133,7 +133,12 @@ public partial class Alley : Node3D
         var stone = Night.Rough(new Color(0.55f, 0.55f, 0.57f), 0.04f, 0.2f, 2f, 0.15f, 0.0006f, 0.05f, 0.7f);
         stone.SetShaderParameter("slab", 0.9f);
         Box(new Vector3(0.68f, 0f, 1f), new Vector3(0.12f, Kerb + 0.002f, Length - 1f), stone);
-        Box(new Vector3(0.8f, 0f, 1f), new Vector3(0.14f, 0.002f, Length - 1f), Night.Rough(new Color(0.08f, 0.08f, 0.09f), 0.05f, 0.3f, 2f, 0.3f, 0.0006f, 1.4f), false);
+        // Unseen slopes against the kerb, so the cat runs up onto it and off it as on level ground,
+        // never knocked aside by its edge.
+        Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0.16f, 0f, 0f), new Vector3(0f, 0f, Length - 1f), Kerb);
+        Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0f, 0f, -0.16f), new Vector3(-0.8f, 0f, 0f), Kerb);
+        Ramp(new Vector3(0f, 0f, Length), new Vector3(0f, 0f, 0.16f), new Vector3(0.8f, 0f, 0f), Kerb);
+        Box(new Vector3(0.8f, 0f, 1f), new Vector3(0.14f, 0.002f, Length - 1f), Night.Rough(new Color(0.08f, 0.08f, 0.09f), 0.05f, 0.3f, 2f, 0.3f, 0.0006f, 0.3f), false);
     }
 
     /// <summary>Both sides of the lane: buildings of a few metres each, their heights, colours and fronts varied.</summary>
@@ -371,26 +376,81 @@ public partial class Alley : Node3D
         Box(min + new Vector3(0.02f, size.Y - 0.002f, 0.02f), new Vector3(size.X - 0.04f, 0.002f, size.Z - 0.04f), sheen, false);
     }
 
-    /// <summary>Rubbish bags, black and shiny, slumped against each other.</summary>
+    /// <summary>
+    /// An unseen slope against a step: from <paramref name="foot"/> (the step's foot, at its edge) it
+    /// rises to <paramref name="high"/> over <paramref name="out_"/> going back to the step, all along
+    /// <paramref name="along"/>.
+    /// </summary>
+    private void Ramp(Vector3 foot, Vector3 out_, Vector3 along, float high)
+    {
+        var up = new Vector3(0f, high, 0f);
+        var shape = new ConvexPolygonShape3D
+        {
+            Points = new[] { foot, foot + up, foot + out_, foot + along, foot + along + up, foot + along + out_ },
+        };
+        var body = new StaticBody3D();
+        body.AddChild(new CollisionShape3D { Shape = shape });
+        AddChild(body);
+    }
+
+    /// <summary>Rubbish bags: black plastic, lumpy and faceted like the cat, tied at the top, slumped together.</summary>
     private void Bags(Vector3 min, Vector3 size)
     {
         Box(min, size, null);
-        var plastic = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.05f, 0.06f), Roughness = 0.4f, MetallicSpecular = 0.45f };
-        (Vector3 at, Vector3 scale)[] bags =
+        var plastic = new StandardMaterial3D { AlbedoColor = new Color(0.06f, 0.06f, 0.07f), Roughness = 0.45f, MetallicSpecular = 0.4f };
+        (Vector3 at, float r, float turn)[] bags =
         {
-            (new Vector3(0.2f, 0.13f, 0.15f), new Vector3(0.38f, 0.26f, 0.32f)),
-            (new Vector3(0.22f, 0.11f, 0.38f), new Vector3(0.34f, 0.22f, 0.3f)),
-            (new Vector3(0.2f, 0.26f, 0.27f), new Vector3(0.28f, 0.18f, 0.26f)),
+            (new Vector3(0.2f, 0f, 0.14f), 0.17f, 10f),
+            (new Vector3(0.24f, 0f, 0.38f), 0.15f, 70f),
+            (new Vector3(0.12f, 0.12f, 0.27f), 0.12f, 140f),
         };
-        foreach (var (at, scale) in bags)
+        int n = 0;
+        foreach (var (at, r, turn) in bags)
             AddChild(new MeshInstance3D
             {
-                Mesh = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 9, Rings = 5 },
+                Mesh = Bag(r, n++),
                 MaterialOverride = plastic,
                 Position = min + at,
-                Scale = scale,
-                RotationDegrees = new Vector3(0f, at.Z * 90f, 6f),
+                RotationDegrees = new Vector3(n == 3 ? 25f : 0f, turn, 0f),
             });
+    }
+
+    /// <summary>One bag: a lumpy body, flat where it sits, gathered into a neck and a knot; flat facets.</summary>
+    private static ArrayMesh Bag(float r, int seed)
+    {
+        const int Rings = 6, Around = 9;
+        var random = new RandomNumberGenerator { Seed = (ulong)(41 + seed) };
+        var rim = new Vector3[Rings + 1, Around];
+        for (int i = 0; i <= Rings; i++)
+        {
+            float t = (float)i / Rings;                 // 0 bottom, 1 the neck
+            float wide = i == 0 ? 0.75f : i == Rings ? 0.12f : Mathf.Sin(Mathf.Pi * (0.35f + 0.65f * t)) * (i == Rings - 1 ? 0.6f : 1f);
+            float y = i == 0 ? 0f : r * (0.2f + 1.25f * t);
+            for (int k = 0; k < Around; k++)
+            {
+                float a = Mathf.Tau * k / Around;
+                float lump = i == 0 || i == Rings ? 1f : 0.85f + 0.3f * random.Randf();
+                rim[i, k] = new Vector3(Mathf.Cos(a) * r * wide * lump, y + (i > 0 && i < Rings ? (random.Randf() - 0.5f) * r * 0.12f : 0f), Mathf.Sin(a) * r * wide * lump);
+            }
+        }
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        void Tri(Vector3 a, Vector3 b, Vector3 c) { st.AddVertex(a); st.AddVertex(b); st.AddVertex(c); }
+        var bottom = Vector3.Zero;
+        var top = new Vector3(0f, r * 1.6f, 0f);
+        for (int k = 0; k < Around; k++)
+        {
+            int k2 = (k + 1) % Around;
+            Tri(bottom, rim[0, k], rim[0, k2]);
+            for (int i = 0; i < Rings; i++)
+            {
+                Tri(rim[i, k], rim[i + 1, k], rim[i + 1, k2]);
+                Tri(rim[i, k], rim[i + 1, k2], rim[i, k2]);
+            }
+            Tri(rim[Rings, k], top, rim[Rings, k2]); // the knot's tuft
+        }
+        st.GenerateNormals();
+        return st.Commit();
     }
 
     /// <summary>A window on the wall, facing the lane, drawn by scenes/alley/window.gdshader.</summary>

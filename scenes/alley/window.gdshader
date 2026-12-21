@@ -21,23 +21,46 @@ void fragment() {
 	vec2 m = uv * size; // metres from the bottom left
 	vec3 c;
 	if (kind == 0) {
-		// Lit from above inside: brighter up, darker down.
-		c = glow * energy * (0.35 + 0.9 * smoothstep(0.0, 1.0, uv.y));
-		// Shelves every 30 cm above the counter, and goods on them.
-		float above = m.y - 0.35;
-		if (above > 0.0) {
-			float row = floor(above / 0.3);
-			float on = fract(above / 0.3);
-			float shelf = step(on, 0.06);
-			vec2 cell = vec2(floor(m.x / 0.09), row);
-			float tall = 0.35 + 0.55 * hash(cell);
-			float good = step(0.1, on) * step(on, 0.1 + tall * 0.85) * step(0.15, fract(m.x / 0.09)) * step(0.3, hash(cell + 3.1));
-			vec3 tint = mix(vec3(0.9, 0.4, 0.3), vec3(0.3, 0.6, 0.9), hash(cell + 7.7));
-			c = mix(c, c * tint * 1.4, good * 0.8);
-			c = mix(c, c * 0.25, shelf);
-		} else {
-			c *= 0.3; // the counter
+		// Seen against the light: a bright back wall, darker at its sides, and lamps hanging inside.
+		c = glow * energy * (0.5 + 0.7 * uv.y) * (0.55 + 0.45 * sin(uv.x * 3.14159));
+		for (int i = 0; i < 3; i++) {
+			vec2 lamp = vec2((float(i) + 0.5) / 3.0, 0.88) * size;
+			c += glow * energy * 1.5 * exp(-dot(m - lamp, m - lamp) * 40.0);
+			if (abs(m.x - lamp.x) < 0.006 && m.y > lamp.y) c *= 0.3; // its cord
 		}
+		// Two shelves on the back wall, with bottles and jars on them, all dark against it.
+		float dark = 0.0;
+		for (int r = 0; r < 2; r++) {
+			float base = 0.55 + float(r) * 0.32;
+			if (abs(m.y - base) < 0.012) dark = 1.0;
+			float x = m.x / 0.075;
+			float id = floor(x) + float(r) * 31.0;
+			float k = hash(vec2(id, 1.0));
+			float fx = fract(x) - 0.5;
+			float y = m.y - base;
+			if (k < 0.55) {
+				// A bottle: a body, a shoulder, a neck.
+				float h = 0.13 + 0.07 * hash(vec2(id, 2.0));
+				float w = y < h * 0.6 ? 0.22 : (y < h * 0.72 ? mix(0.22, 0.07, (y - h * 0.6) / (h * 0.12)) : 0.07);
+				if (y > 0.0 && y < h && abs(fx) < w) dark = 1.0;
+			} else if (k < 0.8) {
+				// A jar with a lid.
+				float h = 0.08 + 0.03 * hash(vec2(id, 3.0));
+				if (y > 0.0 && y < h && abs(fx) < 0.36) dark = 1.0;
+			}
+		}
+		// The counter low down, with a till on it, and a plant at one end.
+		if (m.y < 0.32) dark = 1.0;
+		vec2 till = vec2(size.x * (0.25 + 0.5 * hash(vec2(9.0))), 0.32);
+		if (abs(m.x - till.x) < 0.1 && m.y < till.y + 0.12 - (m.x - till.x + 0.1) * 0.3) dark = 1.0;
+		vec2 plant = vec2(size.x - 0.2, 0.32);
+		vec2 d = (m - plant - vec2(0.0, 0.16)) / vec2(0.13, 0.18);
+		if (length(d) + 0.25 * sin(atan(d.y, d.x) * 7.0) < 1.0) dark = 1.0;
+		c = mix(c, c * 0.12, dark);
+		// A small sign hung in the glass, lit.
+		vec2 sign = vec2(size.x * 0.82, size.y * 0.62);
+		vec2 q = abs(m - sign);
+		if (q.x < 0.12 && q.y < 0.05) c = mix(vec3(1.0, 0.3, 0.35) * 1.8, vec3(0.05), step(0.008, min(0.12 - q.x, 0.05 - q.y)) * step(q.y, 0.035) * step(0.5, fract(m.x * 28.0)));
 	} else if (kind == 1) {
 		c = glow * energy;
 		// A lamp somewhere inside.
