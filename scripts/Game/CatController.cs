@@ -271,69 +271,7 @@ public partial class CatController : CharacterBody3D
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
         if (IsOnFloor()) StepOnto(ahead, dt);
-        Hop(ahead, dt);
         MoveAndSlide();
-    }
-
-    private float _leapRest;
-
-    /// <summary>
-    /// Running up to a kerb, it takes it as it takes a leap with Space: the same leap, timed to be in
-    /// the air over the edge. Going down off one, or slower, it just goes on, over the slope there.
-    /// </summary>
-    private void Hop(Vector3 ahead, float dt)
-    {
-        if (_leapRest > 0f) _leapRest -= dt;
-        // Asked for one and not yet gathering for it: if it no longer goes up onto the kerb (it turned
-        // away, or runs along it now), called off.
-        if (_kerbLeap && Cat.Leaping && KerbLeap(ahead) is null && Cat.CancelLeap()) (_kerbLeap, _leapRest) = (false, 0f);
-        if (!Cat.Leaping) _kerbLeap = false;
-        if (_rung != 3 || _leapRest > 0f || !IsOnFloor() || Cat.Leaping || Cat.Speed < 0.4f) return;
-        // As late as a stride allows: in the air just as it comes to the edge, decided then.
-        if (KerbLeap(ahead) is { } seconds && seconds < 0.65f && Cat.LeapOver(seconds)) (_kerbLeap, _leapRest) = (true, 1f);
-    }
-
-    private bool _kerbLeap; // the leap under way is one at a kerb
-
-    /// <summary>
-    /// In how many seconds it comes to the edge of a kerb it is going up onto, running straight at
-    /// it (not turning, not along it, nearly parallel), or null.
-    /// </summary>
-    private float? KerbLeap(Vector3 ahead)
-    {
-        if (Mathf.Abs(_spin) > 0.6f || ahead.LengthSquared() < 0.01f) return null;
-        if (KerbAhead(ahead) is not { } found) return null;
-        float kerb = found.At;
-        if (ahead.Normalized().Dot(-found.Face) < 0.5f) return null; // less than 30 degrees onto it
-        if (WallAhead(Flat(GlobalBasis.Z)) is { } before && (before < kerb - 0.15f || (before > kerb + 0.1f && before < kerb + 0.4f))) return null;
-        return kerb / ahead.Length();
-    }
-
-    /// <summary>
-    /// How far ahead the ground rises by a kerb's height, if it does within a metre, and which way
-    /// the kerb's face looks (flat, out from it).
-    /// </summary>
-    private (float At, Vector3 Face)? KerbAhead(Vector3 ahead)
-    {
-        float speed = ahead.Length();
-        if (speed < 0.01f) return null;
-        var way = ahead / speed;
-        for (float d = 0.1f; d <= 1f; d += 0.05f)
-        {
-            var over = GlobalPosition + way * d;
-            if (Ray(GlobalPosition + Vector3.Up * 0.1f, over + Vector3.Up * 0.1f).Count > 0) return null; // a wall before it
-            var hit = Ray(over + Vector3.Up * (SmallStep + 0.02f), over + Vector3.Down * (SmallStep + 0.02f));
-            if (hit.Count == 0) return null; // a drop, not a kerb
-            float change = ((Vector3)hit["position"]).Y - GlobalPosition.Y;
-            if (change < -0.025f || change > SmallStep) return null; // down, or more than a kerb
-            if (change > 0.025f)
-            {
-                // The face: the slope there, or failing that, straight at it.
-                var face = Flat((Vector3)hit["normal"]);
-                return (d, face.LengthSquared() > 0.0001f ? face.Normalized() : -way);
-            }
-        }
-        return null;
     }
 
     /// <summary>A step lower than this (a kerb) is walked up, not jumped: no gathering, no pause.</summary>

@@ -24,26 +24,7 @@ public partial class PaperCat
     /// <summary>
     /// Leap at the next stride that allows it. Only while running, not changing gait; false if it can't.
     /// </summary>
-    public bool Leap() => Leap(null);
-
-    /// <summary>
-    /// Leap so as to be in the air <paramref name="seconds"/> from now (over a kerb that far ahead):
-    /// the first stride that allows it whose flight is not over by then.
-    /// </summary>
-    public bool LeapOver(float seconds) => Leap(seconds);
-
-    /// <summary>
-    /// Call off a leap asked for, if it has not begun to gather for it yet; true if there is none now.
-    /// </summary>
-    public bool CancelLeap()
-    {
-        if (_leapFrom < 0f) return true;
-        if (Clock >= _leapFrom - Gather - Push) return false;
-        _leapDone = _leapFrom = _leapTo = -1f;
-        return true;
-    }
-
-    private bool Leap(float? over)
+    public bool Leap()
     {
         if (_toGait.Rung != 3 || _plan.Count > 0 || _gaitBlend < 1f || Leaping || _pose != CatPose.Standing) return false;
         var g = _gait;
@@ -59,9 +40,6 @@ public partial class PaperCat
             foreach (float land in Lands(g))
                 if (LeapSwing(land, d, from, to) is { } swing && swing.From < now) clear = false;
             if (!clear) continue;
-            // Over something ahead: not a flight that would come down before it.
-            if (over is { } late && (from - now) / g.Rate > late) return false; // it would take off past it: not yet
-            if (over is { } at && (to - now) / g.Rate - Settle * 0.5f / g.Rate < at) continue;
             (_leapFrom, _leapTo) = (from, to);
             _leapDone = to + Settle;
             foreach (float land in Lands(g))
