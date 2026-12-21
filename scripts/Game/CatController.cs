@@ -284,14 +284,29 @@ public partial class CatController : CharacterBody3D
     private void Hop(Vector3 ahead, float dt)
     {
         if (_leapRest > 0f) _leapRest -= dt;
+        // Asked for one and not yet gathering for it: if it no longer goes up onto the kerb (it turned
+        // away, or runs along it now), called off.
+        if (_kerbLeap && Cat.Leaping && KerbLeap(ahead) is null && Cat.CancelLeap()) (_kerbLeap, _leapRest) = (false, 0f);
+        if (!Cat.Leaping) _kerbLeap = false;
         if (_rung != 3 || _leapRest > 0f || !IsOnFloor() || Cat.Leaping || Cat.Speed < 0.4f) return;
-        // Only going straight at it: not turning, and not running along it, nearly parallel.
-        if (Mathf.Abs(_spin) > 0.6f) return;
-        if (KerbAhead(ahead) is not { } found || found.At > 0.9f) return;
+        // As late as a stride allows: in the air just as it comes to the edge, decided then.
+        if (KerbLeap(ahead) is { } seconds && seconds < 0.65f && Cat.LeapOver(seconds)) (_kerbLeap, _leapRest) = (true, 1f);
+    }
+
+    private bool _kerbLeap; // the leap under way is one at a kerb
+
+    /// <summary>
+    /// In how many seconds it comes to the edge of a kerb it is going up onto, running straight at
+    /// it (not turning, not along it, nearly parallel), or null.
+    /// </summary>
+    private float? KerbLeap(Vector3 ahead)
+    {
+        if (Mathf.Abs(_spin) > 0.6f || ahead.LengthSquared() < 0.01f) return null;
+        if (KerbAhead(ahead) is not { } found) return null;
         float kerb = found.At;
-        if (ahead.Normalized().Dot(-found.Face) < 0.5f) return; // less than 30 degrees onto it
-        if (WallAhead(Flat(GlobalBasis.Z)) is { } before && (before < kerb - 0.15f || (before > kerb + 0.1f && before < kerb + 0.4f))) return;
-        if (Cat.LeapOver(kerb / Mathf.Max(ahead.Length(), 0.1f))) _leapRest = 1f;
+        if (ahead.Normalized().Dot(-found.Face) < 0.5f) return null; // less than 30 degrees onto it
+        if (WallAhead(Flat(GlobalBasis.Z)) is { } before && (before < kerb - 0.15f || (before > kerb + 0.1f && before < kerb + 0.4f))) return null;
+        return kerb / ahead.Length();
     }
 
     /// <summary>

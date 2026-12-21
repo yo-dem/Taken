@@ -32,6 +32,17 @@ public partial class PaperCat
     /// </summary>
     public bool LeapOver(float seconds) => Leap(seconds);
 
+    /// <summary>
+    /// Call off a leap asked for, if it has not begun to gather for it yet; true if there is none now.
+    /// </summary>
+    public bool CancelLeap()
+    {
+        if (_leapFrom < 0f) return true;
+        if (Clock >= _leapFrom - Gather - Push) return false;
+        _leapDone = _leapFrom = _leapTo = -1f;
+        return true;
+    }
+
     private bool Leap(float? over)
     {
         if (_toGait.Rung != 3 || _plan.Count > 0 || _gaitBlend < 1f || Leaping || _pose != CatPose.Standing) return false;
