@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Taken"
-run/main_scene="res://scenes/test_room.tscn"
+run/main_scene="res://scenes/alley.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
 [dotnet]

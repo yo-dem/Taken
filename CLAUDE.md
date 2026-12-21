@@ -13,7 +13,7 @@ code-driven skeleton with procedural animation. The user is a software engineer 
 ## Layout
 
 `project.godot`, `Taken.csproj` / `Taken.sln`; scenes in `scenes/`, C# in `scripts/` (namespace
-`Taken`), docs in Italian in `docs/`. Main scene: `scenes/test_room.tscn` (the cat in a grey room,
+`Taken`), docs in Italian in `docs/`. Main scene: `scenes/alley.tscn` (the lane by night, below); the grey test room is `scenes/test_room.tscn` (the cat in a grey room,
 `scripts/Game/`); the cat viewer is `scenes/cat_viewer.tscn`.
 
 ## Commands
