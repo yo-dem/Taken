@@ -121,7 +121,7 @@ public partial class Alley : Node3D
     private void Ground()
     {
         var asphalt = Night.Rough(new Color(0.21f, 0.21f, 0.23f), 1.1f, 0.7f, 4f, 0.3f, 0.003f, 0.25f, 0.92f);
-        asphalt.SetShaderParameter("puddle_tile", 5f);
+        asphalt.SetShaderParameter("puddle_tile", 14f);
         Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), asphalt);
         const float Kerb = 0.06f;
         var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);

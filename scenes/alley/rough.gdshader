@@ -74,8 +74,13 @@ void fragment() {
 
 	float puddle = 0.0;
 	if (wet > 0.0 && ground) {
-		float p = n(uv / puddle_tile + vec2(0.2, 0.6)) * 0.75 + b * 0.25;
-		puddle = smoothstep(0.7 - wet * 0.35, 0.74 - wet * 0.35, p);
+		// Few and large where the ground sinks, their edges frayed by the grain, and broken up inside:
+		// the asphalt shows through in islands, so a puddle is a scatter of wet pieces, not one blot.
+		float p = n(uv / puddle_tile + vec2(0.2, 0.6)) * 0.8 + b * 0.2;
+		p += (g1 - 0.5) * 0.06 + (n(uv / (puddle_tile * 0.08) + vec2(0.7, 0.1)) - 0.5) * 0.1;
+		float sink = smoothstep(0.72 - wet * 0.3, 0.75 - wet * 0.3, p);
+		float islands = smoothstep(0.38, 0.46, n(uv / (puddle_tile * 0.05) + vec2(0.31, 0.83)) + (g2 - 0.5) * 0.15);
+		puddle = sink * islands;
 	}
 
 	vec3 c = colour * max(shade, 0.05);

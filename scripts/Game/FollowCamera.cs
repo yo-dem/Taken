@@ -145,7 +145,10 @@ public partial class FollowCamera : Node3D
 
     // Looking up (as Roads does): past level the camera does not go round under the cat; it comes down
     // nearly to the ground, closer, and tilts its view up, so the sky fills the screen.
-    private const float LookUpDrop = 0.07f;   // how much lower it goes (metres)
+    // How much lower it goes (metres): down to 4.5 cm off the ground, no lower: the spheres that feel
+    // for walls round the view must not touch the floor (they did, and the camera shook, rising and
+    // falling back).
+    private const float LookUpDrop = 0.045f;
     private const float LookUpCloser = 0.45f; // how much nearer, looking right up
 
     // Where the opening glide has got to: how far, how much higher and how much aside. It slows to
@@ -206,20 +209,35 @@ public partial class FollowCamera : Node3D
     }
 
     /// <summary>How far up the camera may look (degrees).</summary>
-    private const float MaxPitch = 60f;
+    private const float MaxPitch = 82f;
 
     private float Closer() => 1f - LookUpCloser * Mathf.SmoothStep(0f, Mathf.DegToRad(MaxPitch), Mathf.Max(Pitch, 0f));
 
     /// <summary>
-    /// The cat turns to a ghost of itself (its facets' edges) when it stands in front of the view: looking
-    /// up, or with the camera pressed close behind it (as Roads does with its player).
+    /// The cat turns to a ghost of itself (its facets' edges, as Roads draws what hides its player) only
+    /// when it is truly in the way of what is looked at: big on the screen and over its middle (looking
+    /// up, the camera low behind it, before it drops out of the view), or with the camera right on it.
+    /// Seen as usual, small in the middle, it is what is looked at, and stays whole.
     /// </summary>
     private void FadeCat()
     {
         if (Target is not CatController player) return;
-        float near = Mathf.SmoothStep(0.08f, 0.3f, _reach);
-        float up = Mathf.SmoothStep(Mathf.DegToRad(16f), Mathf.DegToRad(40f), Mathf.Max(Pitch, 0f));
-        player.Cat.Fade = Mathf.Min(1f - up, near);
+        var cat = player.GlobalPosition + Vector3.Up * 0.08f;
+        float fade = 1f;
+        float far = _camera.GlobalPosition.DistanceTo(cat);
+        if (!_camera.IsPositionBehind(cat))
+        {
+            var size = GetViewport().GetVisibleRect().Size;
+            float focal = size.Y * 0.5f / Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f));
+            float half = 0.12f / Mathf.Max(far, 0.01f) * focal;                      // the cat's half size on the screen (pixels)
+            float off = (_camera.UnprojectPosition(cat) - size * 0.5f).Length();     // how far from the middle
+            float over = 1f - Mathf.SmoothStep(half * 0.5f + size.Y * 0.05f, half + size.Y * 0.15f, off);
+            float big = Mathf.SmoothStep(size.Y * 0.14f, size.Y * 0.3f, half);
+            fade = 1f - over * big;
+        }
+        fade = Mathf.Min(fade, Mathf.SmoothStep(0.07f, 0.16f, far));
+        // Not at once: over a fifth of a second or so, either way.
+        player.Cat.Fade += (fade - player.Cat.Fade) * (1f - Mathf.Exp(-_dt * 10f));
     }
 
     private readonly SphereShape3D _spot = new() { Radius = 0.06f };
