@@ -172,7 +172,9 @@ public partial class CatController : CharacterBody3D
         float? edgeAt = IsOnFloor() ? EdgeAhead(EdgeStop + Stopping(0.9f) + 0.12f) : null;
         bool edge = edgeAt is not null;
         // Space going at an edge, even slowing for it already: on, and down in its stride, never stopping.
-        if (edge && toward && leap && Cat.Speed > 0.05f) _runOff = true;
+        // A low step down (a terrace) needs no Space: down it goes, as it comes to it.
+        bool lowDown = edge && Drop(edgeAt!.Value + 0.03f) is { } fall0 && fall0 >= -LowStep;
+        if (edge && toward && (leap || lowDown) && Cat.Speed > 0.05f) _runOff = true;
         if (!toward || still) _runOff = false;
         if (_runOff)
         {
@@ -199,6 +201,12 @@ public partial class CatController : CharacterBody3D
         // where it would jump from, never running into it. (Space there jumps up, if it can.)
         float? wall = toward && !leap && _runUp <= 0f ? WallAhead(facing) : null;
         float stopAt = Cat.Face["jumpTakeoff"] * PaperMesh.Cm;
+        // A low step up (a terrace) ahead: no slowing for it; near enough, up it goes, as with Space.
+        if (wall is { } low && StepAhead(facing) is { } rise && rise <= LowStep)
+        {
+            wall = null;
+            if (low <= stopAt + Cat.Speed * 0.25f && IsOnFloor() && TryUp(facing)) return;
+        }
         // Once it has begun to slow for it, it goes on slowing (never speeding up again as it slows),
         // until it turns away.
         if (wall is { } w && w - stopAt < Stopping(Cat.Speed)) _braking = true;
@@ -290,6 +298,20 @@ public partial class CatController : CharacterBody3D
 
     /// <summary>The highest it jumps up onto (metres): half a block. And the furthest it jumps down.</summary>
     private const float HighestUp = 0.56f, DeepestDown = 2.2f;
+
+    /// <summary>A step no higher (nor deeper) than this, a terrace, is taken going on, with no Space and no stop.</summary>
+    private const float LowStep = 0.2f;
+
+    /// <summary>How high the top of what stands ahead is, just past its face (metres); none if nothing is within reach.</summary>
+    private float? StepAhead(Vector3 facing)
+    {
+        var from = GlobalPosition + Vector3.Up * 0.04f;
+        var hit = Ray(from, from + facing * 1.0f);
+        if (hit.Count == 0) return null;
+        var over = (Vector3)hit["position"] + facing * 0.06f;
+        var top = Ray(over + Vector3.Up * (HighestUp + 0.3f), new Vector3(over.X, GlobalPosition.Y, over.Z));
+        return top.Count == 0 ? null : ((Vector3)top["position"]).Y - GlobalPosition.Y;
+    }
 
 
     private static Vector3 Flat(Vector3 v) => new Vector3(v.X, 0f, v.Z).Normalized();
