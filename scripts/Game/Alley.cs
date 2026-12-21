@@ -19,6 +19,7 @@ public partial class Alley : Node3D
     private static readonly Color Warm = new(1f, 0.62f, 0.3f), Red = new(1f, 0.14f, 0.1f), Teal = new(0.25f, 0.95f, 0.85f), Cold = new(0.6f, 0.7f, 1f);
 
     private readonly RandomNumberGenerator _random = new() { Seed = 11 };
+    private readonly RandomNumberGenerator _wear = new() { Seed = 23 }; // the walls' wear and what is stuck on them, apart, so the layout stays as it was
     private readonly Dictionary<Color, StandardMaterial3D> _plain = [];
     private CatController _player = null!;
     private FollowCamera _view = null!;
@@ -120,8 +121,8 @@ public partial class Alley : Node3D
     /// </summary>
     private void Ground()
     {
-        var asphalt = Night.Rough(new Color(0.21f, 0.21f, 0.23f), 1.1f, 0.7f, 4f, 0.3f, 0.003f, 0.25f, 0.92f);
-        asphalt.SetShaderParameter("puddle_tile", 14f);
+        var asphalt = Night.Rough(new Color(0.21f, 0.21f, 0.23f), 1.1f, 0.7f, 4f, 0.3f, 0.003f, 0.08f, 0.92f);
+        asphalt.SetShaderParameter("puddle_tile", 8f);
         Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), asphalt);
         const float Kerb = 0.06f;
         var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
@@ -156,6 +157,7 @@ public partial class Alley : Node3D
                 float back = side < 0 ? front - 5f : front + 5f;
                 Box(new Vector3(Mathf.Min(front, back), 0f, z), new Vector3(5f, high, long_), Wall(color));
                 Front(side, front, z, long_, high, color);
+                Bills(side, front, z, long_);
                 z += long_;
             }
         }
@@ -308,14 +310,80 @@ public partial class Alley : Node3D
     /// <summary>A wall: rough plaster, stained and patched, or bricks; one or the other by chance.</summary>
     private ShaderMaterial Wall(Color color)
     {
+        ShaderMaterial wall;
         if (_random.Randf() < 0.45f)
         {
-            var bricks = Night.Rough(color * new Color(1.1f, 0.92f, 0.85f), 0.07f, 0.16f, 3f, 0.22f, 0.003f);
-            bricks.SetShaderParameter("brick", new Vector2(0.24f, 0.075f));
-            bricks.SetShaderParameter("brick_vary", 0.14f);
-            return bricks;
+            wall = Night.Rough(color * new Color(1.1f, 0.92f, 0.85f), 0.07f, 0.16f, 3f, 0.22f, 0.003f);
+            wall.SetShaderParameter("brick", new Vector2(0.24f, 0.075f));
+            wall.SetShaderParameter("brick_vary", 0.14f);
         }
-        return Night.Rough(color, 0.12f, 0.2f, 2.5f, 0.3f, 0.0025f);
+        else wall = Night.Rough(color, 0.12f, 0.2f, 2.5f, 0.3f, 0.0025f);
+        wall.SetShaderParameter("age", 0.6f + 0.4f * _wear.Randf());
+        return wall;
+    }
+
+    /// <summary>
+    /// What a lane's walls gather: bills pasted over each other, torn and peeling, old newspaper,
+    /// a sprayed tag on a shutter's height, a cable run down to a meter box. At the ends of a stretch
+    /// of wall, where the shop window and the door are not.
+    /// </summary>
+    private void Bills(int side, float front, float z0, float long_)
+    {
+        float Out(float depth) => front - side * depth;
+        foreach (float end in new[] { z0 + 0.42f, z0 + long_ - 0.42f })
+        {
+            float roll = _wear.Randf();
+            if (roll < 0.55f)
+            {
+                // A few bills, one over the other, a little askew.
+                int count = 1 + (int)(_wear.Randf() * 4f);
+                for (int i = 0; i < count; i++)
+                {
+                    bool paper = _wear.Randf() < 0.3f;
+                    var size = paper ? new Vector2(0.28f, 0.38f) : new Vector2(0.3f + _wear.Randf() * 0.18f, 0.42f + _wear.Randf() * 0.25f);
+                    var at = new Vector3(Out(0.004f + i * 0.002f), 0.75f + _wear.Randf() * 0.9f, end + (_wear.Randf() - 0.5f) * 0.22f);
+                    Sheet(side, at, size, paper ? 1 : 0, (_wear.Randf() - 0.5f) * 8f);
+                }
+            }
+            else if (roll < 0.75f)
+            {
+                // A tag, sprayed at arm's height.
+                Sheet(side, new Vector3(Out(0.004f), 0.6f + _wear.Randf() * 0.7f, end), new Vector2(0.75f, 0.45f), 2, (_wear.Randf() - 0.5f) * 10f);
+            }
+            else if (roll < 0.87f)
+            {
+                // A cable down the wall to a meter box.
+                float top = 3.2f + _wear.Randf() * 2f;
+                Box(new Vector3(Out(0.03f) - 0.01f, 1.25f, end - 0.01f), new Vector3(0.02f, top - 1.25f, 0.02f), Plain(new Color(0.08f, 0.08f, 0.09f)), false);
+                Box(new Vector3(side < 0 ? front : front - 0.1f, 0.95f, end - 0.15f), new Vector3(0.1f, 0.32f, 0.3f), Plain(new Color(0.42f, 0.43f, 0.4f)), false);
+            }
+        }
+    }
+
+    private static Shader? _billShader;
+
+    /// <summary>A sheet on the wall: a bill (0), a newspaper (1) or a sprayed tag (2), drawn by scenes/alley/bill.gdshader.</summary>
+    private void Sheet(int side, Vector3 at, Vector2 size, int kind, float tilt)
+    {
+        _billShader ??= GD.Load<Shader>("res://scenes/alley/bill.gdshader");
+        var material = new ShaderMaterial { Shader = _billShader };
+        material.SetShaderParameter("noise", Night.Noise);
+        material.SetShaderParameter("kind", kind);
+        material.SetShaderParameter("seed", _wear.Randf() * 100f);
+        Color[] inks = { new(0.75f, 0.15f, 0.12f), new(0.12f, 0.2f, 0.55f), new(0.1f, 0.1f, 0.1f), new(0.85f, 0.6f, 0.1f), new(0.15f, 0.5f, 0.35f) };
+        Color[] papers = { new(0.85f, 0.82f, 0.72f), new(0.9f, 0.88f, 0.8f), new(0.95f, 0.75f, 0.35f), new(0.6f, 0.78f, 0.85f) };
+        Color[] sprays = { new(0.9f, 0.9f, 0.92f), new(0.95f, 0.3f, 0.6f), new(0.2f, 0.75f, 0.85f), new(0.95f, 0.8f, 0.2f) };
+        material.SetShaderParameter("ink", kind == 2 ? sprays[_wear.RandiRange(0, sprays.Length - 1)] : inks[_wear.RandiRange(0, inks.Length - 1)]);
+        material.SetShaderParameter("paper", kind == 1 ? new Color(0.78f, 0.76f, 0.7f) : papers[_wear.RandiRange(0, papers.Length - 1)]);
+        material.SetShaderParameter("torn", 0.2f + _wear.Randf() * 0.6f);
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = size },
+            MaterialOverride = material,
+            Position = at,
+            RotationDegrees = new Vector3(0f, -side * 90f, tilt),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
     }
 
     private StandardMaterial3D Plain(Color color)

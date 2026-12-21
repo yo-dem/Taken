@@ -233,7 +233,9 @@ public partial class FollowCamera : Node3D
             float off = (_camera.UnprojectPosition(cat) - size * 0.5f).Length();     // how far from the middle
             float over = 1f - Mathf.SmoothStep(half * 0.5f + size.Y * 0.05f, half + size.Y * 0.15f, off);
             float big = Mathf.SmoothStep(size.Y * 0.14f, size.Y * 0.3f, half);
-            fade = 1f - over * big;
+            // Only looking up: seen from above, it stands on the ground it is in front of, hiding nothing.
+            float up = Mathf.SmoothStep(Mathf.DegToRad(4f), Mathf.DegToRad(14f), Pitch);
+            fade = 1f - over * big * up;
         }
         fade = Mathf.Min(fade, Mathf.SmoothStep(0.07f, 0.16f, far));
         // Not at once: over a fifth of a second or so, either way.

@@ -23,6 +23,9 @@ uniform float mortar = 0.012;
 uniform float brick_vary = 0.12;   // how different one brick is from the next
 // Slabs (pavements): joints every so many metres (0 none).
 uniform float slab = 0.0;
+// Walls: how old and neglected (0 clean): dirt splashed up from the ground, streaks run down from
+// the sills, damp stains, patches of new plaster, and on plaster, places fallen away to the bricks.
+uniform float age = 0.0;
 
 varying vec3 world;
 varying vec3 world_normal;
@@ -37,6 +40,7 @@ float n(vec2 uv) { return texture(noise, uv).r; }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void fragment() {
+	vec3 tint = vec3(1.0);
 	vec3 a = abs(world_normal);
 	bool ground = a.y > a.x && a.y > a.z;
 	vec2 uv = ground ? world.xz : (a.x > a.z ? world.zy : world.xy);
@@ -72,18 +76,54 @@ void fragment() {
 		height -= joint * 0.8;
 	}
 
-	float puddle = 0.0;
-	if (wet > 0.0 && ground) {
-		// Few and large where the ground sinks, their edges frayed by the grain, and broken up inside:
-		// the asphalt shows through in islands, so a puddle is a scatter of wet pieces, not one blot.
-		float p = n(uv / puddle_tile + vec2(0.2, 0.6)) * 0.8 + b * 0.2;
-		p += (g1 - 0.5) * 0.06 + (n(uv / (puddle_tile * 0.08) + vec2(0.7, 0.1)) - 0.5) * 0.1;
-		float sink = smoothstep(0.72 - wet * 0.3, 0.75 - wet * 0.3, p);
-		float islands = smoothstep(0.38, 0.46, n(uv / (puddle_tile * 0.05) + vec2(0.31, 0.83)) + (g2 - 0.5) * 0.15);
-		puddle = sink * islands;
+	if (age > 0.0 && !ground) {
+		vec3 c0 = vec3(1.0);
+		// Dirt splashed up from the lane, ragged at its top.
+		float splash = 1.0 - smoothstep(0.0, 0.25 + 0.55 * n(vec2(uv.x / 1.7, 0.3)), world.y + (g2 - 0.5) * 0.12);
+		shade *= 1.0 - 0.45 * age * splash;
+		// Streaks run down: a noise stretched tall, thin, here and there.
+		float streak = n(vec2(uv.x / 0.22, world.y / 9.0 + 0.4)) * n(vec2(uv.x / 1.3 + 0.2, 0.7));
+		shade *= 1.0 - 0.5 * age * smoothstep(0.32, 0.5, streak) * smoothstep(0.3, 1.5, world.y);
+		// Damp: large, soft, darker and greener, low on the wall.
+		float damp = smoothstep(0.55, 0.72, n(uv / 3.1 + vec2(0.61, 0.17))) * (1.0 - smoothstep(0.4, 2.2, world.y));
+		shade *= 1.0 - 0.3 * age * damp;
+		// Patches: plaster put on later, squarish, a shade off, with a dark seam round them.
+		vec2 cell = floor(uv / vec2(1.4, 1.1));
+		float has = step(0.8, hash(cell + 7.1));
+		vec2 lo = vec2(hash(cell + 1.3), hash(cell + 2.9)) * 0.35;
+		vec2 hi = 1.0 - vec2(hash(cell + 3.7), hash(cell + 5.3)) * 0.35;
+		vec2 f = fract(uv / vec2(1.4, 1.1));
+		vec2 frayed = f + (vec2(g1, g2) - 0.5) * 0.03;
+		float inside = step(lo.x, frayed.x) * step(frayed.x, hi.x) * step(lo.y, frayed.y) * step(frayed.y, hi.y);
+		float seam = inside * (1.0 - smoothstep(0.0, 0.012, min(min(frayed.x - lo.x, hi.x - frayed.x), min(frayed.y - lo.y, hi.y - frayed.y))));
+		float patch = has * inside * age;
+		shade = mix(shade, shade * (0.85 + 0.35 * hash(cell + 9.2)) * (1.0 + (g3 - 0.5) * 0.2), patch);
+		shade *= 1.0 - 0.4 * has * seam * age;
+		height += patch * 0.5;
+		// On plaster, places fallen away to the bricks under it.
+		if (brick.x == 0.0) {
+			float gone = smoothstep(0.74, 0.76, n(uv / 2.3 + vec2(0.13, 0.77)) + (g1 - 0.5) * 0.08) * age;
+			vec2 bs = vec2(0.24, 0.075);
+			float row = floor(uv.y / bs.y);
+			vec2 bc = vec2(uv.x / bs.x + 0.5 * mod(row, 2.0), uv.y / bs.y);
+			vec2 inb = fract(bc) * bs;
+			float e = min(min(inb.x, bs.x - inb.x), min(inb.y, bs.y - inb.y));
+			float joint = 1.0 - smoothstep(0.004, 0.008, e);
+			vec3 red = vec3(1.25, 0.78, 0.62) * (0.85 + 0.3 * hash(floor(bc)));
+			c0 = mix(c0, mix(red, vec3(0.6), joint), gone);
+			height -= gone * (0.6 + joint);
+		}
+		tint = c0;
 	}
 
-	vec3 c = colour * max(shade, 0.05);
+	float puddle = 0.0;
+	if (wet > 0.0 && ground) {
+		// Whole puddles where the ground sinks, few, their edges a little frayed by the grain.
+		float p = n(uv / puddle_tile + vec2(0.2, 0.6)) * 0.75 + b * 0.25 + (g2 - 0.5) * 0.025;
+		puddle = smoothstep(0.7 - wet * 0.35, 0.73 - wet * 0.35, p);
+	}
+
+	vec3 c = colour * tint * max(shade, 0.05);
 	ALBEDO = mix(c, c * 0.5, puddle);
 	ROUGHNESS = mix(clamp(rough + (fine - 0.5) * 0.25, 0.0, 1.0), 0.04, puddle);
 	SPECULAR = 0.5;
