@@ -131,15 +131,15 @@ public partial class Alley : Node3D
         const float Kerb = 0.06f;
         var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
         slabs.SetShaderParameter("slab", 0.6f);
-        Box(new Vector3(0f, 0f, 1f), new Vector3(0.68f, Kerb, Length - 1f), slabs);
+        Box(new Vector3(-0.3f, 0f, 1f), new Vector3(0.98f, Kerb, Length - 1f), slabs); // under the walls too, set back or not: no gap at their foot
         var stone = Night.Rough(new Color(0.55f, 0.55f, 0.57f), 0.04f, 0.2f, 2f, 0.15f, 0.0006f, 0.05f, 0.7f);
         stone.SetShaderParameter("slab", 0.9f);
         Box(new Vector3(0.68f, 0f, 1f), new Vector3(0.12f, Kerb + 0.002f, Length - 1f), stone);
         // Unseen slopes against the kerb, so the cat runs up onto it and off it as on level ground,
         // never knocked aside by its edge.
         Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0.16f, 0f, 0f), new Vector3(0f, 0f, Length - 1f), Kerb);
-        Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0f, 0f, -0.16f), new Vector3(-0.8f, 0f, 0f), Kerb);
-        Ramp(new Vector3(0f, 0f, Length), new Vector3(0f, 0f, 0.16f), new Vector3(0.8f, 0f, 0f), Kerb);
+        Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0f, 0f, -0.16f), new Vector3(-1.1f, 0f, 0f), Kerb);
+        Ramp(new Vector3(-0.3f, 0f, Length), new Vector3(0f, 0f, 0.16f), new Vector3(1.1f, 0f, 0f), Kerb);
     }
 
     /// <summary>Both sides of the lane: buildings of a few metres each, their heights, colours and fronts varied.</summary>

@@ -278,6 +278,25 @@ public partial class CatController : CharacterBody3D
     private float _hop = -1f; // how far through a little hop at a kerb (seconds), or none
     private float _hopRest;
 
+    /// <summary>How far ahead the ground changes level by a kerb's height, up or down, if it does within a metre.</summary>
+    private float? KerbAhead(Vector3 ahead)
+    {
+        float speed = ahead.Length();
+        if (speed < 0.01f) return null;
+        var way = ahead / speed;
+        for (float d = 0.1f; d <= 1f; d += 0.05f)
+        {
+            var over = GlobalPosition + way * d;
+            if (Ray(GlobalPosition + Vector3.Up * 0.1f, over + Vector3.Up * 0.1f).Count > 0) return null; // a wall before it
+            var hit = Ray(over + Vector3.Up * (SmallStep + 0.02f), over + Vector3.Down * (SmallStep + 0.02f));
+            if (hit.Count == 0) return null; // a drop, not a kerb
+            float change = Mathf.Abs(((Vector3)hit["position"]).Y - GlobalPosition.Y);
+            if (change > SmallStep) return null;
+            if (change > 0.025f) return d;
+        }
+        return null;
+    }
+
     /// <summary>
     /// A moment before the ground changes level by a kerb's height, up or down, a little hop: the
     /// body lifts a few centimetres and comes down past the edge (only the drawing: the body that
@@ -286,6 +305,15 @@ public partial class CatController : CharacterBody3D
     private void Hop(Vector3 ahead, float dt)
     {
         const float Time = 0.22f, High = 0.03f;
+        // Running, it takes the kerb as it takes a leap with Space: the same leap, timed to be in the
+        // air over the edge. Slower, a little hop of the body alone.
+        if (_hopRest > 0f) _hopRest -= dt;
+        if (_rung == 3 && _hop < 0f && _hopRest <= 0f && IsOnFloor() && !Cat.Leaping && Cat.Speed > 0.4f
+            && KerbAhead(ahead) is { } kerb && kerb < 0.9f && !(WallAhead(Flat(GlobalBasis.Z)) is { } before && (before < kerb - 0.15f || (before > kerb + 0.1f && before < kerb + 0.4f))))
+        {
+            if (Cat.LeapOver(kerb / Mathf.Max(ahead.Length(), 0.1f))) { _hopRest = 1f; if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "poslog=1") >= 0) GD.Print($"KERBLEAP kerb={kerb:0.00}m t={_time:0.00}"); }
+        }
+        if (_rung == 3 || Cat.Leaping) { Cat.Position = Vector3.Zero; return; }
         if (_hop >= 0f)
         {
             _hop += dt;
@@ -295,7 +323,7 @@ public partial class CatController : CharacterBody3D
             return;
         }
         Cat.Position = Vector3.Zero;
-        if ((_hopRest -= dt) > 0f) return; // one hop a step, not another on its slope
+        if (_hopRest > 0f) return; // one hop a step, not another on its slope
         float speed = ahead.Length();
         if (speed < 0.3f || !IsOnFloor()) return;
         var way = ahead / speed;
