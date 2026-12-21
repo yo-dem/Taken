@@ -271,7 +271,40 @@ public partial class CatController : CharacterBody3D
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
         if (IsOnFloor()) StepOnto(ahead, dt);
+        Hop(ahead, dt);
         MoveAndSlide();
+    }
+
+    private float _hop = -1f; // how far through a little hop at a kerb (seconds), or none
+    private float _hopRest;
+
+    /// <summary>
+    /// A moment before the ground changes level by a kerb's height, up or down, a little hop: the
+    /// body lifts a few centimetres and comes down past the edge (only the drawing: the body that
+    /// collides goes on as it was, over the slope that is there).
+    /// </summary>
+    private void Hop(Vector3 ahead, float dt)
+    {
+        const float Time = 0.22f, High = 0.03f;
+        if (_hop >= 0f)
+        {
+            _hop += dt;
+            float t = Mathf.Clamp(_hop / Time, 0f, 1f);
+            Cat.Position = new Vector3(0f, High * Mathf.Sin(Mathf.Pi * t), 0f);
+            if (t >= 1f) (_hop, _hopRest) = (-1f, 0.35f);
+            return;
+        }
+        Cat.Position = Vector3.Zero;
+        if ((_hopRest -= dt) > 0f) return; // one hop a step, not another on its slope
+        float speed = ahead.Length();
+        if (speed < 0.3f || !IsOnFloor()) return;
+        var way = ahead / speed;
+        float reach = 0.1f + speed * Time * 0.6f; // where it will be at the hop's height
+        var over = GlobalPosition + way * reach;
+        var hit = Ray(over + Vector3.Up * (SmallStep + 0.02f), over + Vector3.Down * (SmallStep + 0.02f));
+        if (hit.Count == 0) return;
+        float change = Mathf.Abs(((Vector3)hit["position"]).Y - GlobalPosition.Y);
+        if (change > 0.025f && change < SmallStep) _hop = 0f;
     }
 
     /// <summary>A step lower than this (a kerb) is walked up, not jumped: no gathering, no pause.</summary>
@@ -289,6 +322,7 @@ public partial class CatController : CharacterBody3D
         var from = GlobalPosition + Vector3.Up * 0.012f;
         var hit = Ray(from, from + way * (0.12f + speed * dt));
         if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-way) < 0.25f) return; // going at it, or slanting on
+        if (((Vector3)hit["normal"]).Y > 0.3f) return; // a slope: walked up as it is
         var over = (Vector3)hit["position"] + way * 0.03f;
         var top = Ray(over + Vector3.Up * (SmallStep + 0.02f), new Vector3(over.X, GlobalPosition.Y, over.Z));
         if (top.Count == 0) return;

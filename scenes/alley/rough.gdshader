@@ -26,6 +26,9 @@ uniform float slab = 0.0;
 // Walls: how old and neglected (0 clean): dirt splashed up from the ground, streaks run down from
 // the sills, damp stains, patches of new plaster, and on plaster, places fallen away to the bricks.
 uniform float age = 0.0;
+// A line painted on the ground along z: at x (metres), half as wide, from z to z (w 0: none).
+uniform vec4 stripe = vec4(0.0);
+uniform vec3 stripe_colour : source_color = vec3(0.85, 0.62, 0.12);
 
 varying vec3 world;
 varying vec3 world_normal;
@@ -117,6 +120,21 @@ void fragment() {
 		tint = c0;
 	}
 
+	// The painted line: its edges a little uneven, worn through in places to the asphalt, more
+	// where the wheels go; the grain shows through it, and it is a little smoother.
+	float paint = 0.0;
+	if (stripe.y > 0.0 && ground && world.z > stripe.z && world.z < stripe.w) {
+		float wobble = (n(vec2(world.z / 12.0, 0.4)) - 0.5) * 0.02 + (g2 - 0.5) * 0.006;
+		float across = abs(world.x - stripe.x + wobble);
+		paint = smoothstep(stripe.y + 0.002, stripe.y - 0.002, across);
+		float worn = n(vec2(world.x / 1.5, world.z / 9.0) + vec2(0.3, 0.9)) * 0.7 + g1 * 0.3;
+		paint *= smoothstep(0.32, 0.42, worn);
+		paint *= 0.75 + 0.25 * g3;
+		// It ends where it was painted: its ends ragged.
+		paint *= smoothstep(stripe.z, stripe.z + 0.05, world.z + (g1 - 0.5) * 0.04) * smoothstep(stripe.w, stripe.w - 0.05, world.z + (g1 - 0.5) * 0.04);
+		height += paint * 0.3;
+	}
+
 	float puddle = 0.0;
 	if (wet > 0.0 && ground) {
 		// Whole puddles where the ground sinks, few, their edges a little frayed by the grain.
@@ -125,8 +143,9 @@ void fragment() {
 	}
 
 	vec3 c = colour * tint * max(shade, 0.05);
+	c = mix(c, stripe_colour * (0.6 + 0.4 * max(shade, 0.3)), paint);
 	ALBEDO = mix(c, c * 0.5, puddle);
-	ROUGHNESS = mix(clamp(rough + (fine - 0.5) * 0.25, 0.0, 1.0), 0.04, puddle);
+	ROUGHNESS = mix(mix(clamp(rough + (fine - 0.5) * 0.25, 0.0, 1.0), 0.6, paint), 0.04, puddle);
 	SPECULAR = 0.5;
 
 	// Bumps from the grain, on screen: the surface tilted by how its height changes from pixel to pixel.

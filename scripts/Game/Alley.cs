@@ -125,6 +125,8 @@ public partial class Alley : Node3D
     {
         var asphalt = Night.Rough(new Color(0.21f, 0.21f, 0.23f), 1.1f, 0.7f, 4f, 0.3f, 0.003f, 0.08f, 0.92f);
         asphalt.SetShaderParameter("puddle_tile", 8f);
+        // A yellow line painted along the lane, 40 cm off the kerb.
+        asphalt.SetShaderParameter("stripe", new Vector4(1.25f, 0.05f, 0.6f, Length));
         Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), asphalt);
         const float Kerb = 0.06f;
         var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
@@ -138,7 +140,6 @@ public partial class Alley : Node3D
         Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0.16f, 0f, 0f), new Vector3(0f, 0f, Length - 1f), Kerb);
         Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0f, 0f, -0.16f), new Vector3(-0.8f, 0f, 0f), Kerb);
         Ramp(new Vector3(0f, 0f, Length), new Vector3(0f, 0f, 0.16f), new Vector3(0.8f, 0f, 0f), Kerb);
-        Box(new Vector3(0.8f, 0f, 1f), new Vector3(0.14f, 0.002f, Length - 1f), Night.Rough(new Color(0.08f, 0.08f, 0.09f), 0.05f, 0.3f, 2f, 0.3f, 0.0006f, 0.3f), false);
     }
 
     /// <summary>Both sides of the lane: buildings of a few metres each, their heights, colours and fronts varied.</summary>
