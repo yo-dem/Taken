@@ -22,10 +22,10 @@ public partial class Alley
     {
         Dress();
         Roofs();
-        Washing(new Vector3(0f, 4.75f, 5.2f), new Vector3(Width, 4.6f, 5.7f), "shirt sheet socks trousers");
-        Washing(new Vector3(0f, 3.35f, 7.5f), new Vector3(Width, 3.5f, 7.1f), "towel dress shirt towel");
-        Washing(new Vector3(0f, 4.9f, 11.2f), new Vector3(Width, 4.7f, 10.8f), "sheet trousers shirt socks");
-        Washing(new Vector3(0f, 3.4f, 15.2f), new Vector3(Width, 3.55f, 14.8f), "dress socks sheet");
+        Washing(new Vector3(0f, 4.75f, 5.2f), new Vector3(Width, 4.6f, 5.7f), "trousers sheet socks tablecloth");
+        Washing(new Vector3(0f, 3.35f, 7.5f), new Vector3(Width, 3.5f, 7.1f), "towel tablecloth trousers towel");
+        Washing(new Vector3(0f, 4.9f, 11.2f), new Vector3(Width, 4.7f, 10.8f), "sheet trousers tablecloth socks");
+        Washing(new Vector3(0f, 3.4f, 15.2f), new Vector3(Width, 3.55f, 14.8f), "tablecloth trousers sheet");
         Sign(new Vector3(0.52f, 2.98f, 3.62f), Slate, Fish);
         Sign(new Vector3(0.52f, 2.95f, 8.62f), Rust, Teapot);
         Sign(new Vector3(Width - 0.52f, 2.95f, 12.75f), Mustard, Key);
@@ -85,29 +85,29 @@ public partial class Alley
                 foreach (float y in new[] { -0.38f, -0.42f }) Part(on, new Vector3(0f, y, 0f), new Vector3(0.296f, 0.02f, Thin + 0.004f), trim);
                 Peg(-0.13f); Peg(0.13f);
                 break;
-            case "shirt": // hung by its hem, sleeves down
-                Part(on, new Vector3(0f, -0.23f, 0f), new Vector3(0.36f, 0.46f, Thin), cloth);
-                foreach (float s in new[] { -1f, 1f })
+            case "tablecloth": // checked, with a border and a hem cut in points
+                Part(on, new Vector3(0f, -0.27f, 0f), new Vector3(0.56f, 0.54f, Thin), cloth);
+                var pale = cloth.Lerp(trim, 0.45f); // where one stripe lies, half the colour; where two cross, all of it
+                float[] across = [-0.21f, -0.07f, 0.07f, 0.21f], down = [-0.09f, -0.23f, -0.37f];
+                foreach (float x in across) Part(on, new Vector3(x, -0.27f, 0f), new Vector3(0.07f, 0.538f, Thin + 0.0015f), pale);
+                foreach (float y in down)
                 {
-                    Part(on, new Vector3(s * 0.215f, -0.5f, 0.001f), new Vector3(0.115f, 0.3f, Thin), cloth, new Vector3(0f, 0f, s * 16f));
-                    Part(on, new Vector3(s * 0.256f, -0.63f, 0.001f), new Vector3(0.12f, 0.03f, Thin + 0.004f), trim, new Vector3(0f, 0f, s * 16f));
+                    Part(on, new Vector3(0f, y, 0f), new Vector3(0.558f, 0.07f, Thin + 0.003f), pale);
+                    foreach (float x in across) Part(on, new Vector3(x, y, 0f), new Vector3(0.07f, 0.07f, Thin + 0.0045f), trim);
                 }
-                Part(on, new Vector3(0f, -0.455f, 0f), new Vector3(0.13f, 0.045f, Thin + 0.004f), trim);
-                Part(on, new Vector3(0f, -0.21f, 0f), new Vector3(0.012f, 0.41f, Thin + 0.003f), trim);
-                Peg(-0.15f); Peg(0.15f);
+                Part(on, new Vector3(0f, -0.515f, 0f), new Vector3(0.562f, 0.035f, Thin + 0.006f), trim);
+                for (int k = 0; k < 7; k++)
+                {
+                    float x = -0.24f + k * 0.08f;
+                    on.AddChild(new MeshInstance3D { Mesh = Folded([new Vector3(x - 0.04f, -0.53f, 0f), new Vector3(x + 0.04f, -0.53f, 0f), new Vector3(x, -0.585f, 0f)]), MaterialOverride = Plain(trim) });
+                }
+                Peg(-0.25f); Peg(0f); Peg(0.25f);
                 break;
             case "trousers":
                 Part(on, new Vector3(0f, -0.07f, 0f), new Vector3(0.32f, 0.14f, Thin), cloth);
                 Part(on, new Vector3(0f, -0.02f, 0f), new Vector3(0.325f, 0.035f, Thin + 0.004f), trim);
                 foreach (float s in new[] { -1f, 1f }) Part(on, new Vector3(s * 0.088f, -0.38f, 0.001f * s), new Vector3(0.14f, 0.52f, Thin), cloth, new Vector3(0f, 0f, s * 2.5f));
                 Peg(-0.13f); Peg(0.13f);
-                break;
-            case "dress":
-                Part(on, new Vector3(0f, -0.13f, 0f), new Vector3(0.24f, 0.26f, Thin), cloth);
-                foreach (float s in new[] { -1f, 1f }) Part(on, new Vector3(s * 0.15f, -0.07f, 0f), new Vector3(0.11f, 0.1f, Thin - 0.002f), cloth, new Vector3(0f, 0f, s * 28f));
-                on.AddChild(new MeshInstance3D { Mesh = Folded([new Vector3(-0.115f, -0.25f, 0f), new Vector3(0.115f, -0.25f, 0f), new Vector3(0.27f, -0.68f, 0f), new Vector3(0f, -0.71f, 0f), new Vector3(-0.27f, -0.68f, 0f)]), MaterialOverride = Plain(cloth) });
-                Part(on, new Vector3(0f, -0.255f, 0f), new Vector3(0.25f, 0.035f, Thin + 0.004f), trim);
-                Peg(-0.09f); Peg(0.09f);
                 break;
             default: // socks, one pair and one alone
                 foreach (float x in new[] { -0.2f, -0.07f, 0.14f })
