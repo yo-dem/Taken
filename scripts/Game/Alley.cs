@@ -97,6 +97,7 @@ public partial class Alley : Node3D
             var e = System.Array.ConvertAll(eye.Split(','), v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
             AddChild(new Camera3D { Fov = 55f, Current = true, Position = new Vector3(e[0], e[1], e[2]), RotationDegrees = new Vector3(e[4], e[3], 0f) });
         }
+        Mirror();
         AddChild(new NightWatch { Player = _player });
         if (Shot.Args.ContainsKey("top")) // for checking: top=<z> looks straight down on the lane there, from under the awnings (a map: up the lane to the right)
             AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 3.4f, Current = true, Position = new Vector3(Width / 2f, 1.95f, Shot.Number("top", 3f)), Basis = new Basis(Vector3.Back, Vector3.Right, Vector3.Up) });
@@ -286,6 +287,7 @@ public partial class Alley : Node3D
     private void Ground()
     {
         var road = Paper(new Color(0.36f, 0.37f, 0.47f), crease: 0.9f, crumple: 0.035f);
+        _road = road;
         road.SetShaderParameter("sheets", 1.7f);
         road.SetShaderParameter("puddles", 1f);
         // Strips of yellow paper along the lane, 40 cm off the kerb.

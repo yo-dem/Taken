@@ -18,6 +18,7 @@ uniform float torn = 0.0;          // 0..1
 uniform float sheets = 0.0;        // the ground: metres a sheet
 uniform float puddles = 0.0;
 uniform vec3 puddle_colour : source_color = vec3(0.21, 0.21, 0.23);
+uniform sampler2D cat_mirror : filter_linear, repeat_disable, hint_default_transparent; // the cat seen from under the ground (Alley.Mirror.cs)
 uniform vec4 stripe = vec4(0.0);   // strips of paper glued along z: at x, half as wide, from z to z
 uniform vec3 stripe_colour : source_color = vec3(0.86, 0.68, 0.3);
 instance uniform vec3 extent = vec3(0.0); // half the box's size, for its cut edges (0: not a box)
@@ -52,6 +53,7 @@ void fragment() {
 	vec2 tilt = (vec2(g1, g2) - 0.5) * 0.12;
 	vec3 c = colour;
 	float rough = 0.9;
+	vec4 cat = vec4(0.0); // its reflection
 
 	// The facets a creased sheet falls into: each leans its own way, a fine pale line between them.
 	if (crease > 0.0) {
@@ -135,6 +137,12 @@ void fragment() {
 		shade = mix(shade, 1.0, on);
 		rough = mix(rough, 0.04, on);
 		tilt *= 1.0 - on;
+		if (on > 0.0) {
+			// The cat in it, a little wavy; more the lower one looks, as water does.
+			vec2 at = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + (vec2(b, fray) - 0.5) * 0.006;
+			float low = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
+			cat = texture(cat_mirror, at) * on * mix(0.45, 0.85, low);
+		}
 	}
 
 	if (edge > 0.0 && extent.x > 0.0) {
@@ -146,9 +154,10 @@ void fragment() {
 		c = mix(c, core, cut * 0.5 * edge);
 	}
 
-	ALBEDO = c * max(shade, 0.05);
+	ALBEDO = c * max(shade, 0.05) * (1.0 - cat.a);
+	EMISSION = cat.rgb;
 	ROUGHNESS = rough;
-	SPECULAR = mix(0.5, 0.2, smoothstep(0.1, 0.8, rough));
+	SPECULAR = mix(0.5, 0.2, smoothstep(0.1, 0.8, rough)) * (1.0 - cat.a);
 	vec3 wn = normalize(world_normal + across * tilt.x + up * tilt.y);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 }
