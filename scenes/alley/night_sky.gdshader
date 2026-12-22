@@ -22,14 +22,25 @@ void sky() {
 	if (!AT_CUBEMAP_PASS) {
 		float high = smoothstep(0.04, 0.3, d.y);
 
-		// Stars: few (the city's light hides most), twinkling.
+		// Stars: few (the city's light hides most). Nearly half shine still; the others tremble, each
+		// by its own amount and at its own pace (numbers of its own: h is nearly the same for all of them).
 		vec3 p = d * 260.0;
 		vec3 cell = floor(p);
 		float h = hash13(cell);
 		if (h > 0.993) {
+			float kind = hash13(cell + 17.3), pace = hash13(cell + 41.9), phase = hash13(cell + 73.1) * TAU;
+			float bright = hash13(cell + 101.7), hue = hash13(cell + 139.3);
 			float r = length(fract(p) - 0.5);
-			float twinkle = 0.65 + 0.35 * sin(TIME * (1.3 + h * 4.0) + h * 61.0);
-			c += vec3(0.85, 0.9, 1.0) * smoothstep(0.42, 0.0, r) * twinkle * high * (0.35 + 0.65 * fract(h * 97.0));
+			float twinkle = 1.0;
+			if (kind > 0.45) {
+				float deep = mix(0.2, 0.9, pow((kind - 0.45) / 0.55, 1.5)); // most a little, a few a lot
+				float w = mix(0.7, 7.0, pace * pace);
+				// Two waves out of step, so it never beats evenly.
+				float wave = 0.6 * sin(TIME * w + phase) + 0.4 * sin(TIME * w * 1.73 + phase * 2.3);
+				twinkle = 1.0 - deep * (0.5 + 0.5 * wave);
+			}
+			vec3 tint = mix(vec3(0.72, 0.83, 1.0), vec3(1.0, 0.88, 0.74), smoothstep(0.55, 1.0, hue));
+			c += tint * smoothstep(0.42, 0.0, r) * twinkle * high * (0.25 + 0.85 * bright * bright);
 		}
 
 		// The moon, thin: a bright disk less a disk a little aside; a faint halo.

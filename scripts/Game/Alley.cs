@@ -45,6 +45,8 @@ public partial class Alley : Node3D
         Strings();
         Signs();
         Props();
+        Mist();
+        Drains();
 
         // What the wet ground gives back: the lane seen once from its middle, kept.
         AddChild(new ReflectionProbe
@@ -55,6 +57,7 @@ public partial class Alley : Node3D
             BoxProjection = true,
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
             Intensity = 0.5f,
+            CullMask = 0xFFFFF & ~(1u << 18), // but not the steam
         });
 
         _player = new CatController { Name = "Player", Position = new Vector3(1.8f, 0f, 2.5f) };
@@ -309,6 +312,107 @@ public partial class Alley : Node3D
         Crate(new Vector3(0.1f, 0.06f, 9.5f), new Vector3(0.5f, 0.5f, 0.5f));
         Carton(new Vector3(0.12f, 0.56f, 9.6f), new Vector3(0.45f, 0.36f, 0.42f));
         Bags(new Vector3(0.2f, 0.06f, 16f), new Vector3(0.4f, 0.28f, 0.5f));
+    }
+
+    /// <summary>Mist lying low along the walls, thin where one walks (scenes/alley/mist.gdshader; mist= how much).</summary>
+    private void Mist()
+    {
+        float amount = Shot.Number("mist", 1f);
+        if (amount <= 0f) return;
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/mist.gdshader") };
+        material.SetShaderParameter("noise", Night.Noise);
+        material.SetShaderParameter("amount", amount);
+        material.SetShaderParameter("lane", new Vector4(0f, Width, -0.5f, Length + Street));
+        material.SetShaderParameter("mouth", Length);
+        const float High = 1.4f;
+        AddChild(new FogVolume
+        {
+            Name = "Mist",
+            Shape = RenderingServer.FogVolumeShape.Box,
+            Size = new Vector3(Width + 5f, High, Length + Street + 0.5f),
+            Position = new Vector3(Width / 2f, High / 2f - 0.05f, (Length + Street - 0.5f) / 2f),
+            Material = material,
+        });
+    }
+
+    /// <summary>The lane's drains: gratings at the foot of the kerb, a round cover in the middle, steam rising from them.</summary>
+    private void Drains()
+    {
+        Grating(4.1f, 0.6f);
+        Grating(10.2f, 0.9f);
+        Grating(16.4f, 0.7f);
+        Manhole(new Vector3(1.95f, 0f, 8.7f), 0.29f, 1f);
+    }
+
+    /// <summary>A grating by the kerb: a dark pit under iron bars in a frame, and the mouth in the kerb over it.</summary>
+    private void Grating(float z, float steam)
+    {
+        var iron = new StandardMaterial3D { AlbedoColor = new Color(0.17f, 0.165f, 0.165f), Roughness = 0.5f, MetallicSpecular = 0.7f };
+        var pit = Plain(new Color(0.008f, 0.008f, 0.01f));
+        const float X = 0.802f, Wide = 0.28f, Long = 0.46f, Rim = 0.025f, High = 0.007f;
+        Box(new Vector3(X, 0f, z - Long / 2f), new Vector3(Wide, 0.002f, Long), pit, false);
+        foreach (float x in new[] { X, X + Wide - Rim })
+            Box(new Vector3(x, 0f, z - Long / 2f), new Vector3(Rim, High, Long), iron, false);
+        foreach (float end in new[] { z - Long / 2f, z + Long / 2f - Rim })
+            Box(new Vector3(X, 0f, end), new Vector3(Wide, High, Rim), iron, false);
+        const int Bars = 8;
+        float step = (Long - 2f * Rim) / Bars;
+        for (int i = 1; i < Bars; i++)
+            Box(new Vector3(X + Rim, 0f, z - Long / 2f + Rim + i * step - 0.009f), new Vector3(Wide - 2f * Rim, High - 0.001f, 0.018f), iron, false);
+        Box(new Vector3(0.7f, 0.012f, z - 0.18f), new Vector3(0.103f, 0.034f, 0.36f), pit, false); // the mouth in the kerb
+        Steam(new Vector3(X + Wide / 2f, 0.005f, z), 0.13f, steam);
+    }
+
+    /// <summary>A round iron cover: a rim, a plate with raised bars across it, small holes the steam comes out of.</summary>
+    private void Manhole(Vector3 at, float r, float steam)
+    {
+        var iron = new StandardMaterial3D { AlbedoColor = new Color(0.17f, 0.165f, 0.165f), Roughness = 0.5f, MetallicSpecular = 0.7f };
+        var worn = new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.24f, 0.235f), Roughness = 0.4f, MetallicSpecular = 0.7f };
+        var pit = Plain(new Color(0.008f, 0.008f, 0.01f));
+        void Disk(float radius, float high, Material material, Vector3 off, int sides) => AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = high, RadialSegments = sides, Rings = 1 },
+            MaterialOverride = material,
+            Position = at + off + Vector3.Up * high / 2f,
+        });
+        Disk(r, 0.003f, worn, Vector3.Zero, 20);
+        Disk(r - 0.022f, 0.0045f, pit, Vector3.Zero, 20);
+        Disk(r - 0.032f, 0.006f, iron, Vector3.Zero, 20);
+        // Short raised bars, row by row, turned one way and the other: the tread.
+        for (int i = -3; i <= 3; i++)
+            for (int k = -3; k <= 3; k++)
+            {
+                var off = new Vector3(i * 0.064f, 0f, k * 0.064f);
+                if (off.Length() > r - 0.065f) continue;
+                if ((Mathf.Abs(i) == 2 && k == 0) || (Mathf.Abs(k) == 2 && i == 0)) { Disk(0.015f, 0.0065f, pit, off, 8); continue; }
+                bool across = (i + k) % 2 == 0;
+                Box(at + off + new Vector3(across ? -0.022f : -0.006f, 0.005f, across ? -0.006f : -0.022f), new Vector3(across ? 0.044f : 0.012f, 0.004f, across ? 0.012f : 0.044f), worn, false);
+            }
+        Steam(at + Vector3.Up * 0.005f, r * 0.75f, steam);
+    }
+
+    /// <summary>Steam rising from a point (scenes/alley/steam.gdshader); steam= how much.</summary>
+    private void Steam(Vector3 at, float mouth, float amount)
+    {
+        amount *= Shot.Number("steam", 1f);
+        if (amount <= 0f) return;
+        var size = new Vector2(1.1f, 1.1f + 0.5f * amount);
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/steam.gdshader") };
+        material.SetShaderParameter("noise", Night.Noise);
+        material.SetShaderParameter("size", size);
+        material.SetShaderParameter("mouth", mouth);
+        material.SetShaderParameter("amount", amount);
+        material.SetShaderParameter("seed", at.Z * 0.37f);
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = size, CenterOffset = new Vector3(0f, size.Y / 2f, 0f) },
+            MaterialOverride = material,
+            Position = at,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CustomAabb = new Aabb(new Vector3(-size.X / 2f, 0f, -size.X / 2f), new Vector3(size.X, size.Y, size.X)),
+            // Not in what the wet ground gives back: that is seen once and kept.
+            Layers = 1u << 18,
+        });
     }
 
     /// <summary>A wooden crate: corner posts, slats round it with gaps, dark inside; boards across its top.</summary>
