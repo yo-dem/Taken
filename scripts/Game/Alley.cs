@@ -119,6 +119,31 @@ public partial class Alley : Node3D
                 return new Vector2(to.Dot(forward.Cross(Vector3.Up)), to.Dot(forward)).Normalized();
             }
         }
+        if (drive == "ram")
+        {
+            // Run after run at whatever stands along the lane, from its middle, each a little further round; letgo=1
+            // lets go of the controls near it, then=<degrees> pushes that much aside after a while. pawlog=1 tells how fast it goes and how fast its legs do.
+            const float Each = 3.5f;
+            int from = (int)Shot.Number("ramfrom", 0f), shown = -1;
+            _player.Driver = t =>
+            {
+                int n = from + (int)(t / Each);
+                var way = Vector3.Back.Rotated(Vector3.Up, Mathf.DegToRad(n * 47f));
+                if (n != shown)
+                {
+                    shown = n;
+                    _player.Position = new Vector3(1.4f, 0.002f, 1.5f + n * 1.37f % 16f);
+                    _player.Rotation = new Vector3(0f, n * Mathf.DegToRad(47f), 0f);
+                    _player.Velocity = Vector3.Zero;
+                    GD.Print($"RAM {n} z={_player.Position.Z:0.00} way={n * 47 % 360}");
+                }
+                float into = t % Each;
+                if (into > 2.4f) way = way.Rotated(Vector3.Up, Mathf.DegToRad(Shot.Number("then", 0f)));
+                return into < 0.4f || (Shot.Args.ContainsKey("letgo") && into > 1.3f) ? (Vector2.Zero, 0, false) : (new Vector2(-way.X, way.Z), 3, false);
+            };
+            _player.View = null;
+        }
+        if (Shot.Args.ContainsKey("pawlog")) AddChild(new PawLog(_player));
         if (drive == "bin")
         {
             // Up onto the crate by the bin, onto the bin, along it and down off its end, in the run.
