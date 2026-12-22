@@ -29,30 +29,33 @@ public partial class Alley : Node3D
         var environment = Night.Environment();
         environment.BackgroundMode = Godot.Environment.BGMode.Sky;
         environment.Sky = Night.Sky();
-        var sky = (ShaderMaterial)environment.Sky.SkyMaterial; // bluer than over a city
-        sky.SetShaderParameter("zenith", new Color(0.13f, 0.16f, 0.34f));
-        sky.SetShaderParameter("city", new Color(0.4f, 0.4f, 0.64f));
-        sky.SetShaderParameter("cloud_lit", new Color(0.44f, 0.45f, 0.66f));
-        // Drier air than a city's, and more of the sky's light: paper is pale.
-        environment.AmbientLightColor = new Color(0.46f, 0.5f, 0.78f);
-        environment.AmbientLightEnergy = 0.8f;
-        environment.AdjustmentSaturation = Shot.Number("sat", 0.45f); // muted, as gouache on card; the comma and full stop keys try others
+        // A clear dusk: the sun is down, the sky still pale, peach low where the lane opens and lilac overhead.
+        var sky = (ShaderMaterial)environment.Sky.SkyMaterial;
+        sky.SetShaderParameter("zenith", new Color(0.62f, 0.6f, 0.76f));
+        sky.SetShaderParameter("city", new Color(0.98f, 0.79f, 0.68f));
+        sky.SetShaderParameter("cloud_lit", new Color(1f, 0.82f, 0.74f));
+        sky.SetShaderParameter("stars", 0.3f);
+        // The light is the sky's, soft and from everywhere: paper is pale.
+        environment.AmbientLightColor = new Color(0.84f, 0.79f, 0.84f);
+        environment.AmbientLightEnergy = Shot.Number("ambient", 0.95f);
+        environment.TonemapExposure = Shot.Number("exposure", 1.2f);
+        environment.AdjustmentSaturation = Shot.Number("sat", 0.8f); // a little muted, as gouache on card; the comma and full stop keys try others
         _environment = environment;
         environment.AdjustmentContrast = 1f;
         environment.FogDensity = 0.022f;
-        environment.FogLightColor = new Color(0.1f, 0.12f, 0.27f);
-        environment.VolumetricFogDensity = 0.015f;
+        environment.FogLightColor = new Color(0.72f, 0.64f, 0.72f);
+        environment.VolumetricFogDensity = 0.01f;
         AddChild(new WorldEnvironment { Environment = environment });
         AddChild(new DirectionalLight3D
         {
-            Name = "Moon",
-            RotationDegrees = new Vector3(-58f, 155f, 0f),
-            LightColor = new Color(0.45f, 0.55f, 0.85f),
-            LightEnergy = 0.55f,
+            Name = "Afterglow", // from the bright side of the sky, over the lane's mouth
+            RotationDegrees = new Vector3(-36f, 14f, 0f),
+            LightColor = new Color(1f, 0.8f, 0.68f),
+            LightEnergy = Shot.Number("sun", 0.9f),
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
             DirectionalShadowMaxDistance = 26f,
-            ShadowBlur = 1.5f,
+            ShadowBlur = 0.6f,
         });
 
         Ground();
@@ -66,6 +69,8 @@ public partial class Alley : Node3D
         Above();
         Mist();
         Drains();
+        // Just lit, while it is still light: the lamps are paler than by night.
+        foreach (var child in GetChildren()) if (child is OmniLight3D lamp) lamp.LightEnergy *= 0.5f;
 
         // What the wet ground gives back: the lane seen once from its middle, kept.
         AddChild(new ReflectionProbe
@@ -75,7 +80,7 @@ public partial class Alley : Node3D
             Size = new Vector3(Width + 2f, 8f, Length + Street + 4f),
             BoxProjection = true,
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
-            Intensity = 0.5f,
+            Intensity = 1f,
             CullMask = 0xFFFFF & ~(1u << 18), // but not the steam
         });
 
@@ -111,6 +116,8 @@ public partial class Alley : Node3D
             Visible = !Shot.Args.ContainsKey("drive"),
         };
         hint.AddThemeFontSizeOverride("font_size", 14);
+        hint.AddThemeColorOverride("font_outline_color", new Color(0.2f, 0.18f, 0.25f)); // read against a pale sky too
+        hint.AddThemeConstantOverride("outline_size", 4);
         hud.AddChild(hint);
         AddChild(hud);
 
@@ -285,14 +292,15 @@ public partial class Alley : Node3D
     /// </summary>
     private void Ground()
     {
-        var road = Paper(new Color(0.36f, 0.37f, 0.47f), crease: 0.9f, crumple: 0.035f);
+        var road = Paper(new Color(0.5f, 0.48f, 0.52f), crease: 0.9f, crumple: 0.035f);
         road.SetShaderParameter("sheets", 1.7f);
         road.SetShaderParameter("puddles", 1f);
+        road.SetShaderParameter("puddle_colour", new Color(0.66f, 0.62f, 0.72f)); // the pale sky in them
         // Strips of yellow paper along the lane, 40 cm off the kerb.
         road.SetShaderParameter("stripe", new Vector4(1.25f, 0.04f, 0.6f, Length));
         Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), road);
         const float Kerb = 0.06f;
-        var slabs = Paper(new Color(0.5f, 0.48f, 0.55f), crease: 0f);
+        var slabs = Paper(new Color(0.6f, 0.57f, 0.6f), crease: 0f);
         slabs.SetShaderParameter("sheets", 0.6f);
         Box(new Vector3(-0.3f, 0f, 1f), new Vector3(0.98f, Kerb, Length - 1f), slabs); // under the walls too, set back or not: no gap at their foot
         var stone = Paper(new Color(0.68f, 0.64f, 0.64f), crease: 0f);

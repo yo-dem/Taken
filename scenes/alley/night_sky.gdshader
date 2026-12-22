@@ -7,6 +7,7 @@ shader_type sky;
 uniform vec3 zenith : source_color = vec3(0.012, 0.016, 0.045);
 uniform vec3 city : source_color = vec3(0.2, 0.11, 0.24);    // the glow low down
 uniform vec3 cloud_lit : source_color = vec3(0.26, 0.17, 0.3); // clouds' undersides, in the city's light
+uniform float stars = 1.0;       // how much they show (little, at dusk)
 uniform vec3 moon_dir = vec3(0.35, 0.72, 0.6);
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 
@@ -40,7 +41,7 @@ void sky() {
 				twinkle = 1.0 - deep * (0.5 + 0.5 * wave);
 			}
 			vec3 tint = mix(vec3(0.72, 0.83, 1.0), vec3(1.0, 0.88, 0.74), smoothstep(0.55, 1.0, hue));
-			c += tint * smoothstep(0.42, 0.0, r) * twinkle * high * (0.25 + 0.85 * bright * bright);
+			c += tint * smoothstep(0.42, 0.0, r) * twinkle * high * stars * (0.25 + 0.85 * bright * bright);
 		}
 
 		// The moon, thin: a bright disk less a disk a little aside; a faint halo.
