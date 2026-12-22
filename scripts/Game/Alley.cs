@@ -36,7 +36,8 @@ public partial class Alley : Node3D
         // Drier air than a city's, and more of the sky's light: paper is pale.
         environment.AmbientLightColor = new Color(0.46f, 0.5f, 0.78f);
         environment.AmbientLightEnergy = 0.8f;
-        environment.AdjustmentSaturation = 1f;
+        environment.AdjustmentSaturation = Shot.Number("sat", 0.45f); // muted, as gouache on card; the comma and full stop keys try others
+        _environment = environment;
         environment.AdjustmentContrast = 1f;
         environment.FogDensity = 0.022f;
         environment.FogLightColor = new Color(0.1f, 0.12f, 0.27f);
@@ -227,9 +228,31 @@ public partial class Alley : Node3D
 
     private float _logT;
 
+    private Godot.Environment _environment = null!;
+    private Label? _saturation;
+    private float _saturationShown;
+
+    /// <summary>To try how strong the colours are while playing: comma less, full stop more; the number shows a moment.</summary>
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, PhysicalKeycode: Godot.Key.Comma or Godot.Key.Period } key) return;
+        float now = _environment.AdjustmentSaturation + (key.PhysicalKeycode == Godot.Key.Comma ? -0.05f : 0.05f);
+        _environment.AdjustmentSaturation = Mathf.Clamp(Mathf.Snapped(now, 0.05f), 0f, 1.5f);
+        if (_saturation is null)
+        {
+            var layer = new CanvasLayer();
+            _saturation = new Label { Position = new Vector2(16f, 90f) };
+            layer.AddChild(_saturation);
+            AddChild(layer);
+        }
+        _saturation.Text = $"Saturazione {_environment.AdjustmentSaturation * 100f:0}%";
+        _saturationShown = 2.5f;
+    }
+
     public override void _Process(double delta)
     {
         // For checking: poslog=1 prints where the cat is, how high, how fast.
+        if (_saturation is not null) _saturation.Visible = (_saturationShown -= (float)delta) > 0f;
         Sway();
         OpenUp((float)delta);
         _logT += (float)delta;
