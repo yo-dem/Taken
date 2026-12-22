@@ -248,6 +248,19 @@ public partial class NightWatch : Node
             LightSpecular = 0.2f,
         });
 
+        // And a cooler one from behind and above: seen from its back, as it mostly is, a dark coat still shows its colour.
+        Player.AddChild(new OmniLight3D
+        {
+            Name = "CatBackLight",
+            Position = new Vector3(0f, 0.42f, -0.45f),
+            LightColor = new Color(0.8f, 0.88f, 1f),
+            LightEnergy = Shot.Number("catback", 0.35f),
+            OmniRange = 1.3f,
+            OmniAttenuation = 0.8f,
+            LightCullMask = Night.CatLayer,
+            LightSpecular = 0.2f,
+        });
+
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         var hud = new CanvasLayer();
         _gpu = new Label { Position = new Vector2(16f, 64f), Modulate = new Color(0.6f, 0.6f, 0.6f) };

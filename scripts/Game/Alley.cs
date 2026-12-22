@@ -84,6 +84,11 @@ public partial class Alley : Node3D
             _player.Position = new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0.1f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture));
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
         AddChild(_player);
+        if (Shot.Args.TryGetValue("coat", out var coat)) // coat=r,g,b tries another colour of fur (0..1)
+        {
+            var c = System.Array.ConvertAll(coat.Split(','), v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
+            (_player.Cat.Face["furColorR"], _player.Cat.Face["furColorG"], _player.Cat.Face["furColorB"]) = (c[0], c[1], c[2]);
+        }
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
         AddChild(_view);
         _view.Ignore(_player);
