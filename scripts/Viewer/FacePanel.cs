@@ -36,7 +36,7 @@ public partial class FacePanel : PanelContainer
 
         _list = list;
         _scroll = scroll;
-        list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento", 12));
+        list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento, M naso e bocca, F pelo", 12));
         _group = "trot";
         Section(list, "Trotto  (lo mostra mentre trotta)", s => s.Trot);
         Add(Reset("Valori iniziali del trotto", s => s.Trot));
@@ -61,13 +61,20 @@ public partial class FacePanel : PanelContainer
         _group = Turning;
         Section(list, "Giravolta  (G: si gira, di corsa prima rallenta; si ripete finché regoli)", s => s.About);
         Add(Reset("Valori iniziali della giravolta", s => s.About));
+        _group = Fur;
+        Section(list, "Pelo  (F: solo questi; prova, sul ramo prova-pelo)", s => s.Fur);
+        Add(Reset("Valori iniziali del pelo", s => s.Fur));
+        _group = Muzzle;
+        Section(list, "Naso e bocca  (M: solo questi)", s => s.Muzzle);
+        Add(Reset("Valori iniziali di naso e bocca", s => s.Muzzle));
         _group = "face";
-        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About);
+        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur && !s.Muzzle);
         Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
-        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About));
+        Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur));
         _group = "";
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
         Refresh();
+        Only(StartOnly);
     }
 
     /// <summary>Called when a slider of the sitting pose moves, for the viewer to show that pose.</summary>
@@ -99,6 +106,13 @@ public partial class FacePanel : PanelContainer
 
     /// <summary>The group of the curled-up pose's sliders, for <see cref="Only"/>.</summary>
     public const string Curled = "curl";
+    public const string Fur = "fur";
+
+    /// <summary>The group of the nose and the mouth's shade, for <see cref="Only"/>.</summary>
+    public const string Muzzle = "muzzle";
+
+    /// <summary>The group shown alone when the panel opens (null: all).</summary>
+    public string? StartOnly;
 
     /// <summary>The group of the jump onto blocks, for <see cref="Only"/>.</summary>
     public const string Jumping = "jump";
@@ -109,6 +123,7 @@ public partial class FacePanel : PanelContainer
     private VBoxContainer _list = null!;
     private ScrollContainer _scroll = null!;
     private string _group = "";
+    private readonly System.Collections.Generic.List<(ColorPickerButton Picker, string Stem)> _pickers = [];
     private readonly System.Collections.Generic.List<(string Group, Control Item)> _items = [];
 
     /// <summary>Adds a control of the section being built, remembering its group.</summary>
@@ -132,6 +147,24 @@ public partial class FacePanel : PanelContainer
         foreach (var setting in Face.Settings)
         {
             if (!belongs(setting)) continue;
+            if (setting.Colour)
+            {
+                // Three settings (…R, …G, …B), one colour picker.
+                if (!setting.Key.EndsWith('R')) continue;
+                string stem = setting.Key[..^1];
+                var picker = new ColorPickerButton { Text = setting.Label, FocusMode = FocusModeEnum.None, EditAlpha = false, CustomMinimumSize = new Vector2(0f, 26f) };
+                picker.ColorChanged += colour =>
+                {
+                    if (_loading) return;
+                    (_cat.Face[stem + "R"], _cat.Face[stem + "G"], _cat.Face[stem + "B"]) = (colour.R, colour.G, colour.B);
+                    _cat.Face.Save();
+                    if (!setting.Fur) _cat.RebuildHead(); // drawn into the head (the nose)
+                };
+                Add(Text(setting.Label, 13));
+                Add(picker);
+                _pickers.Add((picker, stem));
+                continue;
+            }
             var label = Text("", 13);
             var slider = new HSlider
             {
@@ -156,6 +189,7 @@ public partial class FacePanel : PanelContainer
                 else if (setting.Leap) LeapEdited?.Invoke();
                 else if (setting.Jump) JumpEdited?.Invoke();
                 else if (setting.About) AboutEdited?.Invoke();
+                else if (setting.Fur) { if (setting.Whisker) _cat.RebuildHead(); } // the rest it reads every frame
                 else if (setting.Body)
                 {
                     _cat.RequestBody(preview: true); // coarse, at once, in the background
@@ -212,6 +246,8 @@ public partial class FacePanel : PanelContainer
             slider.Value = _cat.Face[setting.Key];
             slider.EmitSignal(Godot.Range.SignalName.ValueChanged, slider.Value);
         }
+        foreach (var (picker, stem) in _pickers)
+            picker.Color = new Color(_cat.Face[stem + "R"], _cat.Face[stem + "G"], _cat.Face[stem + "B"]);
         _loading = false;
     }
 

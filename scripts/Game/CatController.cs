@@ -52,7 +52,7 @@ public partial class CatController : CharacterBody3D
             Position = new Vector3(0f, 0.046f, 0.01f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
         });
-        FloorSnapLength = 0.05f;
+        FloorSnapLength = 0.09f; // down a small step (a kerb) it stays on its feet, never falling
         FloorMaxAngle = Mathf.DegToRad(40f);
     }
 
@@ -172,7 +172,9 @@ public partial class CatController : CharacterBody3D
         float? edgeAt = IsOnFloor() ? EdgeAhead(EdgeStop + Stopping(0.9f) + 0.12f) : null;
         bool edge = edgeAt is not null;
         // Space going at an edge, even slowing for it already: on, and down in its stride, never stopping.
-        if (edge && toward && leap && Cat.Speed > 0.05f) _runOff = true;
+        // A low step down (a terrace) needs no Space: down it goes, as it comes to it.
+        bool lowDown = edge && Drop(edgeAt!.Value + 0.03f) is { } fall0 && fall0 >= -LowStep;
+        if (edge && toward && (leap || lowDown) && Cat.Speed > 0.05f) _runOff = true;
         if (!toward || still) _runOff = false;
         if (_runOff)
         {
@@ -199,6 +201,13 @@ public partial class CatController : CharacterBody3D
         // where it would jump from, never running into it. (Space there jumps up, if it can.)
         float? wall = toward && !leap && _runUp <= 0f ? WallAhead(facing) : null;
         float stopAt = Cat.Face["jumpTakeoff"] * PaperMesh.Cm;
+        // A low step up (a terrace) ahead: no slowing for it; near enough, up it goes, as with Space.
+        if (wall is { } low && StepAhead(facing) is { } rise && rise <= LowStep)
+        {
+            wall = null;
+            // (Lower than a small step, a kerb, it is not jumped at all: walked up, below.)
+            if (rise >= SmallStep && low <= stopAt + Cat.Speed * 0.25f && IsOnFloor() && TryUp(facing)) return;
+        }
         // Once it has begun to slow for it, it goes on slowing (never speeding up again as it slows),
         // until it turns away.
         if (wall is { } w && w - stopAt < Stopping(Cat.Speed)) _braking = true;
@@ -261,7 +270,31 @@ public partial class CatController : CharacterBody3D
         if (wall is { } near && near <= stopAt) ahead = Vector3.Zero;      // nor into a wall
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
+        if (IsOnFloor()) StepOnto(ahead, dt);
         MoveAndSlide();
+    }
+
+    /// <summary>A step lower than this (a kerb) is walked up, not jumped: no gathering, no pause.</summary>
+    private const float SmallStep = 0.08f;
+
+    /// <summary>
+    /// Going at a small step (a kerb): as its body reaches it, it is lifted onto it, and goes on (a
+    /// body sliding on the floor would stop dead against its face).
+    /// </summary>
+    private void StepOnto(Vector3 ahead, float dt)
+    {
+        float speed = ahead.Length();
+        if (speed < 0.01f) return;
+        var way = ahead / speed;
+        var from = GlobalPosition + Vector3.Up * 0.012f;
+        var hit = Ray(from, from + way * (0.12f + speed * dt));
+        if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-way) < 0.25f) return; // going at it, or slanting on
+        if (((Vector3)hit["normal"]).Y > 0.3f) return; // a slope: walked up as it is
+        var over = (Vector3)hit["position"] + way * 0.03f;
+        var top = Ray(over + Vector3.Up * (SmallStep + 0.02f), new Vector3(over.X, GlobalPosition.Y, over.Z));
+        if (top.Count == 0) return;
+        float rise = ((Vector3)top["position"]).Y - GlobalPosition.Y;
+        if (rise > 0.004f && rise < SmallStep) GlobalPosition += Vector3.Up * (rise + 0.002f);
     }
 
     // ----- Jumping up and down -----
@@ -290,6 +323,20 @@ public partial class CatController : CharacterBody3D
 
     /// <summary>The highest it jumps up onto (metres): half a block. And the furthest it jumps down.</summary>
     private const float HighestUp = 0.56f, DeepestDown = 2.2f;
+
+    /// <summary>A step no higher (nor deeper) than this, a terrace, is taken going on, with no Space and no stop.</summary>
+    private const float LowStep = 0.2f;
+
+    /// <summary>How high the top of what stands ahead is, just past its face (metres); none if nothing is within reach.</summary>
+    private float? StepAhead(Vector3 facing)
+    {
+        var from = GlobalPosition + Vector3.Up * 0.04f;
+        var hit = Ray(from, from + facing * 1.0f);
+        if (hit.Count == 0) return null;
+        var over = (Vector3)hit["position"] + facing * 0.06f;
+        var top = Ray(over + Vector3.Up * (HighestUp + 0.3f), new Vector3(over.X, GlobalPosition.Y, over.Z));
+        return top.Count == 0 ? null : ((Vector3)top["position"]).Y - GlobalPosition.Y;
+    }
 
 
     private static Vector3 Flat(Vector3 v) => new Vector3(v.X, 0f, v.Z).Normalized();
@@ -478,7 +525,7 @@ public partial class CatController : CharacterBody3D
         foreach (var corner in new[] { new Vector3(-half, 0f, ahead), new Vector3(half, 0f, ahead), new Vector3(-half, 0f, -behind), new Vector3(half, 0f, -behind) })
         {
             var p = at + basis * corner;
-            if (Ray(p + Vector3.Up * 0.02f, p + Vector3.Down * 0.04f).Count == 0) return false;
+            if (Ray(p + Vector3.Up * 0.02f, p + Vector3.Down * (SmallStep + 0.01f)).Count == 0) return false; // a small step down (a kerb) still holds it
         }
         return true;
     }

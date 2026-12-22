@@ -131,7 +131,7 @@ public partial class CatViewer : Node3D
         };
         _label.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(_label);
-        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(_panel = new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap, JumpEdited = EditJump, AboutEdited = EditAbout });
+        if (!Shot.Args.ContainsKey("shot") || Shot.Args.ContainsKey("panel")) hud.AddChild(_panel = new FacePanel(_cat) { Name = "FacePanel", PoseEdited = EditSitting, CurlEdited = EditCurled, TrotEdited = EditTrot, RunEdited = EditRun, LickEdited = EditLick, LeapEdited = EditLeap, JumpEdited = EditJump, AboutEdited = EditAbout, StartOnly = FacePanel.Muzzle });
         AddChild(hud);
         AddChild(new Shot { Name = "Shot", Moment = at => (_cat.HoldPhase, _cat.HoldGesture) = (at, at) });
         if (Shot.Args.ContainsKey("phase")) _cat.HoldPhase = Shot.Number("phase", 0f);
@@ -184,6 +184,13 @@ public partial class CatViewer : Node3D
                 _camera.Place();
                 return;
             }
+            if (key.Keycode == Key.M)
+            {
+                // M: only the nose's and the mouth's sliders (as at the start).
+                _panel?.Only(FacePanel.Muzzle);
+                if (_panel is not null) _panel.Visible = true;
+                return;
+            }
             if (key.Keycode == Key.P)
             {
                 _floor.Visible = !_floor.Visible;
@@ -211,6 +218,13 @@ public partial class CatViewer : Node3D
                 // G: an about-turn on the spot; running or trotting, it skids first.
                 TurnAbout();
                 _panel?.Only(FacePanel.Turning);
+                if (_panel is not null) _panel.Visible = true;
+                return;
+            }
+            if (key.Keycode == Key.F)
+            {
+                // F: only the fur's sliders.
+                _panel?.Only(FacePanel.Fur);
                 if (_panel is not null) _panel.Visible = true;
                 return;
             }
