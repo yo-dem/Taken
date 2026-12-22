@@ -1,7 +1,7 @@
 // Coloured paper and card, for a world cut out and glued by hand. Laid on in world space (each face
 // takes the plane it faces most): fibres, broad shallow facets where the sheet was creased, a pale
 // core showing along the cut edges of boxes. Walls can have bricks of paper stuck on and places torn
-// open to the corrugated card beneath; the ground is made of sheets, with puddles of glossy paper.
+// open to the corrugated card beneath; the ground is made of sheets, with puddles of water.
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
@@ -17,7 +17,7 @@ uniform float bricks = 0.0;        // how many of the bricks are there (0..1)
 uniform float torn = 0.0;          // 0..1
 uniform float sheets = 0.0;        // the ground: metres a sheet
 uniform float puddles = 0.0;
-uniform vec3 puddle_colour : source_color = vec3(0.16, 0.26, 0.46);
+uniform vec3 puddle_colour : source_color = vec3(0.21, 0.21, 0.23);
 uniform vec4 stripe = vec4(0.0);   // strips of paper glued along z: at x, half as wide, from z to z
 uniform vec3 stripe_colour : source_color = vec3(0.86, 0.68, 0.3);
 instance uniform vec3 extent = vec3(0.0); // half the box's size, for its cut edges (0: not a box)
@@ -126,14 +126,15 @@ void fragment() {
 	}
 
 	if (puddles > 0.0 && ground) {
-		// Puddles: glossy blue paper, cut out in smooth shapes, a pale edge and a ring inside.
-		float p = n(uv / 17.0 + vec2(0.2, 0.6)) - (0.93 - 0.25 * puddles);
-		float on = smoothstep(0.0, 0.003, p);
-		shade *= 1.0 - 0.4 * (1.0 - on) * smoothstep(-0.02, 0.0, p);
-		vec3 water = mix(puddle_colour, puddle_colour * 1.35, smoothstep(0.05, 0.053, p));
-		c = mix(c, mix(core, water, smoothstep(0.006, 0.01, p)), on);
-		rough = mix(rough, 0.16, on);
-		tilt *= 1.0 - on * 0.85;
+		// Puddles: real water, as in scenes/alley/rough.gdshader (the same shapes): dark, flat, a mirror.
+		float b = n(uv / 4.0) * 0.65 + n(uv / 1.08 + vec2(0.5)) * 0.35;
+		float fray = texture(grain_noise, uv / 2.97 + vec2(0.37, 0.71)).r;
+		float p = n(uv / 8.0 + vec2(0.2, 0.6)) * 0.75 + b * 0.25 + (fray - 0.5) * 0.025;
+		float on = smoothstep(0.672, 0.702, p);
+		c = mix(c, puddle_colour * 0.5, on);
+		shade = mix(shade, 1.0, on);
+		rough = mix(rough, 0.04, on);
+		tilt *= 1.0 - on;
 	}
 
 	if (edge > 0.0 && extent.x > 0.0) {
@@ -147,7 +148,7 @@ void fragment() {
 
 	ALBEDO = c * max(shade, 0.05);
 	ROUGHNESS = rough;
-	SPECULAR = mix(0.2, 0.6, 1.0 - step(0.5, rough));
+	SPECULAR = mix(0.5, 0.2, smoothstep(0.1, 0.8, rough));
 	vec3 wn = normalize(world_normal + across * tilt.x + up * tilt.y);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 }

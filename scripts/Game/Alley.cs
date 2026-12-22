@@ -28,7 +28,11 @@ public partial class Alley : Node3D
     {
         var environment = Night.Environment();
         environment.BackgroundMode = Godot.Environment.BGMode.Sky;
-        environment.Sky = PaperSky();
+        environment.Sky = Night.Sky();
+        var sky = (ShaderMaterial)environment.Sky.SkyMaterial; // bluer than over a city
+        sky.SetShaderParameter("zenith", new Color(0.13f, 0.16f, 0.34f));
+        sky.SetShaderParameter("city", new Color(0.4f, 0.4f, 0.64f));
+        sky.SetShaderParameter("cloud_lit", new Color(0.44f, 0.45f, 0.66f));
         // Drier air than a city's, and more of the sky's light: paper is pale.
         environment.AmbientLightColor = new Color(0.46f, 0.5f, 0.78f);
         environment.AmbientLightEnergy = 0.8f;
@@ -55,7 +59,6 @@ public partial class Alley : Node3D
         DeadEnd();
         FarSide();
         Strings();
-        Stars();
         Signs();
         Props();
         Mist();
@@ -209,8 +212,6 @@ public partial class Alley : Node3D
     public override void _Process(double delta)
     {
         // For checking: poslog=1 prints where the cat is, how high, how fast.
-        foreach (var (star, phase) in _stars)
-            star.Rotation = new Vector3(0f, 0.9f * Mathf.Sin(Time.GetTicksMsec() * 0.0004f + phase), 0.06f * Mathf.Sin(Time.GetTicksMsec() * 0.0007f + phase * 2f));
         _logT += (float)delta;
         if (Shot.Args.ContainsKey("footlog") && _player.Cat.FootingNow is var (paws, pitch, roll, stretch))
         {
@@ -371,7 +372,7 @@ public partial class Alley : Node3D
         Night.Lamp(this, new Vector3(1.4f, 2.2f, 0f), Cream, 1f, 3f);
     }
 
-    /// <summary>Across the street ahead: houses cut from card, row behind row, each paler, a few windows lit, and a paper moon on a thread.</summary>
+    /// <summary>Across the street ahead: houses cut from card, row behind row, each paler, a few windows lit.</summary>
     private void FarSide()
     {
         float z = Length + Street;
@@ -400,66 +401,10 @@ public partial class Alley : Node3D
                 x += wide + 0.03f;
             }
         }
-        // The moon: a disc of cream paper on a thread, large, over the roofs.
-        AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 1.5f, BottomRadius = 1.5f, Height = 0.05f, RadialSegments = 28, Rings = 1 },
-            MaterialOverride = Lit(new Color(1f, 0.92f, 0.72f), 1.05f),
-            Position = new Vector3(0.9f, 10.6f, z + 9f),
-            RotationDegrees = new Vector3(90f, 0f, 0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-        Thread(new Vector3(0.9f, 12.1f, z + 9f), 16f, 0.02f);
-
         // A lantern on a post on the far side, its light spilling into the lane's end.
         Box(new Vector3(Width / 2f - 0.05f, 0f, z - 1f), new Vector3(0.1f, 2.6f, 0.1f), Plain(new Color(0.3f, 0.26f, 0.3f)), false);
         PaperLantern(new Vector3(Width / 2f, 2.35f, z - 1.3f), 0.2f, Warm);
         Night.Lamp(this, new Vector3(Width / 2f, 2.2f, z - 1.6f), Warm, 3f, 7f);
-    }
-
-    private readonly List<(Node3D Star, float Phase)> _stars = [];
-
-    /// <summary>Folded paper stars hung over the lane on threads, turning a little.</summary>
-    private void Stars()
-    {
-        var mesh = StarMesh();
-        for (int i = 0; i < 16; i++)
-        {
-            var at = new Vector3(_wear.RandfRange(0.4f, Width - 0.4f), _wear.RandfRange(4.4f, 7.5f), 2f + i * 1.35f);
-            float size = _wear.RandfRange(0.1f, 0.2f);
-            var star = new MeshInstance3D
-            {
-                Mesh = mesh,
-                MaterialOverride = Lit(new Color(1f, 0.86f, 0.55f), _wear.RandfRange(0.6f, 1.1f)),
-                Position = at,
-                Scale = Vector3.One * size,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            };
-            AddChild(star);
-            Thread(at + Vector3.Up * size, 12f - at.Y, 0.004f);
-            _stars.Add((star, _wear.Randf() * Mathf.Tau));
-        }
-    }
-
-    /// <summary>A five-pointed star a unit across, its ridges folded up on both faces.</summary>
-    private static ArrayMesh StarMesh()
-    {
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.SetSmoothGroup(uint.MaxValue); // faceted
-        Vector3 Point(int k)
-        {
-            float a = k * Mathf.Pi / 5f, r = k % 2 == 0 ? 1f : 0.45f;
-            return new Vector3(Mathf.Sin(a) * r, Mathf.Cos(a) * r, 0f);
-        }
-        for (int k = 0; k < 10; k++)
-            foreach (float up in new[] { 0.28f, -0.28f })
-            {
-                var (a, b) = up > 0f ? (Point(k), Point(k + 1)) : (Point(k + 1), Point(k));
-                st.AddVertex(new Vector3(0f, 0f, up)); st.AddVertex(a); st.AddVertex(b);
-            }
-        st.GenerateNormals();
-        return st.Commit();
     }
 
     /// <summary>A thread hanging from out of sight down to a point.</summary>
@@ -543,14 +488,6 @@ public partial class Alley : Node3D
         material.SetShaderParameter("crease", crease);
         material.SetShaderParameter("crumple", crumple);
         return material;
-    }
-
-    /// <summary>Sheets of blue paper torn into clouds, pinholes for stars (scenes/paper/sky.gdshader).</summary>
-    private static Sky PaperSky()
-    {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/sky.gdshader") };
-        material.SetShaderParameter("noise", Night.Noise);
-        return new Sky { SkyMaterial = material, ProcessMode = Sky.ProcessModeEnum.Incremental, RadianceSize = Sky.RadianceSizeEnum.Size32 };
     }
 
     /// <summary>Bulbs strung zigzag across the lane from wall to wall, warm, with a few lights along them.</summary>
