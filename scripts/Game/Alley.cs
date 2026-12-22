@@ -88,6 +88,7 @@ public partial class Alley : Node3D
         hud.AddChild(hint);
         AddChild(hud);
 
+        if (Shot.Args.ContainsKey("coplanar")) CallDeferred(MethodName.PrintCoplanar);
         // For checking: shot= saves a frame; drive=run runs up the lane to the street.
         if (Shot.Args.ContainsKey("shot")) AddChild(new Shot { Name = "Shot" });
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
@@ -150,6 +151,34 @@ public partial class Alley : Node3D
             _player.Position = new Vector3(2.65f, 0f, 3.6f);
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 9f ? (new Vector2(0f, 1f), 3, t % 1f < 0.05f) : (Vector2.Zero, 0, false);
         }
+    }
+
+    /// <summary>For checking (`coplanar=1`): faces of two different things in the same plane, one over the other, which would flicker.</summary>
+    private void PrintCoplanar()
+    {
+        var all = new System.Collections.Generic.List<(Aabb Box, MeshInstance3D Mesh)>();
+        foreach (var node in FindChildren("*", "MeshInstance3D", true, false))
+            if (node is MeshInstance3D { Mesh: BoxMesh or QuadMesh or PlaneMesh, Visible: true } m && !_player.IsAncestorOf(m))
+                all.Add((m.GlobalTransform * m.GetAabb(), m));
+        int found = 0;
+        for (int i = 0; i < all.Count; i++)
+            for (int j = i + 1; j < all.Count; j++)
+            {
+                var (a, b) = (all[i].Box, all[j].Box);
+                if (all[i].Mesh.MaterialOverride == all[j].Mesh.MaterialOverride && all[i].Mesh.MaterialOverride is not null) continue;
+                for (int axis = 0; axis < 3; axis++)
+                    foreach (bool end in new[] { false, true })
+                    {
+                        float p = end ? a.End[axis] : a.Position[axis], q = end ? b.End[axis] : b.Position[axis];
+                        if (Mathf.Abs(p - q) > 0.0009f) continue;
+                        int u = (axis + 1) % 3, v = (axis + 2) % 3;
+                        float across = Mathf.Min(a.End[u], b.End[u]) - Mathf.Max(a.Position[u], b.Position[u]), along = Mathf.Min(a.End[v], b.End[v]) - Mathf.Max(a.Position[v], b.Position[v]);
+                        if (across < 0.004f || along < 0.004f || (axis == 1 && !end)) continue;
+                        found++;
+                        GD.Print($"COPLANAR {"xyz"[axis]}{(end ? "+" : "-")} at {p:0.0000}/{q:0.0000}, {across:0.00}x{along:0.00} : {a.Position:0.00} {a.Size:0.000} | {b.Position:0.00} {b.Size:0.000}");
+                    }
+            }
+        GD.Print($"COPLANAR total {found} of {all.Count} boxes");
     }
 
     private float _logT;
@@ -481,7 +510,7 @@ public partial class Alley : Node3D
         for (int i = 0; i < 4; i++)
         {
             float x = i % 2 == 0 ? 0f : size.X - Post, z = i < 2 ? 0f : size.Z - Post;
-            Box(min + new Vector3(x, 0f, z), new Vector3(Post, size.Y, Post), worn, false);
+            Box(min + new Vector3(x, 0f, z), new Vector3(Post, size.Y - T - 0.003f, Post), worn, false); // up to the boards on top
         }
         const int Slats = 3;
         float slat = size.Y / Slats * 0.7f;
@@ -518,8 +547,10 @@ public partial class Alley : Node3D
         var dark = Plain(new Color(0.09f, 0.16f, 0.13f));
         var metal = Plain(new Color(0.1f, 0.1f, 0.11f));
         const float Lift = 0.1f, Lid = 0.06f;
-        Box(min + new Vector3(0.03f, Lift, 0.03f), new Vector3(size.X - 0.06f, size.Y - Lift - Lid, size.Z - 0.06f), green, false);
-        Box(min + new Vector3(0f, size.Y - Lid, 0f), new Vector3(size.X, Lid, size.Z), dark, false);
+        // (No two faces in one plane: they would flicker.)
+        Box(min + new Vector3(0.03f, Lift, 0.035f), new Vector3(size.X - 0.06f, size.Y - Lift - Lid - 0.01f, size.Z - 0.07f), green, false);
+        // The lid, with a wet sheen.
+        Box(min + new Vector3(0f, size.Y - Lid, 0f), new Vector3(size.X, Lid, size.Z), new StandardMaterial3D { AlbedoColor = new Color(0.09f, 0.16f, 0.13f), Roughness = 0.35f }, false);
         Box(min + new Vector3(0.01f, size.Y - Lid - 0.02f, 0.01f), new Vector3(size.X - 0.02f, 0.02f, size.Z - 0.02f), dark, false); // the lid's lip
         foreach (float y in new[] { 0.32f, 0.6f })
         {
@@ -538,9 +569,6 @@ public partial class Alley : Node3D
                     Position = min + new Vector3(x, 0.05f, z),
                     RotationDegrees = new Vector3(0f, 0f, 90f),
                 });
-        // A wet sheen on the lid.
-        var sheen = new StandardMaterial3D { AlbedoColor = new Color(0.09f, 0.16f, 0.13f), Roughness = 0.35f };
-        Box(min + new Vector3(0.02f, size.Y - 0.002f, 0.02f), new Vector3(size.X - 0.04f, 0.002f, size.Z - 0.04f), sheen, false);
     }
 
     /// <summary>
@@ -602,7 +630,8 @@ public partial class Alley : Node3D
         }
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        void Tri(Vector3 a, Vector3 b, Vector3 c) { st.AddVertex(a); st.AddVertex(b); st.AddVertex(c); }
+        st.SetSmoothGroup(uint.MaxValue); // faceted
+        void Tri(Vector3 a, Vector3 b, Vector3 c) { st.AddVertex(a); st.AddVertex(c); st.AddVertex(b); } // clockwise from outside
         var bottom = Vector3.Zero;
         var top = new Vector3(0f, r * 1.6f, 0f);
         for (int k = 0; k < Around; k++)
@@ -674,7 +703,7 @@ public partial class Alley : Node3D
             {
                 Mesh = new BoxMesh { Size = new Vector3(0.01f, 0.14f, each) },
                 MaterialOverride = m,
-                Position = new Vector3(Out(Deep), Top - Drop - 0.07f, z),
+                Position = new Vector3(Out(Deep + 0.006f), Top - Drop - 0.07f, z), // clear of the ends of the arms
             });
         }
         var metal = Plain(new Color(0.12f, 0.12f, 0.13f));
