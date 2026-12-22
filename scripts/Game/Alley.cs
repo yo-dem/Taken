@@ -137,7 +137,15 @@ public partial class Alley : Node3D
         {
             // For checking: footlog=1 prints, a frame a line, each paw's floor over the body's (cm: hind left, front left, hind right, front right).
             float y = _player.GlobalPosition.Y;
-            GD.Print($"FOOT {_player.GlobalPosition.X:0.000} y={y * 100f:0.0} paws={(paws[0] + y) * 100f:0.0} {(paws[1] + y) * 100f:0.0} {(paws[2] + y) * 100f:0.0} {(paws[3] + y) * 100f:0.0} pitch={pitch:0.0} roll={roll:0.0} long={stretch:0.00}");
+            // How deep the body and the legs are in the kerb (cm): its top at 6 cm, its face at x = 0.8.
+            float body = 0f, legs = 0f;
+            foreach (var (p, bone) in _player.Cat.PosedPoints())
+            {
+                float deep = Mathf.Min(0.06f - p.Y, 0.8f - p.X) * 100f;
+                if (bone.StartsWith("arm") || bone.StartsWith("fore") || bone.StartsWith("hand") || bone.StartsWith("thigh") || bone.StartsWith("shin") || bone.StartsWith("foot")) legs = Mathf.Max(legs, deep);
+                else body = Mathf.Max(body, deep);
+            }
+            GD.Print($"FOOT {_player.GlobalPosition.X:0.000} y={y * 100f:0.0} paws={(paws[0] + y) * 100f:0.0} {(paws[1] + y) * 100f:0.0} {(paws[2] + y) * 100f:0.0} {(paws[3] + y) * 100f:0.0} pitch={pitch:0.0} roll={roll:0.0} in={body:0.0}/{legs:0.0} long={stretch:0.00}");
         }
         if (!Shot.Args.ContainsKey("poslog") || _logT < 0.25f) return;
         _logT = 0f;

@@ -56,7 +56,7 @@ public partial class PaperCat
         {
             // Not in use: from here, as if the floor were level.
             for (int i = 0; i < 4; i++) (_footY[i], _footTo[i], _footDown[i]) = (own, own, false);
-            (_bodyFront, _bodyHind, _bodyRoll, _bodyGive) = (own, own, 0f, 0f);
+            (_bodyFront, _bodyHind, _bodyRoll, _bodyGive, _bodyClear) = (own, own, 0f, 0f, 0f);
         }
         _footing = Mathf.MoveToward(_footing, on ? 1f : 0f, dt / 0.15f);
         if (_footing <= 0f) return;
@@ -80,16 +80,17 @@ public partial class PaperCat
             if (left <= 0f)
             {
                 // Down: it stays at the height it was put down at, unless it is moved from there.
-                if (!on || !_footDown[i] || Mathf.Abs(_footTo[i] - own) > 0.09f || new Vector2(at.X - _footAt[i].X, at.Z - _footAt[i].Z).Length() > 0.012f)
+                if (!on || !_footDown[i] || Mathf.Abs(_footTo[i] - own) > 0.09f || new Vector2(at.X - _footAt[i].X, at.Z - _footAt[i].Z).Length() > 0.006f)
                 {
-                    _footTo[i] = Mathf.Max(Floor(at), Floor(at + ahead * 0.01f)); // toes over an edge hold on to it
+                    // Toes over an edge hold on to it, and so does the heel: down only where all of it is clear.
+                    _footTo[i] = Mathf.Max(Floor(at), Mathf.Max(Floor(at + ahead * 0.01f), Floor(at - ahead * Heel)));
                     _footAt[i] = at;
                 }
             }
             else
             {
                 // In the air: over whatever it will pass before it lands, and not down before it is clear.
-                float high = Mathf.Max(Floor(at), Floor(at - ahead * 0.015f));
+                float high = Mathf.Max(Floor(at), Floor(at - ahead * Heel));
                 float far = Mathf.Min(left + 0.01f, 0.03f + 0.09f * Speed);
                 for (float d = 0.02f; d < far; d += 0.025f) high = Mathf.Max(high, Floor(at + ahead * d));
                 _footTo[i] = Mathf.Max(high, Floor(at + ahead * far));
@@ -117,7 +118,7 @@ public partial class PaperCat
         _bodyRoll += ((_footY[0] + _footY[1] - _footY[2] - _footY[3]) * 0.5f - _bodyRoll) * soft;
         most = Mathf.Max(most, Mathf.Max(Mathf.Abs(_bodyFront - own), Mathf.Abs(_bodyHind - own)));
         FootingNow = (new float[4], 0f, 0f, 1f);
-        if (most < 0.0003f) { _bodyGive = 0f; return; } // level: the pose as it is
+        if (most < 0.0003f) { _bodyGive = _bodyClear = 0f; return; } // level: the pose as it is
 
         int n = Bones.Length;
         if (_bareAt.Length != n) (_bareAt, _bareTurn) = (new Vector3[n], new Quaternion[n]);
@@ -126,8 +127,11 @@ public partial class PaperCat
 
         // Tipped a good part of the way the paws are, not all of it: the legs bend for the rest, so the
         // body sinks a little, or the lower paws would not reach.
-        const float Pitched = 0.62f, Rolled = 0.3f;
+        // Going down, more: the rump stays high, and it leans out over the edge, its belly drawn in.
+        const float Rolled = 0.3f;
         float fore = _bodyFront - _bodyHind;
+        float down = Mathf.Clamp(-fore / 0.06f, 0f, 1f) * _footing * (1f - _seat);
+        float Pitched = Mathf.Lerp(0.62f, 0.85f, down);
         float pitch = Mathf.Atan(fore * Pitched / (6.3f * PaperMesh.Cm)) * _footing;
         float roll = Mathf.Atan(_bodyRoll * Rolled / (4f * PaperMesh.Cm)) * _footing;
         float sink = (Mathf.Abs(fore) * (1f - Pitched) + Mathf.Abs(_bodyRoll) * (1f - Rolled)) * 0.5f;
@@ -139,7 +143,8 @@ public partial class PaperCat
         // Half the tip in the hips, more in the chest: the back curves over the step.
         var tip = Quaternion.FromEuler(new Vector3(-pitch * 0.85f * (1f - _seat), 0f, roll * (1f - _seat)));
         var pivot = new Vector3(0f, hipsAt.Y, 0.15f * PaperMesh.Cm);
-        _skeleton.SetBonePosePosition(hips, pivot + tip * (hipsAt - pivot) + Vector3.Up * rise);
+        _skeleton.SetBonePosePosition(hips, pivot + tip * (hipsAt - pivot) + Vector3.Up * rise + Vector3.Back * down * Lean);
+        Move("belly", new Vector3(0f, 0.6f * Mathf.Min(1f, Mathf.Abs(fore) / 0.06f) * (1f - _seat), 0f));
         _skeleton.SetBonePoseRotation(hips, (tip * _skeleton.GetBonePoseRotation(hips)).Normalized());
         Tip("spine", -pitch * Mathf.Lerp(0.3f, 0.8f, _seat), 0f);
         Tip("neck", pitch * 0.45f, -roll * 0.4f);
@@ -159,6 +164,20 @@ public partial class PaperCat
         _bodyGive += (give - _bodyGive) * (1f - Mathf.Exp(-dt * 30f));
         _skeleton.SetBonePosePosition(hips, _skeleton.GetBonePosePosition(hips) + Vector3.Down * _bodyGive * (1f - _seat));
 
+        // Never into the step: lifted clear of whatever floor is under its belly and its chest.
+        float clear = Mathf.Max(0f, Clearance(own) * _footing);
+        if (fore > 0f)
+            // Going up, no higher than its hind legs reach: there the paws on the floor come first.
+            for (int i = 0; i < 4; i++)
+            {
+                if (!_footDown[i] || clear <= 0f) continue;
+                var way = paws[i].At + Vector3.Up * (_footY[i] - own) * _footing - _skeleton.GetBoneGlobalPose(B(Legs[i].Upper)).Origin;
+                float full = Full(i) * 1.05f, across = new Vector2(way.X, way.Z).Length();
+                clear = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0f, full * full - across * across)) + way.Y, 0f, clear);
+            }
+        _bodyClear += (clear - _bodyClear) * (1f - Mathf.Exp(-dt * (clear > _bodyClear ? 45f : 12f)));
+        _skeleton.SetBonePosePosition(hips, _skeleton.GetBonePosePosition(hips) + Vector3.Up * _bodyClear);
+
         float longest = 1f;
         var shown = new float[4];
         for (int i = 0; i < 4; i++)
@@ -166,11 +185,10 @@ public partial class PaperCat
             shown[i] = (_footY[i] - own) * _footing;
             // On its legs both joints bend a cat's way; sitting, the folded hind legs keep the way they are.
             var target = paws[i].At + Vector3.Up * shown[i];
-            if (!_footDown[i] || (sat && (i is 1 or 3) && shown[i] < 0f))
             {
                 // In the air it only comes down as far as its leg reaches: the rest as the body follows.
                 var top = _skeleton.GetBoneGlobalPose(B(Legs[i].Upper)).Origin;
-                float full = Full(i), across = new Vector2(target.X - top.X, target.Z - top.Z).Length();
+                float full = Full(i) * (_footDown[i] && !sat ? 1.06f : 1f), across = new Vector2(target.X - top.X, target.Z - top.Z).Length();
                 float low = top.Y - Mathf.Sqrt(Mathf.Max(0f, full * full - across * across));
                 if (target.Y < low) target.Y = Mathf.Min(low, paws[i].At.Y + Mathf.Max(0f, shown[i]));
             }
@@ -179,6 +197,8 @@ public partial class PaperCat
             Vector3 a = _skeleton.GetBoneGlobalPose(B(upper)).Origin, b = _skeleton.GetBoneGlobalPose(B(lower)).Origin, c = _skeleton.GetBoneGlobalPose(B(paw)).Origin;
             longest = Mathf.Max(longest, ((b - a).Length() + (c - b).Length()) / ((Rest(lower) - Rest(upper)).Length() + (Rest(paw) - Rest(lower)).Length()) / PaperMesh.Cm);
         }
+        for (int i = 0; i < 4; i++) // (where each paw really got to)
+            shown[i] = _skeleton.GetBoneGlobalPose(B(Legs[i].Paw)).Origin.Y - paws[i].At.Y;
         FootingNow = (shown, Mathf.RadToDeg(pitch), Mathf.RadToDeg(roll), longest);
     }
 
@@ -190,7 +210,57 @@ public partial class PaperCat
             / ((Rest(lower) - Rest(Legs[i].Upper)).Length() + (Rest(paw) - Rest(lower)).Length()) / PaperMesh.Cm;
     }
 
-    private float _bodyGive;
+    private float _bodyGive, _bodyClear;
+
+    private const float Heel = 0.02f; // how far behind the middle of its sole a paw must be clear of an edge
+    private const float Lean = 0.017f; // how far it leans out going down
+
+    private PaperMesh? _underOf;
+    private readonly System.Collections.Generic.List<(Vector3 At, int Bone)> _under = [];
+
+    /// <summary>How far the body must rise for its underside to be clear of the floor under it (metres; less than 0: it is).</summary>
+    private float Clearance(float own)
+    {
+        if (_paper is null || Ground is null) return 0f;
+        if (_underOf != _paper)
+        {
+            // The body's lower points, each once.
+            _underOf = _paper;
+            _under.Clear();
+            var seen = new System.Collections.Generic.HashSet<Vector3>();
+            foreach (var (at, bone) in _paper.Points())
+                if (at.Y < 6.5f * PaperMesh.Cm && (Bones[bone].Name is "hips" or "spine" or "belly" or "neck" or "throat" or "haunch" or "rump") && seen.Add(at)) _under.Add((at, bone));
+        }
+        // The floor under it, along the body in three rows (the cat's own axes).
+        const int Long = 17;
+        const float Step = 0.01f, Side = 0.02f, Fur = 0.002f;
+        var to = _skeleton.GlobalTransform;
+        System.Span<float> floor = stackalloc float[Long * 3];
+        for (int k = 0; k < Long; k++)
+            for (int r = 0; r < 3; r++)
+                floor[k * 3 + r] = Ground(to * new Vector3((r - 1) * Side, 0f, (k - Long / 2) * Step)) ?? own - 0.09f;
+        var bones = new Transform3D[Bones.Length];
+        var known = new bool[Bones.Length];
+        float need = -1f;
+        foreach (var (rest, bone) in _under)
+        {
+            if (!known[bone]) (bones[bone], known[bone]) = (_skeleton.GetBoneGlobalPose(bone) * _skeleton.GetBoneGlobalRest(bone).AffineInverse(), true);
+            var at = bones[bone] * rest;
+            int k = Mathf.RoundToInt(at.Z / Step) + Long / 2, r = Mathf.RoundToInt(at.X / Side) + 1;
+            if (k < 0 || k >= Long || r < 0 || r > 2) continue;
+            need = Mathf.Max(need, floor[k * 3 + r] + Fur - own - at.Y);
+        }
+        return need;
+    }
+
+    /// <summary>For checking: every point of its body as it is posed now (world), with its bone's name.</summary>
+    public System.Collections.Generic.IEnumerable<(Vector3 At, string Bone)> PosedPoints()
+    {
+        var bones = new Transform3D[Bones.Length];
+        for (int i = 0; i < bones.Length; i++)
+            bones[i] = _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(i) * _skeleton.GetBoneGlobalRest(i).AffineInverse();
+        foreach (var (at, bone) in _paper!.Points()) yield return (bones[bone] * at, Bones[bone].Name);
+    }
 
     private void Tip(string bone, float pitch, float roll)
     {

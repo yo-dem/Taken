@@ -196,7 +196,7 @@ public partial class CatController : CharacterBody3D
             {
                 // This frame's stride first, then down from there: never a frame standing still.
                 Velocity = facing * Cat.Speed;
-                MoveAndSlide();
+                Slide();
                 if (TryDown(facing)) { _runOff = false; return; }
             }
             edge = false;
@@ -285,7 +285,22 @@ public partial class CatController : CharacterBody3D
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
         if (IsOnFloor()) StepOnto(ahead, dt);
+        Slide();
+    }
+
+    /// <summary>
+    /// Moves the body on. Now and then the engine's snap to the floor puts a body that rides right on the
+    /// floor under it for a frame (the whole cat sinking in, and out again): put back on it at once.
+    /// </summary>
+    private void Slide()
+    {
+        bool stood = IsOnFloor();
+        float was = GlobalPosition.Y;
         MoveAndSlide();
+        var at = GlobalPosition;
+        if (!stood || was - at.Y < 0.004f) return;
+        var hit = Ray(at with { Y = was + 0.02f }, at);
+        if (hit.Count > 0 && ((Vector3)hit["position"]).Y is var floor && floor > at.Y + 0.003f) GlobalPosition = at with { Y = floor };
     }
 
     /// <summary>A step lower than this (a kerb) is walked up, not jumped: no gathering, no pause.</summary>
@@ -486,7 +501,7 @@ public partial class CatController : CharacterBody3D
             if (going && down) _rung = 3;
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"LANDED {_time:0.00}s at={GlobalPosition}");
             Velocity = going && down ? GlobalBasis.Z * Cat.Speed : Vector3.Zero; // running on: no frame standing still
-            MoveAndSlide();
+            Slide();
             return;
         }
         _jumped = true;
