@@ -61,6 +61,7 @@ public partial class Alley : Node3D
         Strings();
         Signs();
         Props();
+        Traces();
         Mist();
         Drains();
 
@@ -90,6 +91,8 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("campitch")) _view.Pitch = Mathf.DegToRad(Shot.Number("campitch", -14f));
         if (Shot.Args.ContainsKey("camdist")) _view.Distance = Shot.Number("camdist", 1f);
         AddChild(new NightWatch { Player = _player });
+        if (Shot.Args.ContainsKey("top")) // for checking: top=<z> looks straight down on the lane there, from under the awnings (a map: up the lane to the right)
+            AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 3.4f, Current = true, Position = new Vector3(Width / 2f, 1.95f, Shot.Number("top", 3f)), Basis = new Basis(Vector3.Back, Vector3.Right, Vector3.Up) });
 
         var hud = new CanvasLayer();
         var hint = new Label
@@ -171,6 +174,15 @@ public partial class Alley : Node3D
                 : (Vector2.Down.Rotated((int)((t - 5f) / 2f) * Mathf.Pi / 2f), 3, Shot.Args.ContainsKey("hop") && t % 1f < 0.05f); // hop=1: with Space all the way
             _player.View = null;
         }
+        if (drive == "table")
+        {
+            // Onto the chair on the right with Space, on to the table, then pushed every way in turn, Space now and then: never left stuck.
+            if (!Shot.Args.ContainsKey("at")) _player.Position = new Vector3(1.7f, 0f, 9.59f);
+            _player.Rotation = new Vector3(0f, Mathf.Pi / 2f, 0f);
+            _player.Driver = t => t < 0.5f ? (Vector2.Zero, 0, false) : t < 3f ? (Vector2.Left, 2, t % 0.4f < 0.05f) : t < 5.5f ? (Vector2.Down, 1, t > 4.4f && t % 0.4f < 0.05f)
+                : (Vector2.Down.Rotated((int)((t - 5.5f) / 2f) * Mathf.Pi / 2f), 3, t % 1f < 0.05f);
+            _player.View = null;
+        }
         if (drive == "bin")
         {
             // Up onto the crate by the bin, onto the bin, along it and down off its end, in the run.
@@ -212,6 +224,7 @@ public partial class Alley : Node3D
     public override void _Process(double delta)
     {
         // For checking: poslog=1 prints where the cat is, how high, how fast.
+        Nudge();
         _logT += (float)delta;
         if (Shot.Args.ContainsKey("footlog") && _player.Cat.FootingNow is var (paws, pitch, roll, stretch))
         {

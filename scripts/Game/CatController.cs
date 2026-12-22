@@ -480,6 +480,8 @@ public partial class CatController : CharacterBody3D
         if (up < 0.08f || up > HighestUp) return false;
         var landing = over + Vector3.Up * (up + 0.02f);
         if (Ray(landing, landing + Vector3.Up * 0.22f).Count > 0) return false; // no room on top
+        var head = GlobalPosition + Vector3.Up * 0.1f;
+        if (Ray(head, head + Vector3.Up * (up + 0.12f)).Count > 0) return false; // something overhead (under a table)
 
         // Too far to jump from here at the speed it goes: a cat walks up close first, it never springs
         // at a wall from afar. Coming at speed it starts further out: its speed slides it on as it gathers.
@@ -567,6 +569,10 @@ public partial class CatController : CharacterBody3D
     private bool TryDown(Vector3 facing)
     {
         if (Drop(0.3f) is not { } down || down > -0.08f || down < -DeepestDown) return false;
+        // Nor onto what is not to be climbed.
+        var below = GlobalPosition + facing * 0.3f;
+        var land = Ray(below + Vector3.Up * 0.05f, below + Vector3.Down * 3f);
+        if (land.Count > 0 && ((Node)land["collider"]).HasMeta(NoClimb)) return false;
         // Never down against a wall, nor into a gap it could not turn round in.
         foreach (float high in new[] { 0.1f, down + 0.1f })
         {
