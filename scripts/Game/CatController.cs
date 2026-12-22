@@ -246,7 +246,7 @@ public partial class CatController : CharacterBody3D
         }
         else if (still || reversing || wall is null || wall > stopAt + Stopping(0.9f) + 0.3f) _braking = false;
         // Whatever it did not see coming: its legs going and its body not, it stops, until steered elsewhere.
-        if (_stuck is { } at0 && (still || asked.Normalized().Dot(at0) < 0.8f)) _stuck = null;
+        if (_stuck is { } at0 && (still || asked.Normalized().Dot(at0) < 0.8f || asked.Normalized().Dot(facing) < 0.8f)) _stuck = null;
         if (_stuck is not null && !reversing) _braking = true;
         if (leap || _pressing > 0.7f)
         {
@@ -340,7 +340,8 @@ public partial class CatController : CharacterBody3D
                 GlobalPosition += Vector3.Up * Mathf.Min(rise1 + 0.002f, 0.006f) + ahead * dt * 0.5f;
         }
         _blocked = !still && speed > 0.04f && went < speed * 0.5f && Mathf.Abs(_spin) < 0.4f && IsOnFloor() ? _blocked + dt : 0f;
-        if (_blocked > 0.08f && _stuck is null) _stuck = asked.Normalized();
+        // (Not while it is still coming round to where it is pushed: in a tight place it turns first.)
+        if (_blocked > 0.08f && _stuck is null && asked.Normalized().Dot(Flat(GlobalBasis.Z)) > 0.8f) _stuck = asked.Normalized();
     }
 
     private bool _stopShort;  // let go of, stopping sooner for a wall
@@ -454,6 +455,9 @@ public partial class CatController : CharacterBody3D
         return hit.Count > 0 ? ((Vector3)hit["position"]).Y - GlobalPosition.Y : -3f;
     }
 
+    /// <summary>A mark (metadata) on a body the cat never jumps onto, however low it is.</summary>
+    public const string NoClimb = "no_climb";
+
     /// <summary>
     /// Something it can jump up onto, ahead: the face of a block within reach, roughly the way it faces,
     /// its top no higher than half a block, with room on top. It turns square to the face and jumps.
@@ -463,6 +467,7 @@ public partial class CatController : CharacterBody3D
         var from = GlobalPosition + Vector3.Up * 0.04f;
         var hit = Ray(from, from + facing * 1.0f);
         if (hit.Count == 0) return false;
+        if (((Node)hit["collider"]).HasMeta(NoClimb)) return false;
         var normal = Flat((Vector3)hit["normal"]);
         if (normal.Dot(-facing) < 0.55f) return false; // too slanting
         var way = -normal;
@@ -562,6 +567,12 @@ public partial class CatController : CharacterBody3D
     private bool TryDown(Vector3 facing)
     {
         if (Drop(0.3f) is not { } down || down > -0.08f || down < -DeepestDown) return false;
+        // Never down against a wall, nor into a gap it could not turn round in.
+        foreach (float high in new[] { 0.1f, down + 0.1f })
+        {
+            var from = GlobalPosition + facing * (high > 0f ? 0f : 0.2f) + Vector3.Up * high;
+            if (Ray(from, GlobalPosition + facing * 0.5f + Vector3.Up * high, solid: true).Count > 0) return false;
+        }
         // How far ahead the edge is: it leans out over it.
         float edge = 0.3f;
         for (float a = 0f; a < 0.3f; a += 0.005f)

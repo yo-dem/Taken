@@ -145,6 +145,16 @@ public partial class Alley : Node3D
             _player.View = null;
         }
         if (Shot.Args.ContainsKey("pawlog")) AddChild(new PawLog(_player));
+        if (drive == "bags")
+        {
+            // At the rubbish bags with Space, from the lane; then pushed every way in turn: it must never be left stuck.
+            // at=0.09,16.25 starts it close to the wall.
+            if (!Shot.Args.ContainsKey("at")) _player.Position = new Vector3(1.5f, 0f, Shot.Number("z", 16.25f)); // (z=9.7: at the crate and the carton instead)
+            _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
+            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 5f ? (new Vector2(1f, 0f), 3, t % 0.5f < 0.05f)
+                : (Vector2.Down.Rotated((int)((t - 5f) / 2f) * Mathf.Pi / 2f), 3, Shot.Args.ContainsKey("hop") && t % 1f < 0.05f); // hop=1: with Space all the way
+            _player.View = null;
+        }
         if (drive == "bin")
         {
             // Up onto the crate by the bin, onto the bin, along it and down off its end, in the run.
@@ -591,7 +601,11 @@ public partial class Alley : Node3D
     /// <summary>Rubbish bags: black plastic, lumpy and faceted like the cat, tied at the top, slumped together.</summary>
     private void Bags(Vector3 min, Vector3 size)
     {
-        Box(min, size, null);
+        // Solid back to the wall, so that nothing gets in behind; and nothing to climb: they would give way.
+        var heap = new StaticBody3D { Position = new Vector3((min.X + size.X) / 2f, min.Y + 0.25f, min.Z + size.Z / 2f) };
+        heap.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(min.X + size.X, 0.5f, size.Z) } });
+        heap.SetMeta(CatController.NoClimb, true);
+        AddChild(heap);
         var plastic = new StandardMaterial3D { AlbedoColor = new Color(0.06f, 0.06f, 0.07f), Roughness = 0.45f, MetallicSpecular = 0.4f };
         (Vector3 at, float r, float turn)[] bags =
         {
