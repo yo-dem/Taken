@@ -178,7 +178,7 @@ public partial class PaperCat
             _skeleton.SetBonePoseRotation(i, rotation);
         }
         // Only on the way from one pose to another; a pose that has been reached is left exactly as it is.
-        if (_blend < 1f) HoldPaws(Mathf.SmoothStep(0f, 1f, _blend));
+        if (_blend < 1f) HoldPaws(Turning ? 1f : Mathf.SmoothStep(0f, 1f, _blend)); // (turning round, its steps start from where the paws are)
         StepGesture(dt);
 
         // The breath and the glances move the chest and the head, never the legs: the front legs hang

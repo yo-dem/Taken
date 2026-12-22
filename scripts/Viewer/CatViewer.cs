@@ -305,7 +305,7 @@ public partial class CatViewer : Node3D
     private void TurnAbout()
     {
         if (_cat.Turning) return;
-        if (_cat.Speed > _cat.WalkSpeed + 0.02f)
+        if (_cat.Speed > 0.24f)
         {
             if (!_aboutSlowing) _cat.SlowTo(Gait.Walk, _cat.Face["aboutBrake"]);
             _aboutSlowing = true;

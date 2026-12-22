@@ -152,6 +152,7 @@ public partial class TestRoom : Node3D
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 90f));
             view.Distance = Shot.Number("camdist", 1.2f);
         }
+        if (Shot.Args.ContainsKey("pawlog")) AddChild(new PawLog(_player));
         if (Shot.Args.TryGetValue("drive", out var round) && round == "about")
         {
             // About-turns along the free strip by the east wall: running, back (it skids round); a stop;

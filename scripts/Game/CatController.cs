@@ -93,8 +93,8 @@ public partial class CatController : CharacterBody3D
         }
         if (Cat.Turning || _turned)
         {
-            // Nearly round and still asked to go: off at once, no pause.
-            if (Cat.Turning && way.LengthSquared() > 0.01f && Cat.EndAbout(rung switch { 2 => Gait.Trot, _ => Gait.Run }))
+            // Nearly round: off at once if still asked to go, no pause; if not, its walk dies away.
+            if (Cat.Turning && Cat.EndAbout(way.LengthSquared() < 0.01f ? Gait.Still : rung == 2 ? Gait.Trot : Gait.Run))
             {
                 _turned = false;
                 _rung = rung;
@@ -139,21 +139,23 @@ public partial class CatController : CharacterBody3D
 
         // Asked to go back the way it came: it turns round on the spot (skidding first, if running)
         // rather than run round a wide curve.
+        float? lookRound = null;
         bool reversing = false; // slowing to turn round: going on straight is not pushing on
         if (!still && !leap && _runUp <= 0f && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
         {
             float target = Mathf.Atan2(wanted.X, wanted.Z);
             float turn = Mathf.AngleDifference(Rotation.Y, target);
             // (Slowing for an edge already, it turns at once: there is no room to slow on.)
-            if (Mathf.Abs(turn) > AboutFrom && Cat.Speed > Cat.WalkSpeed + 0.02f && !_edgeBraking)
+            if (Mathf.Abs(turn) > AboutFrom && Cat.Speed > AboutSpeed && !_edgeBraking)
             {
                 reversing = true;
-                // Going: first it slows almost to a stop, straight on, its legs stepping all the way;
-                // then it turns.
+                // Going: first it slows, straight on, looking round already, its legs stepping all the way;
+                // the last of its speed it loses in the turn itself.
                 if (!_slowing) Cat.SlowTo(Gait.Walk, Cat.Face["aboutBrake"]);
                 _slowing = true;
                 rung = _rung = 1;
                 wanted = Flat(GlobalBasis.Z);
+                lookRound = target;
             }
             else if (Mathf.Abs(turn) > AboutFrom)
             {
@@ -162,14 +164,17 @@ public partial class CatController : CharacterBody3D
                 // No skid where it would slide over an edge or into a wall.
                 float coming = Cat.Speed;
                 if (Drop(0.07f + coming * 0.12f) is not null || WallAhead(Flat(GlobalBasis.Z)) is < 0.15f) coming = 0f;
+                // (This frame's stride first: the turn itself starts moving it from the next.)
+                var on = Flat(GlobalBasis.Z) * coming * dt;
+                if (coming > 0f && Supported(GlobalPosition + on, Rotation.Y)) GlobalPosition += on;
                 _roundFrom = GlobalPosition;
                 _roundYaw = Rotation.Y;
-                // Round its front paws, as a rule; facing an edge, round its hind ones, the body staying
+                // Round in a small U, as a rule; near an edge a tighter one, or round its front paws; facing one, round its hind ones, the body staying
                 // back from it; where no way round keeps its paws on the floor, no about-turn: it turns
                 // on the spot as ever, a step at a time.
-                float? pivot = AboutPivot(turn, ref coming);
+                float? pivot = AboutPivot(turn, ref coming, out float wide);
                 if (pivot is null) goto turning;
-                Cat.AboutTurn(turn, coming, pivot.Value);
+                Cat.AboutTurn(turn, coming, pivot.Value, wide);
                 if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ABOUT {_time:0.00}s turn={Mathf.RadToDeg(turn):0} pivot={pivot} coming={coming:0.00} from={GlobalPosition}");
                 _rung = -1; // after it, whatever gait is asked for, at once
                 _spin = 0f;
@@ -238,7 +243,7 @@ public partial class CatController : CharacterBody3D
         }
 
         // The head: where it is steered, or where the player looks.
-        Cat.LookYaw = still ? viewYaw : Mathf.Atan2(wanted.X, wanted.Z);
+        Cat.LookYaw = lookRound ?? (still ? viewYaw : Mathf.Atan2(wanted.X, wanted.Z));
         if (View is not null) Cat.LookPitch = Mathf.RadToDeg(View.GlobalRotation.X) + 14f;
 
         if (rung != _rung)
@@ -516,6 +521,7 @@ public partial class CatController : CharacterBody3D
     // ----- Turning round -----
 
     private const float AboutFrom = 2.1f; // radians: asked to turn further than this, it turns round on the spot
+    private const float AboutSpeed = 0.24f; // metres a second: slowed to this, it goes into the turn
     private bool _slowing;                 // slowing down to turn round
     private bool _gentle;                  // just turned round: off again, smoothly
     private Vector3 _roundFrom;
@@ -527,19 +533,20 @@ public partial class CatController : CharacterBody3D
     /// middle, or the hind ones (cm ahead of the middle); null if none will do. Coming at speed, and
     /// that carries it too far, it turns without the drift.
     /// </summary>
-    private float? AboutPivot(float turn, ref float coming)
+    private float? AboutPivot(float turn, ref float coming, out float wide)
     {
         var start = Basis.FromEuler(new Vector3(0f, _roundYaw, 0f));
         foreach (float c in coming > 0f ? [coming, 0f] : new[] { 0f })
-            foreach (float pivot in new[] { PaperCat.AboutPivotFront, 0f, PaperCat.AboutPivotHind })
+            foreach (var (pivot, across) in new[] { (0f, 1f), (0f, 0.4f), (PaperCat.AboutPivotFront, 0.4f), (PaperCat.AboutPivotHind, 0.7f) })
             {
                 bool all = true;
-                foreach (var (yaw, at) in Cat.AboutPreview(turn, c, pivot))
+                foreach (var (yaw, at) in Cat.AboutPreview(turn, c, pivot, across))
                     if (!Supported(_roundFrom + start * at, _roundYaw + yaw)) { all = false; break; }
                 if (!all) continue;
-                coming = c;
+                (coming, wide) = (c, across);
                 return pivot;
             }
+        wide = 1f;
         return null;
     }
 
