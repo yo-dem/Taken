@@ -16,11 +16,11 @@ public partial class Alley : Node3D
 {
     private const float Width = 3f, Length = 20f, Street = 4f; // the lane runs along +z from 0; the cross street after it
 
-    private static readonly Color Warm = new(1f, 0.62f, 0.3f), Red = new(1f, 0.14f, 0.1f), Teal = new(0.25f, 0.95f, 0.85f), Cold = new(0.6f, 0.7f, 1f);
+    private static readonly Color Warm = new(1f, 0.62f, 0.3f), Peach = new(1f, 0.5f, 0.34f), Cream = new(1f, 0.78f, 0.5f), Cold = new(0.6f, 0.7f, 1f);
 
     private readonly RandomNumberGenerator _random = new() { Seed = 11 };
     private readonly RandomNumberGenerator _wear = new() { Seed = 23 }; // the walls' wear and what is stuck on them, apart, so the layout stays as it was
-    private readonly Dictionary<Color, StandardMaterial3D> _plain = [];
+    private readonly Dictionary<Color, ShaderMaterial> _plain = [];
     private CatController _player = null!;
     private FollowCamera _view = null!;
 
@@ -28,14 +28,26 @@ public partial class Alley : Node3D
     {
         var environment = Night.Environment();
         environment.BackgroundMode = Godot.Environment.BGMode.Sky;
-        environment.Sky = Night.Sky();
+        environment.Sky = PaperSky();
+        // Drier air than a city's, and more of the sky's light: paper is pale.
+        environment.AmbientLightColor = new Color(0.46f, 0.5f, 0.78f);
+        environment.AmbientLightEnergy = 0.8f;
+        environment.AdjustmentSaturation = 1f;
+        environment.AdjustmentContrast = 1f;
+        environment.FogDensity = 0.022f;
+        environment.FogLightColor = new Color(0.1f, 0.12f, 0.27f);
+        environment.VolumetricFogDensity = 0.015f;
         AddChild(new WorldEnvironment { Environment = environment });
         AddChild(new DirectionalLight3D
         {
             Name = "Moon",
-            RotationDegrees = new Vector3(-65f, -20f, 0f),
+            RotationDegrees = new Vector3(-58f, 155f, 0f),
             LightColor = new Color(0.45f, 0.55f, 0.85f),
-            LightEnergy = 0.15f,
+            LightEnergy = 0.55f,
+            ShadowEnabled = true,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
+            DirectionalShadowMaxDistance = 26f,
+            ShadowBlur = 1.5f,
         });
 
         Ground();
@@ -43,6 +55,7 @@ public partial class Alley : Node3D
         DeadEnd();
         FarSide();
         Strings();
+        Stars();
         Signs();
         Props();
         Mist();
@@ -196,6 +209,8 @@ public partial class Alley : Node3D
     public override void _Process(double delta)
     {
         // For checking: poslog=1 prints where the cat is, how high, how fast.
+        foreach (var (star, phase) in _stars)
+            star.Rotation = new Vector3(0f, 0.9f * Mathf.Sin(Time.GetTicksMsec() * 0.0004f + phase), 0.06f * Mathf.Sin(Time.GetTicksMsec() * 0.0007f + phase * 2f));
         _logT += (float)delta;
         if (Shot.Args.ContainsKey("footlog") && _player.Cat.FootingNow is var (paws, pitch, roll, stretch))
         {
@@ -226,17 +241,18 @@ public partial class Alley : Node3D
     /// </summary>
     private void Ground()
     {
-        var asphalt = Night.Rough(new Color(0.21f, 0.21f, 0.23f), 1.1f, 0.7f, 4f, 0.3f, 0.003f, 0.08f, 0.92f);
-        asphalt.SetShaderParameter("puddle_tile", 8f);
-        // A yellow line painted along the lane, 40 cm off the kerb.
-        asphalt.SetShaderParameter("stripe", new Vector4(1.25f, 0.05f, 0.6f, Length));
-        Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), asphalt);
+        var road = Paper(new Color(0.36f, 0.37f, 0.47f), crease: 0.9f, crumple: 0.035f);
+        road.SetShaderParameter("sheets", 1.7f);
+        road.SetShaderParameter("puddles", 1f);
+        // Strips of yellow paper along the lane, 40 cm off the kerb.
+        road.SetShaderParameter("stripe", new Vector4(1.25f, 0.04f, 0.6f, Length));
+        Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), road);
         const float Kerb = 0.06f;
-        var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
-        slabs.SetShaderParameter("slab", 0.6f);
+        var slabs = Paper(new Color(0.5f, 0.48f, 0.55f), crease: 0f);
+        slabs.SetShaderParameter("sheets", 0.6f);
         Box(new Vector3(-0.3f, 0f, 1f), new Vector3(0.98f, Kerb, Length - 1f), slabs); // under the walls too, set back or not: no gap at their foot
-        var stone = Night.Rough(new Color(0.55f, 0.55f, 0.57f), 0.04f, 0.2f, 2f, 0.15f, 0.0006f, 0.05f, 0.7f);
-        stone.SetShaderParameter("slab", 0.9f);
+        var stone = Paper(new Color(0.68f, 0.64f, 0.64f), crease: 0f);
+        stone.SetShaderParameter("sheets", 0.9f);
         Box(new Vector3(0.68f, 0f, 1f), new Vector3(0.12f, Kerb + 0.002f, Length - 1f), stone);
         // Unseen slopes against the kerb, so the cat runs up onto it and off it as on level ground,
         // never knocked aside by its edge.
@@ -250,8 +266,8 @@ public partial class Alley : Node3D
     {
         Color[] walls =
         [
-            new(0.36f, 0.36f, 0.4f), new(0.3f, 0.32f, 0.38f), new(0.42f, 0.35f, 0.33f),
-            new(0.3f, 0.34f, 0.36f), new(0.38f, 0.37f, 0.41f),
+            new(0.34f, 0.38f, 0.58f), new(0.5f, 0.42f, 0.56f), new(0.62f, 0.5f, 0.46f),
+            new(0.3f, 0.42f, 0.5f), new(0.56f, 0.52f, 0.6f),
         ];
         foreach (int side in new[] { -1, 1 })
         {
@@ -267,6 +283,7 @@ public partial class Alley : Node3D
                 float front = side < 0 ? -inset : Width + inset;
                 float back = side < 0 ? front - 5f : front + 5f;
                 Box(new Vector3(Mathf.Min(front, back), 0f, z), new Vector3(5f, high, long_), Wall(color));
+                Gable(side, front, z, long_, high, color);
                 Front(side, front, z, long_, high, color);
                 Bills(side, front, z, long_);
                 z += long_;
@@ -285,7 +302,7 @@ public partial class Alley : Node3D
         if (pick < 0.45f && long_ >= 3f)
         {
             // A shop: a lit window, an awning over it, the light it throws on the lane.
-            var glow = _random.Randf() < 0.35f ? Warm : _random.Randf() < 0.5f ? Teal : Cold;
+            var glow = _random.Randf() < 0.35f ? Warm : _random.Randf() < 0.5f ? Peach : Cream;
             float wide = long_ - 1.4f;
             Pane(side, new Vector3(Out(0.012f), 1.2f, mid), new Vector2(wide, 1.3f), 0, glow, 0.5f, new Vector2(Mathf.Max(2f, Mathf.Round(wide / 0.9f)), 1f));
             _lastPane!.SetShaderParameter("scene", _shopScenes[_shops++ % _shopScenes.Length]);
@@ -306,8 +323,9 @@ public partial class Alley : Node3D
         else
         {
             // A door, dark, and a small lamp over it.
-            Box(new Vector3(side < 0 ? front : front - 0.04f, 0f, mid - 0.5f), new Vector3(0.04f, 2.1f, 1f), Plain(wall * 0.45f), false);
-            Night.Panel(this, new Vector3(Out(0.08f), 2.35f, mid), new Vector3(0.12f, 0.1f, 0.2f), Warm, 3f);
+            Box(new Vector3(side < 0 ? front : front - 0.04f, 0f, mid - 0.5f), new Vector3(0.04f, 2.1f, 1f), Plain(new Color(wall.R * 0.9f, wall.G * 0.6f, wall.B * 0.6f)), false);
+            PaperLantern(new Vector3(Out(0.16f), 2.35f, mid), 0.1f, Warm, 0.1f);
+            Box(new Vector3(side < 0 ? front : front - 0.18f, 2.53f, mid - 0.01f), new Vector3(0.18f, 0.02f, 0.02f), Plain(new Color(0.36f, 0.26f, 0.26f)), false);
             Night.Lamp(this, new Vector3(Out(0.4f), 1.6f, mid), Warm, 0.5f, 1.8f);
         }
 
@@ -321,7 +339,7 @@ public partial class Alley : Node3D
                 at.X = Out(0.012f);
                 var opening = new Vector2(size.Z, size.Y);
                 if (lit < 0.1f) Pane(side, at, opening, 1, Warm, _random.RandfRange(0.25f, 0.5f) * 1.6f, new Vector2(2f, 2f));
-                else if (lit < 0.22f) Pane(side, at, opening, 1, _random.Randf() < 0.5f ? Cold : Teal, 0.55f, new Vector2(2f, 2f));
+                else if (lit < 0.22f) Pane(side, at, opening, 1, _random.Randf() < 0.5f ? Cream : Peach, 0.4f, new Vector2(2f, 2f));
                 else Pane(side, at, opening, 2, Warm, 0f, new Vector2(2f, 2f));
                 // A sill under it.
                 Box(new Vector3(side < 0 ? front : front - 0.07f, at.Y - size.Y / 2f - 0.05f, at.Z - size.Z / 2f - 0.05f), new Vector3(0.07f, 0.05f, size.Z + 0.1f), Plain(new Color(0.45f, 0.44f, 0.43f)), false);
@@ -333,7 +351,9 @@ public partial class Alley : Node3D
         {
             float y = _random.RandfRange(2.6f, Mathf.Min(high - 1f, 6f));
             float z = _random.RandfRange(z0 + 0.5f, z0 + long_ - 1.2f);
-            Box(new Vector3(side < 0 ? front : front - 0.35f, y, z), new Vector3(0.35f, 0.5f, 0.7f), Plain(new Color(0.55f, 0.56f, 0.58f)), false);
+            // A flower box, where a city would have its machines.
+            Box(new Vector3(side < 0 ? front : front - 0.2f, y, z), new Vector3(0.2f, 0.16f, 0.7f), Plain(new Color(0.62f, 0.36f, 0.28f)), false);
+            for (int k = 0; k < 5; k++) Leaf(new Vector3(Out(0.1f), y + 0.16f, z + 0.1f + k * 0.125f), k);
         }
         if (_random.Randf() < 0.6f)
         {
@@ -346,27 +366,191 @@ public partial class Alley : Node3D
     private void DeadEnd()
     {
         Box(new Vector3(-0.5f, 0f, -1.5f), new Vector3(Width + 1f, 8f, 1f), Wall(new Color(0.36f, 0.34f, 0.38f)));
-        Box(new Vector3(0.9f, 0f, -0.53f), new Vector3(1f, 2.1f, 0.04f), Plain(new Color(0.15f, 0.14f, 0.16f)), false);
-        Night.Panel(this, new Vector3(1.4f, 2.4f, -0.48f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 2f);
-        Night.Lamp(this, new Vector3(1.4f, 2.2f, 0f), Cold, 1.2f, 3f);
+        Box(new Vector3(0.9f, 0f, -0.53f), new Vector3(1f, 2.1f, 0.04f), Plain(new Color(0.42f, 0.26f, 0.28f)), false);
+        PaperLantern(new Vector3(1.4f, 2.4f, -0.36f), 0.12f, Cream, 0.8f);
+        Night.Lamp(this, new Vector3(1.4f, 2.2f, 0f), Cream, 1f, 3f);
     }
 
-    /// <summary>Across the street ahead: a tall facade full of lit windows, bright and cold through the haze.</summary>
+    /// <summary>Across the street ahead: houses cut from card, row behind row, each paler, a few windows lit, and a paper moon on a thread.</summary>
     private void FarSide()
     {
         float z = Length + Street;
-        Box(new Vector3(-12f, 0f, z), new Vector3(Width + 24f, 14f, 3f), Wall(new Color(0.3f, 0.3f, 0.36f)));
-        for (float y = 1f; y < 13f; y += 2.2f)
-            for (float x = -10.5f; x < Width + 10f; x += 1.4f)
+        Box(new Vector3(-12f, 0f, z), new Vector3(Width + 24f, 14f, 1f), null); // the way ends here
+        Color[] rows = [new(0.3f, 0.32f, 0.5f), new(0.36f, 0.4f, 0.62f), new(0.44f, 0.48f, 0.72f)];
+        for (int r = 0; r < rows.Length; r++)
+        {
+            var sheet = Paper(rows[r], crease: 1.2f, crumple: 0.03f);
+            float x = -11f - r * 1.3f;
+            float at = z + r * 2.2f;
+            while (x < Width + 11f)
             {
-                float lit = _random.Randf();
-                if (lit > 0.55f) continue;
-                Night.Panel(this, new Vector3(x, y + 0.6f, z - 0.02f), new Vector3(0.8f, 1.1f, 0.04f), lit < 0.4f ? Cold : Warm, _random.RandfRange(0.5f, 1.1f));
+                float wide = _wear.RandfRange(1.6f, 2.8f), high = 2.4f + r * 1.7f + _wear.RandfRange(0f, 1.3f);
+                float deep = 0.05f + 0.02f * _wear.Randf();
+                Box(new Vector3(x, 0f, at), new Vector3(wide, high, deep), sheet, false);
+                AddChild(new MeshInstance3D
+                {
+                    Mesh = new PrismMesh { Size = new Vector3(wide + 0.16f, _wear.RandfRange(0.7f, 1.3f), deep) },
+                    MaterialOverride = Plain(new Color(rows[r].R * 0.8f + 0.12f, rows[r].G * 0.7f, rows[r].B * 0.75f)),
+                    Position = new Vector3(x + wide / 2f, high + 0.4f, at + deep / 2f + 0.011f),
+                });
+                for (float y = 0.9f; y + 0.6f < high; y += 1.15f)
+                    for (float w = x + 0.3f; w + 0.5f < x + wide; w += 0.75f)
+                        if (_wear.Randf() < 0.3f)
+                            Night.Panel(this, new Vector3(w + 0.2f, y + 0.3f, at - 0.006f), new Vector3(0.36f, 0.5f, 0.012f), _wear.Randf() < 0.7f ? Warm : Cream, 0.85f - r * 0.12f);
+                x += wide + 0.03f;
             }
-        // A street lamp on the far side, and the cold light of the street spilling into the lane's end.
-        Box(new Vector3(Width / 2f - 0.06f, 0f, z - 1f), new Vector3(0.12f, 4f, 0.12f), Plain(new Color(0.2f, 0.21f, 0.24f)), false);
-        Night.Panel(this, new Vector3(Width / 2f, 4.05f, z - 1.3f), new Vector3(0.3f, 0.1f, 0.7f), Cold, 4f);
-        Night.Lamp(this, new Vector3(Width / 2f, 3.6f, z - 1.6f), Cold, 5f, 9f);
+        }
+        // The moon: a disc of cream paper on a thread, large, over the roofs.
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 1.5f, BottomRadius = 1.5f, Height = 0.05f, RadialSegments = 28, Rings = 1 },
+            MaterialOverride = Lit(new Color(1f, 0.92f, 0.72f), 1.05f),
+            Position = new Vector3(0.9f, 10.6f, z + 9f),
+            RotationDegrees = new Vector3(90f, 0f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        Thread(new Vector3(0.9f, 12.1f, z + 9f), 16f, 0.02f);
+
+        // A lantern on a post on the far side, its light spilling into the lane's end.
+        Box(new Vector3(Width / 2f - 0.05f, 0f, z - 1f), new Vector3(0.1f, 2.6f, 0.1f), Plain(new Color(0.3f, 0.26f, 0.3f)), false);
+        PaperLantern(new Vector3(Width / 2f, 2.35f, z - 1.3f), 0.2f, Warm);
+        Night.Lamp(this, new Vector3(Width / 2f, 2.2f, z - 1.6f), Warm, 3f, 7f);
+    }
+
+    private readonly List<(Node3D Star, float Phase)> _stars = [];
+
+    /// <summary>Folded paper stars hung over the lane on threads, turning a little.</summary>
+    private void Stars()
+    {
+        var mesh = StarMesh();
+        for (int i = 0; i < 16; i++)
+        {
+            var at = new Vector3(_wear.RandfRange(0.4f, Width - 0.4f), _wear.RandfRange(4.4f, 7.5f), 2f + i * 1.35f);
+            float size = _wear.RandfRange(0.1f, 0.2f);
+            var star = new MeshInstance3D
+            {
+                Mesh = mesh,
+                MaterialOverride = Lit(new Color(1f, 0.86f, 0.55f), _wear.RandfRange(0.6f, 1.1f)),
+                Position = at,
+                Scale = Vector3.One * size,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(star);
+            Thread(at + Vector3.Up * size, 12f - at.Y, 0.004f);
+            _stars.Add((star, _wear.Randf() * Mathf.Tau));
+        }
+    }
+
+    /// <summary>A five-pointed star a unit across, its ridges folded up on both faces.</summary>
+    private static ArrayMesh StarMesh()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        st.SetSmoothGroup(uint.MaxValue); // faceted
+        Vector3 Point(int k)
+        {
+            float a = k * Mathf.Pi / 5f, r = k % 2 == 0 ? 1f : 0.45f;
+            return new Vector3(Mathf.Sin(a) * r, Mathf.Cos(a) * r, 0f);
+        }
+        for (int k = 0; k < 10; k++)
+            foreach (float up in new[] { 0.28f, -0.28f })
+            {
+                var (a, b) = up > 0f ? (Point(k), Point(k + 1)) : (Point(k + 1), Point(k));
+                st.AddVertex(new Vector3(0f, 0f, up)); st.AddVertex(a); st.AddVertex(b);
+            }
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    /// <summary>A thread hanging from out of sight down to a point.</summary>
+    private void Thread(Vector3 from, float long_, float thick) => AddChild(new MeshInstance3D
+    {
+        Mesh = new BoxMesh { Size = new Vector3(thick, long_, thick) },
+        MaterialOverride = _thread ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.3f, 0.32f, 0.46f) },
+        Position = from + Vector3.Up * long_ / 2f,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+    });
+
+    private StandardMaterial3D? _thread;
+
+    /// <summary>Paper with a light behind it: its own glow, shaded a little by the light round it.</summary>
+    private static StandardMaterial3D Lit(Color color, float glow) => new()
+    {
+        AlbedoColor = color * 0.5f,
+        Roughness = 0.9f,
+        EmissionEnabled = true,
+        Emission = color,
+        EmissionEnergyMultiplier = glow * 0.75f,
+    };
+
+    /// <summary>A round paper lantern, ribbed, on a thread, dark card at its ends; it only glows (light it with a lamp).</summary>
+    private void PaperLantern(Vector3 at, float r, Color color, float thread = 0.25f)
+    {
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = r, Height = r * 1.7f, RadialSegments = 10, Rings = 5 },
+            MaterialOverride = Lit(color, 2f),
+            Position = at,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        foreach (float y in new[] { -0.86f, 0.86f })
+            AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = r * 0.45f, BottomRadius = r * 0.45f, Height = r * 0.16f, RadialSegments = 10, Rings = 1 },
+                MaterialOverride = Plain(new Color(0.24f, 0.16f, 0.2f)),
+                Position = at + Vector3.Up * r * y,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        Thread(at + Vector3.Up * r * 0.9f, thread, 0.006f);
+    }
+
+    /// <summary>The roof a house shows the lane: a gable cut from card over its front, by turns pointed or stepped.</summary>
+    private void Gable(int side, float front, float z, float long_, float high, Color color)
+    {
+        var roof = Plain(new Color(color.R * 0.75f + 0.16f, color.G * 0.6f, color.B * 0.62f));
+        float mid = z + long_ / 2f, x = front + side * 0.03f;
+        if (_wear.Randf() < 0.6f)
+            AddChild(new MeshInstance3D
+            {
+                Mesh = new PrismMesh { Size = new Vector3(long_ + 0.2f, _wear.RandfRange(1f, 1.7f), 0.16f) },
+                MaterialOverride = roof,
+                Position = new Vector3(x, high + 0.5f, mid),
+                RotationDegrees = new Vector3(0f, 90f, 0f),
+            });
+        else
+            for (int k = 0; k < 3; k++)
+                Box(new Vector3(x - 0.08f, high + k * 0.35f, z + (k + 0.5f) * long_ / 7f), new Vector3(0.16f, 0.35f, long_ * (1f - (2f * k + 1f) / 7f)), roof, false);
+        // The tab it is glued down by, along its foot.
+        for (float t = z + 0.12f; t + 0.4f < z + long_; t += 0.55f)
+            Box(new Vector3(side < 0 ? front : front - 0.07f, side < 0 ? 0.06f : 0f, t), new Vector3(0.07f, 0.004f, 0.42f), Plain(new Color(color.R * 1.1f, color.G * 1.1f, color.B * 1.1f)), false);
+    }
+
+    private void Leaf(Vector3 at, int k) => AddChild(new MeshInstance3D
+    {
+        Mesh = new PrismMesh { Size = new Vector3(0.09f, 0.16f + 0.05f * (k % 3), 0.02f) },
+        MaterialOverride = Plain(k % 2 == 0 ? new Color(0.3f, 0.5f, 0.42f) : new Color(0.42f, 0.6f, 0.42f)),
+        Position = at + Vector3.Up * 0.07f,
+        RotationDegrees = new Vector3((k * 37) % 30 - 15f, 40f + k * 50f, 0f),
+    });
+
+    /// <summary>A shader of coloured paper (scenes/paper/paper.gdshader): its facets' size in metres and how much they lean.</summary>
+    private static ShaderMaterial Paper(Color colour, float crease = 0.35f, float crumple = 0.04f)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/paper.gdshader") };
+        material.SetShaderParameter("noise", Night.Noise);
+        material.SetShaderParameter("grain_noise", Night.GrainNoise);
+        material.SetShaderParameter("colour", colour);
+        material.SetShaderParameter("crease", crease);
+        material.SetShaderParameter("crumple", crumple);
+        return material;
+    }
+
+    /// <summary>Sheets of blue paper torn into clouds, pinholes for stars (scenes/paper/sky.gdshader).</summary>
+    private static Sky PaperSky()
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/sky.gdshader") };
+        material.SetShaderParameter("noise", Night.Noise);
+        return new Sky { SkyMaterial = material, ProcessMode = Sky.ProcessModeEnum.Incremental, RadianceSize = Sky.RadianceSizeEnum.Size32 };
     }
 
     /// <summary>Bulbs strung zigzag across the lane from wall to wall, warm, with a few lights along them.</summary>
@@ -378,7 +562,33 @@ public partial class Alley : Node3D
             float y = 3.6f + (i % 2) * 0.4f;
             var a = new Vector3(0f, y, z);
             var b = new Vector3(Width, y - 0.2f, z + (i % 2 == 0 ? 1.6f : -1.2f));
-            Night.Bulbs(this, a, b, 14, 0.35f);
+            // Small paper lanterns and pennants by turns on a thread.
+            Color[] flags = [new(0.75f, 0.42f, 0.36f), new(0.85f, 0.72f, 0.45f), new(0.42f, 0.5f, 0.72f), new(0.8f, 0.76f, 0.7f)];
+            const int Hung = 15;
+            var last = a;
+            for (int k = 1; k <= Hung + 1; k++)
+            {
+                float t = k / (Hung + 1f);
+                var p = a.Lerp(b, t) + Vector3.Down * 0.35f * 4f * t * (1f - t);
+                var along = p - last;
+                AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(0.005f, 0.005f, along.Length()) },
+                    MaterialOverride = Plain(new Color(0.3f, 0.3f, 0.38f)),
+                    Transform = new Transform3D(Basis.LookingAt(along), (last + p) / 2f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                });
+                last = p;
+                if (k > Hung) break;
+                if (k % 4 == 2) { PaperLantern(p + Vector3.Down * 0.1f, 0.075f, k % 8 == 2 ? Warm : Peach, 0.05f); continue; }
+                AddChild(new MeshInstance3D
+                {
+                    Mesh = new PrismMesh { Size = new Vector3(0.13f, 0.16f, 0.004f) },
+                    MaterialOverride = Plain(flags[(k + i) % flags.Length]),
+                    Position = p + Vector3.Down * 0.08f,
+                    RotationDegrees = new Vector3(0f, i % 2 == 0 ? -28f : 22f, 180f),
+                });
+            }
             if (i == 2) Night.Lamp(this, (a + b) / 2f + Vector3.Down * 0.5f, Warm, 0.6f, 3f); // one pool of their light, the rest dark
         }
     }
@@ -386,16 +596,32 @@ public partial class Alley : Node3D
     /// <summary>A tall red sign standing out from the right wall, a teal one over a door on the left, a paper lantern.</summary>
     private void Signs()
     {
-        Night.Panel(this, new Vector3(Width - 0.35f, 3.4f, 8f), new Vector3(0.5f, 1.6f, 0.08f), Red, 5f);
-        Box(new Vector3(Width - 0.12f, 3.35f, 7.97f), new Vector3(0.12f, 0.06f, 0.06f), Plain(new Color(0.2f, 0.2f, 0.22f)), false);
-        Night.Lamp(this, new Vector3(Width - 0.6f, 3f, 8.4f), Red, 1f, 3f);
-
-        Night.Panel(this, new Vector3(0.06f, 2.9f, 13.5f), new Vector3(0.08f, 0.35f, 1.2f), Teal, 4f);
-        Night.Lamp(this, new Vector3(0.6f, 2.6f, 13.5f), Teal, 2f, 4f);
+        // Clusters of paper lanterns on brackets, where a city would have its neon.
+        void Cluster(float x, float z, float y, Color color)
+        {
+            Box(new Vector3(x < 1.5f ? 0f : x - 0.1f, y + 0.55f, z - 0.02f), new Vector3(x < 1.5f ? x + 0.1f : Width - x + 0.1f, 0.04f, 0.04f), Plain(new Color(0.36f, 0.26f, 0.26f)), false);
+            PaperLantern(new Vector3(x, y, z), 0.17f, color, 0.4f);
+            PaperLantern(new Vector3(x, y - 0.36f, z), 0.12f, color, 0.1f);
+        }
+        Cluster(Width - 0.45f, 8f, 3f, Peach);
+        Night.Lamp(this, new Vector3(Width - 0.6f, 2.7f, 8.2f), Peach, 1.2f, 3.2f);
+        Cluster(0.45f, 13.5f, 2.9f, Warm);
+        Night.Lamp(this, new Vector3(0.6f, 2.5f, 13.5f), Warm, 1.6f, 3.8f);
 
         // The lantern: hung from a bracket on the right wall, low; the one light that casts shadows.
         Box(new Vector3(Width - 0.5f, 2.05f, 11f - 0.02f), new Vector3(0.5f, 0.04f, 0.04f), Plain(new Color(0.2f, 0.2f, 0.22f)), false);
-        Night.Lantern(this, new Vector3(Width - 0.45f, 1.85f, 11f), 2f, 4f);
+        PaperLantern(new Vector3(Width - 0.45f, 1.85f, 11f), 0.13f, Warm, 0.1f);
+        AddChild(new OmniLight3D
+        {
+            Position = new Vector3(Width - 0.45f, 1.9f, 11f),
+            LightColor = new Color(1f, 0.58f, 0.28f),
+            LightEnergy = 2f,
+            OmniRange = 4f,
+            OmniAttenuation = 1.3f,
+            ShadowEnabled = true,
+            ShadowBlur = 2f,
+            ShadowNormalBias = 1.5f,
+        });
     }
 
     /// <summary>Something to jump on: a crate by a bin on the right, crates and bags on the kerb.</summary>
@@ -411,7 +637,7 @@ public partial class Alley : Node3D
     /// <summary>Mist lying low along the walls, thin where one walks (scenes/alley/mist.gdshader; mist= how much).</summary>
     private void Mist()
     {
-        float amount = Shot.Number("mist", 1f);
+        float amount = Shot.Number("mist", 0.25f);
         if (amount <= 0f) return;
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/mist.gdshader") };
         material.SetShaderParameter("noise", Night.Noise);
@@ -488,7 +714,7 @@ public partial class Alley : Node3D
     /// <summary>Steam rising from a point (scenes/alley/steam.gdshader); steam= how much.</summary>
     private void Steam(Vector3 at, float mouth, float amount)
     {
-        amount *= Shot.Number("steam", 1f);
+        amount *= Shot.Number("steam", 0f); // none in a world of paper
         if (amount <= 0f) return;
         var size = new Vector2(1.1f, 0.7f + 0.9f * amount);
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/steam.gdshader") };
@@ -553,14 +779,14 @@ public partial class Alley : Node3D
     private void Dumpster(Vector3 min, Vector3 size)
     {
         Box(min, size, null);
-        var green = Plain(new Color(0.16f, 0.28f, 0.22f));
-        var dark = Plain(new Color(0.09f, 0.16f, 0.13f));
+        var green = Plain(new Color(0.32f, 0.5f, 0.44f));
+        var dark = Plain(new Color(0.24f, 0.4f, 0.36f));
         var metal = Plain(new Color(0.1f, 0.1f, 0.11f));
         const float Lift = 0.1f, Lid = 0.06f;
         // (No two faces in one plane: they would flicker.)
         Box(min + new Vector3(0.03f, Lift, 0.035f), new Vector3(size.X - 0.06f, size.Y - Lift - Lid - 0.01f, size.Z - 0.07f), green, false);
         // The lid, with a wet sheen.
-        Box(min + new Vector3(0f, size.Y - Lid, 0f), new Vector3(size.X, Lid, size.Z), new StandardMaterial3D { AlbedoColor = new Color(0.09f, 0.16f, 0.13f), Roughness = 0.35f }, false);
+        Box(min + new Vector3(0f, size.Y - Lid, 0f), new Vector3(size.X, Lid, size.Z), Plain(new Color(0.4f, 0.6f, 0.52f)), false);
         Box(min + new Vector3(0.01f, size.Y - Lid - 0.02f, 0.01f), new Vector3(size.X - 0.02f, 0.02f, size.Z - 0.02f), dark, false); // the lid's lip
         foreach (float y in new[] { 0.32f, 0.6f })
         {
@@ -674,6 +900,7 @@ public partial class Alley : Node3D
         material.SetShaderParameter("energy", energy);
         material.SetShaderParameter("size", size);
         material.SetShaderParameter("panes", panes);
+        material.SetShaderParameter("noise", Night.Noise);
         material.SetShaderParameter("seed", _wear.Randf() * 50f);
         AddChild(new MeshInstance3D
         {
@@ -715,9 +942,10 @@ public partial class Alley : Node3D
             });
             AddChild(new MeshInstance3D
             {
-                Mesh = new BoxMesh { Size = new Vector3(0.01f, 0.14f, each) },
+                Mesh = new PrismMesh { Size = new Vector3(each, 0.15f, 0.008f) }, // cut in points
                 MaterialOverride = m,
                 Position = new Vector3(Out(Deep + 0.006f), Top - Drop - 0.07f, z), // clear of the ends of the arms
+                RotationDegrees = new Vector3(0f, 90f, 180f),
             });
         }
         var metal = Plain(new Color(0.12f, 0.12f, 0.13f));
@@ -744,15 +972,9 @@ public partial class Alley : Node3D
     /// <summary>A wall: rough plaster, stained and patched, or bricks; one or the other by chance.</summary>
     private ShaderMaterial Wall(Color color)
     {
-        ShaderMaterial wall;
-        if (_random.Randf() < 0.45f)
-        {
-            wall = Night.Rough(color * new Color(1.1f, 0.92f, 0.85f), 0.07f, 0.16f, 3f, 0.22f, 0.003f);
-            wall.SetShaderParameter("brick", new Vector2(0.24f, 0.075f));
-            wall.SetShaderParameter("brick_vary", 0.14f);
-        }
-        else wall = Night.Rough(color, 0.12f, 0.2f, 2.5f, 0.3f, 0.0025f);
-        wall.SetShaderParameter("age", 0.6f + 0.4f * _wear.Randf());
+        var wall = Paper(color, crease: 0.8f, crumple: 0.045f);
+        wall.SetShaderParameter("bricks", _random.Randf() < 0.45f ? 0.9f : 0.35f);
+        wall.SetShaderParameter("torn", 0.15f + 0.6f * _wear.Randf());
         return wall;
     }
 
@@ -779,12 +1001,7 @@ public partial class Alley : Node3D
                     Sheet(side, at, size, paper ? 1 : 0, (_wear.Randf() - 0.5f) * 8f);
                 }
             }
-            else if (roll < 0.75f)
-            {
-                // A tag, sprayed at arm's height.
-                Sheet(side, new Vector3(Out(0.004f), 0.6f + _wear.Randf() * 0.7f, end), new Vector2(0.75f, 0.45f), 2, (_wear.Randf() - 0.5f) * 10f);
-            }
-            else if (roll < 0.87f)
+            else if (roll > 0.75f && roll < 0.87f)
             {
                 // A cable down the wall to a meter box.
                 float top = 3.2f + _wear.Randf() * 2f;
@@ -820,10 +1037,10 @@ public partial class Alley : Node3D
         });
     }
 
-    private StandardMaterial3D Plain(Color color)
+    private ShaderMaterial Plain(Color color)
     {
         if (!_plain.TryGetValue(color, out var material))
-            _plain[color] = material = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.92f };
+            _plain[color] = material = Paper(color);
         return material;
     }
 
@@ -840,6 +1057,7 @@ public partial class Alley : Node3D
             return;
         }
         var mesh = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = material };
+        if (material is ShaderMaterial) mesh.SetInstanceShaderParameter("extent", size / 2f); // its cut edges
         if (!collide)
         {
             mesh.Position = at;
