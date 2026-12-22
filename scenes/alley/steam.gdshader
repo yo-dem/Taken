@@ -8,7 +8,7 @@ uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 uniform vec2 size = vec2(0.9, 1.3); // metres
 uniform float mouth = 0.12;         // half the width it comes out of, metres
-uniform float amount = 0.6;
+uniform float amount = 0.35;
 uniform float seed = 0.0;
 
 varying float above;
@@ -32,15 +32,15 @@ void fragment() {
 	// It comes in breaths, never quite stopping.
 	float breath = 0.7 + 0.3 * sin(TIME * 0.45 + seed * 7.0) * sin(TIME * 0.17 + seed * 3.0);
 	// Bent by the air, more the higher it is.
-	x += (texture(noise, vec2(seed * 0.13, y / 16.0 - TIME * 0.018)).r - 0.5) * 0.5 * up;
+	x += (texture(noise, vec2(seed * 0.13, y / 16.0 - TIME * 0.009)).r - 0.5) * 0.5 * up;
 	float wide = mouth * 1.2 + (size.x * 0.42 - mouth * 1.2) * pow(up, 0.75);
 	float body = 1.0 - smoothstep(0.0, 1.0, abs(x) / wide);
 	// Wisps stretched upwards, spreading with it.
 	vec2 q = vec2(x * mix(1.0, mouth / wide, 0.4), y);
-	vec2 warp = vec2(texture(noise, q / 3.0 + vec2(seed, -TIME * 0.05)).r - 0.5) * 0.2;
-	float a = texture(noise, (q + warp) / vec2(4.2, 5.6) + vec2(seed * 0.7, TIME * 0.055)).r;
-	float b = texture(noise, (q - warp) / vec2(1.9, 2.6) + vec2(seed * 1.3, TIME * 0.15)).r;
-	float wisps = smoothstep(0.1, 0.8, a * 0.68 + b * 0.32);
+	vec2 warp = vec2(texture(noise, q / 3.0 + vec2(seed, -TIME * 0.02)).r - 0.5) * 0.2;
+	float a = texture(noise, (q + warp) / vec2(4.2, 5.6) + vec2(seed * 0.7, TIME * 0.026)).r;
+	float b = texture(noise, (q - warp) / vec2(1.9, 2.6) + vec2(seed * 1.3, TIME * 0.06)).r;
+	float wisps = smoothstep(0.05, 1.0, a * 0.68 + b * 0.32);
 	float thin = smoothstep(0.0, 0.05, up) * pow(1.0 - up, 1.4);
 	// Soft against whatever stands in it, and as the camera goes through it.
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_texture, SCREEN_UV).r, 1.0);

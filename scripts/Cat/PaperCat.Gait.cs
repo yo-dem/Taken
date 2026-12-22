@@ -238,6 +238,9 @@ public partial class PaperCat
         var target = new Vector3(rest.X + (front ? g.Out.X : g.Out.Y) * sign, height, forward);
         int leg = (front ? 1 : 0) + (sign < 0f ? 2 : 0);
         _pawWas[leg] = target;
+        // In the air: how far on over the floor it comes down, the body going on meanwhile.
+        _pawAhead[leg] = phase < g.Duty || g.Going <= 0f ? 0f
+            : Mathf.Max(0.01f, (front ? g.Reach.X : g.Reach.Y) + g.Sweep * 0.5f - travel + g.Sweep / g.Duty * (1f - phase));
         target += _slip[leg]; // turning: where the turn has left it
         if (leap is { } s) target += LeapPaw(s, front);
 

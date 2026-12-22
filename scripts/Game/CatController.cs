@@ -28,6 +28,9 @@ public partial class CatController : CharacterBody3D
     /// <summary>For checking: the same idle choices every run.</summary>
     public ulong? IdleSeed;
 
+    /// <summary>The collision layer of the unseen slopes against small steps: they carry the cat's body, its paws stand on the step itself.</summary>
+    public const uint SlopeLayer = 1u << 1;
+
     private int _rung; // the gait last asked for: 0 still, 1 walk, 2 trot, 3 run
     private float _time, _spin;
     private const float Gravity = 9.8f;
@@ -42,7 +45,7 @@ public partial class CatController : CharacterBody3D
         {
             Log = Taken.Tools.Shot.Args.ContainsKey("idlelog"),
             // Room on the floor round it for a gesture or a pose that reaches out.
-            Room = (half, ahead, behind) => !IsOnFloor() || Supported(GlobalPosition, Rotation.Y, half, ahead, behind),
+            Room = (half, ahead, behind) => !IsOnFloor() || (Supported(GlobalPosition, Rotation.Y, half, ahead, behind) && LevelUnder(half, ahead, behind)),
         };
 
         // A capsule lying along the body, from the chest to the haunches, its bottom at the paws.
@@ -52,6 +55,17 @@ public partial class CatController : CharacterBody3D
             Position = new Vector3(0f, 0.046f, 0.01f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
         });
+        CollisionMask |= SlopeLayer;
+        Cat.Grounded = () => IsOnFloor() || _turned;
+        Cat.Ground = at =>
+        {
+            // The floor as it is seen: the unseen slopes at a kerb only carry the body.
+            float y = GlobalPosition.Y;
+            using var query = PhysicsRayQueryParameters3D.Create(at with { Y = y + SmallStep + 0.01f }, at with { Y = y - SmallStep - 0.01f }, uint.MaxValue ^ SlopeLayer);
+            query.Exclude = [GetRid()];
+            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            return hit.Count > 0 ? ((Vector3)hit["position"]).Y : null;
+        };
         FloorSnapLength = 0.09f; // down a small step (a kerb) it stays on its feet, never falling
         FloorMaxAngle = Mathf.DegToRad(40f);
     }
@@ -528,6 +542,15 @@ public partial class CatController : CharacterBody3D
             if (Ray(p + Vector3.Up * 0.02f, p + Vector3.Down * (SmallStep + 0.01f)).Count == 0) return false; // a small step down (a kerb) still holds it
         }
         return true;
+    }
+
+    /// <summary>Whether the floor round it is all at one height: no lying down across a kerb.</summary>
+    private bool LevelUnder(float half, float ahead, float behind)
+    {
+        float low = float.MaxValue, high = float.MinValue;
+        foreach (var corner in new[] { new Vector3(-half, 0f, ahead), new Vector3(half, 0f, ahead), new Vector3(-half, 0f, -behind), new Vector3(half, 0f, -behind) })
+            if (Cat.Ground?.Invoke(ToGlobal(corner)) is { } y) (low, high) = (Mathf.Min(low, y), Mathf.Max(high, y));
+        return high - low < 0.01f;
     }
 
     /// <summary>Carries the cat round its about-turn; once round, off again at once.</summary>

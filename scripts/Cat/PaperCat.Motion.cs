@@ -39,6 +39,7 @@ public partial class PaperCat
     /// </summary>
     public void Transition(CatPose pose, Gait? gait = null, float seconds = 0.6f)
     {
+        Unfoot();
         // A gesture under way is let go, from wherever it has got to.
         bool fromGesture = _gesture is not null;
         (_gesture, _waiting) = (null, null);
@@ -140,6 +141,8 @@ public partial class PaperCat
         PollBody();
         UpdateFur();
         if (_toPosition.Length == 0) return;
+        Unfoot();
+        System.Array.Clear(_pawAhead);
         float dt = (float)delta;
         _time += dt;
         _blend = Mathf.Min(1f, _blend + dt / _blendSeconds);
@@ -204,6 +207,7 @@ public partial class PaperCat
         // Eyes and ears are placed by the face settings, which can change while the cat moves.
         foreach (var ear in new[] { B("ear.L"), B("ear.R") })
             _skeleton.SetBonePosePosition(ear, _skeleton.GetBoneRest(ear).Origin);
+        Foot(dt); // last: the paws and the body to the floor under them, where it is not level
     }
 
     private static Quaternion Euler(float x, float y, float z) =>

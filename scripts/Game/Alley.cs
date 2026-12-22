@@ -103,6 +103,22 @@ public partial class Alley : Node3D
             // Across the lane slantwise, up onto the pavement, along it, and down off it again.
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 4f ? (new Vector2(Shot.Number("side", 1f), 1f).Normalized(), 3, false) : t < 6f ? (new Vector2(0f, 1f), 3, false) : t < 8.5f ? (new Vector2(-Shot.Number("side", 1f), 1f).Normalized(), 3, false) : (Vector2.Zero, 0, false);
         }
+        if (drive == "step")
+        {
+            // Square at the kerb: gait= 2 trots, 3 runs; stops at stop= seconds (paws half way up), then goes on; down= starts on the pavement.
+            float dir = Shot.Args.ContainsKey("down") ? -1f : 1f, stop = Shot.Number("stop", 99f), slant = Shot.Number("slant", 0f);
+            int gait = (int)Shot.Number("gait", 2f);
+            if (Shot.Args.ContainsKey("sit")) GetTree().CreateTimer(stop + 0.05f).Timeout += _player.Sit; // sit=1: sits down there
+            _player.Position = new Vector3(dir > 0f ? 1.5f : 0.3f, dir > 0f ? 0f : 0.06f, 3f);
+            _player.Rotation = new Vector3(0f, -dir * Mathf.Pi / 2f, 0f);
+            _player.Driver = t => t < 1f || (t > stop && t < stop + 3f) || t > (dir > 0f ? 8f : 9f) ? (Vector2.Zero, 0, false) : (Way(new Vector3(-dir, 0f, slant)), gait, false);
+            // Whichever way the camera looks.
+            Vector2 Way(Vector3 to)
+            {
+                var forward = new Vector3(-_view.GlobalBasis.Z.X, 0f, -_view.GlobalBasis.Z.Z).Normalized();
+                return new Vector2(to.Dot(forward.Cross(Vector3.Up)), to.Dot(forward)).Normalized();
+            }
+        }
         if (drive == "bin")
         {
             // Up onto the crate by the bin, onto the bin, along it and down off its end, in the run.
@@ -117,6 +133,12 @@ public partial class Alley : Node3D
     {
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         _logT += (float)delta;
+        if (Shot.Args.ContainsKey("footlog") && _player.Cat.FootingNow is var (paws, pitch, roll, stretch))
+        {
+            // For checking: footlog=1 prints, a frame a line, each paw's floor over the body's (cm: hind left, front left, hind right, front right).
+            float y = _player.GlobalPosition.Y;
+            GD.Print($"FOOT {_player.GlobalPosition.X:0.000} y={y * 100f:0.0} paws={(paws[0] + y) * 100f:0.0} {(paws[1] + y) * 100f:0.0} {(paws[2] + y) * 100f:0.0} {(paws[3] + y) * 100f:0.0} pitch={pitch:0.0} roll={roll:0.0} long={stretch:0.00}");
+        }
         if (!Shot.Args.ContainsKey("poslog") || _logT < 0.25f) return;
         _logT = 0f;
         var at = _player.GlobalPosition;
@@ -338,10 +360,10 @@ public partial class Alley : Node3D
     /// <summary>The lane's drains: gratings at the foot of the kerb, a round cover in the middle, steam rising from them.</summary>
     private void Drains()
     {
-        Grating(4.1f, 0.6f);
-        Grating(10.2f, 0.9f);
-        Grating(16.4f, 0.7f);
-        Manhole(new Vector3(1.95f, 0f, 8.7f), 0.29f, 1f);
+        Grating(4.1f, 0.22f);
+        Grating(10.2f, 0.26f);
+        Grating(16.4f, 0.2f);
+        Manhole(new Vector3(1.95f, 0f, 8.7f), 0.29f, 0.32f);
     }
 
     /// <summary>A grating by the kerb: a dark pit under iron bars in a frame, and the mouth in the kerb over it.</summary>
@@ -396,7 +418,7 @@ public partial class Alley : Node3D
     {
         amount *= Shot.Number("steam", 1f);
         if (amount <= 0f) return;
-        var size = new Vector2(1.1f, 1.1f + 0.5f * amount);
+        var size = new Vector2(1.1f, 0.7f + 0.9f * amount);
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/steam.gdshader") };
         material.SetShaderParameter("noise", Night.Noise);
         material.SetShaderParameter("size", size);
@@ -500,7 +522,7 @@ public partial class Alley : Node3D
         {
             Points = new[] { foot, foot + up, foot + out_, foot + along, foot + along + up, foot + along + out_ },
         };
-        var body = new StaticBody3D();
+        var body = new StaticBody3D { CollisionLayer = CatController.SlopeLayer }; // it carries the body; the paws stand on the step
         body.AddChild(new CollisionShape3D { Shape = shape });
         AddChild(body);
     }
