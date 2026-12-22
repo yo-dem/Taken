@@ -62,6 +62,7 @@ public partial class Alley : Node3D
         Signs();
         Props();
         Traces();
+        Above();
         Mist();
         Drains();
 
@@ -90,6 +91,11 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("camyaw")) _view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
         if (Shot.Args.ContainsKey("campitch")) _view.Pitch = Mathf.DegToRad(Shot.Number("campitch", -14f));
         if (Shot.Args.ContainsKey("camdist")) _view.Distance = Shot.Number("camdist", 1f);
+        if (Shot.Args.TryGetValue("eye", out var eye)) // for checking: eye=x,y,z,yaw,pitch puts a camera there (degrees; yaw 180 up the lane), to look closely
+        {
+            var e = System.Array.ConvertAll(eye.Split(','), v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
+            AddChild(new Camera3D { Fov = 55f, Current = true, Position = new Vector3(e[0], e[1], e[2]), RotationDegrees = new Vector3(e[4], e[3], 0f) });
+        }
         AddChild(new NightWatch { Player = _player });
         if (Shot.Args.ContainsKey("top")) // for checking: top=<z> looks straight down on the lane there, from under the awnings (a map: up the lane to the right)
             AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 3.4f, Current = true, Position = new Vector3(Width / 2f, 1.95f, Shot.Number("top", 3f)), Basis = new Basis(Vector3.Back, Vector3.Right, Vector3.Up) });
@@ -167,10 +173,10 @@ public partial class Alley : Node3D
         if (drive == "bags")
         {
             // At the rubbish bags with Space, from the lane; then pushed every way in turn: it must never be left stuck.
-            // at=0.09,16.25 starts it close to the wall.
+            // walkin=1: no Space (into the suitcase z=17.1, the box z=9.22, over the bowl z=5.05). at=0.09,16.25 starts it close to the wall.
             if (!Shot.Args.ContainsKey("at")) _player.Position = new Vector3(1.5f, 0f, Shot.Number("z", 16.25f)); // (z=9.7: at the crate and the carton instead)
             _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
-            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 5f ? (new Vector2(1f, 0f), 3, t % 0.5f < 0.05f)
+            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 5f ? (new Vector2(1f, 0f), (int)Shot.Number("gait", 3f), !Shot.Args.ContainsKey("walkin") && t % 0.5f < 0.05f)
                 : (Vector2.Down.Rotated((int)((t - 5f) / 2f) * Mathf.Pi / 2f), 3, Shot.Args.ContainsKey("hop") && t % 1f < 0.05f); // hop=1: with Space all the way
             _player.View = null;
         }
@@ -224,7 +230,8 @@ public partial class Alley : Node3D
     public override void _Process(double delta)
     {
         // For checking: poslog=1 prints where the cat is, how high, how fast.
-        Nudge();
+        Sway();
+        OpenUp((float)delta);
         _logT += (float)delta;
         if (Shot.Args.ContainsKey("footlog") && _player.Cat.FootingNow is var (paws, pitch, roll, stretch))
         {
@@ -298,6 +305,7 @@ public partial class Alley : Node3D
                 float back = side < 0 ? front - 5f : front + 5f;
                 Box(new Vector3(Mathf.Min(front, back), 0f, z), new Vector3(5f, high, long_), Wall(color));
                 Gable(side, front, z, long_, high, color);
+                _houses.Add((side, front, z, long_, high, color));
                 Front(side, front, z, long_, high, color);
                 Bills(side, front, z, long_);
                 z += long_;
@@ -355,6 +363,7 @@ public partial class Alley : Node3D
                 if (lit < 0.1f) Pane(side, at, opening, 1, Warm, _random.RandfRange(0.25f, 0.5f) * 1.6f, new Vector2(2f, 2f));
                 else if (lit < 0.22f) Pane(side, at, opening, 1, _random.Randf() < 0.5f ? Cream : Peach, 0.4f, new Vector2(2f, 2f));
                 else Pane(side, at, opening, 2, Warm, 0f, new Vector2(2f, 2f));
+                _windows.Add((side, front, at));
                 // A sill under it.
                 Box(new Vector3(side < 0 ? front : front - 0.07f, at.Y - size.Y / 2f - 0.05f, at.Z - size.Z / 2f - 0.05f), new Vector3(0.07f, 0.05f, size.Z + 0.1f), Plain(new Color(0.45f, 0.44f, 0.43f)), false);
             }
@@ -365,6 +374,7 @@ public partial class Alley : Node3D
         {
             float y = _random.RandfRange(2.6f, Mathf.Min(high - 1f, 6f));
             float z = _random.RandfRange(z0 + 0.5f, z0 + long_ - 1.2f);
+            _busy.Add((side, y + 0.08f, z + 0.35f));
             // A flower box, where a city would have its machines.
             Box(new Vector3(side < 0 ? front : front - 0.2f, y, z), new Vector3(0.2f, 0.16f, 0.7f), Plain(new Color(0.62f, 0.36f, 0.28f)), false);
             for (int k = 0; k < 5; k++) Leaf(new Vector3(Out(0.1f), y + 0.16f, z + 0.1f + k * 0.125f), k);
@@ -580,7 +590,6 @@ public partial class Alley : Node3D
         Crate(new Vector3(2.3f, 0f, 4.6f), new Vector3(0.7f, 0.5f, 1f)); // up onto the bin from here
         Dumpster(new Vector3(2.1f, 0f, 5.6f), new Vector3(0.9f, 1f, 1.5f));
         Crate(new Vector3(0.1f, 0.06f, 9.5f), new Vector3(0.5f, 0.5f, 0.5f));
-        Carton(new Vector3(0.12f, 0.56f, 9.6f), new Vector3(0.45f, 0.36f, 0.42f));
         Bags(new Vector3(0.2f, 0.06f, 16f), new Vector3(0.4f, 0.28f, 0.5f));
     }
 
@@ -715,14 +724,6 @@ public partial class Alley : Node3D
             float z = (k + 0.08f) * size.Z / boards;
             Box(min + new Vector3(0f, size.Y - T, z), new Vector3(size.X, T, size.Z / boards * 0.84f), k % 2 == 0 ? wood : worn, false);
         }
-    }
-
-    /// <summary>A cardboard box: brown, its flaps' seam and a strip of tape across the top.</summary>
-    private void Carton(Vector3 min, Vector3 size)
-    {
-        Box(min, size, Plain(new Color(0.55f, 0.42f, 0.28f)));
-        Box(min + new Vector3(-0.002f, size.Y - 0.001f, size.Z / 2f - 0.003f), new Vector3(size.X + 0.004f, 0.003f, 0.006f), Plain(new Color(0.3f, 0.22f, 0.14f)), false);
-        Box(min + new Vector3(-0.003f, size.Y * 0.7f, size.Z / 2f - 0.03f), new Vector3(size.X + 0.006f, size.Y * 0.3f + 0.003f, 0.06f), Plain(new Color(0.7f, 0.62f, 0.48f)), false);
     }
 
     /// <summary>A dumpster: a body on four small wheels, a lid that overhangs, ribs and a bar on its side.</summary>

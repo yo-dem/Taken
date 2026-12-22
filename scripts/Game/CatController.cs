@@ -31,6 +31,9 @@ public partial class CatController : CharacterBody3D
     /// <summary>The collision layer of the unseen slopes against small steps: they carry the cat's body, its paws stand on the step itself.</summary>
     public const uint SlopeLayer = 1u << 1;
 
+    /// <summary>The layer of thin edges only the paws find: the body goes over them on unseen slopes.</summary>
+    public const uint PawLayer = 1u << 9;
+
     private int _rung; // the gait last asked for: 0 still, 1 walk, 2 trot, 3 run
     private float _time, _spin;
     private const float Gravity = 9.8f;
@@ -425,6 +428,7 @@ public partial class CatController : CharacterBody3D
         var over = met + way * 0.06f;
         var top = Ray(over + Vector3.Up * (GlobalPosition.Y - over.Y + HighestUp + 0.3f), new Vector3(over.X, GlobalPosition.Y, over.Z), solid: true);
         if (top.Count == 0) return 0f;
+        if (((Node)top["collider"]).HasMeta(NoClimb)) return null; // low or not, a wall: no keeping off it to jump
         return (Vector3)top["normal"] == Vector3.Zero ? null : ((Vector3)top["position"]).Y - GlobalPosition.Y;
     }
 

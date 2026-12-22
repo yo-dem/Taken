@@ -41,11 +41,11 @@ public partial class FollowCamera : Node3D
         Place();
     }
 
-    /// <summary>The camera does not come in front of this (the cat itself).</summary>
-    public void Ignore(CollisionObject3D body)
+    /// <summary>The camera does not come in front of this (the cat itself, or what vanishes when in the way), or does again.</summary>
+    public void Ignore(CollisionObject3D body, bool ignore = true)
     {
-        _arm.AddExcludedObject(body.GetRid());
-        _ignored.Add(body.GetRid());
+        if (ignore) _ignored.Add(body.GetRid());
+        else _ignored.Remove(body.GetRid());
     }
 
     private readonly Godot.Collections.Array<Rid> _ignored = [];
