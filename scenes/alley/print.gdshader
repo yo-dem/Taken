@@ -27,7 +27,7 @@ void fragment() {
 	float gone = age * age * 0.45;
 	float soft = max(fwidth(d), 0.06);
 	float on = smoothstep(gone, gone + soft, d);
-	float left = (1.0 - smoothstep(0.35, 1.0, age)) * mix(0.35, 1.0, own.z);
+	float left = (1.0 - smoothstep(0.35, 1.0, age)) * mix(0.1, 1.0, own.z);
 	ALBEDO = vec3(0.02, 0.022, 0.028);
 	ROUGHNESS = mix(0.06, 0.6, smoothstep(0.1, 0.7, age));
 	SPECULAR = 0.6;

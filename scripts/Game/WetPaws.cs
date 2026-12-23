@@ -4,8 +4,8 @@ using Taken.Tools;
 namespace Taken.Game;
 
 /// <summary>
-/// The prints the cat leaves on dry ground with wet paws: a paw set down in a puddle is wet, and every step
-/// after that leaves a print, each fainter than the one before; they dry from their edges in, the faint
+/// The prints the cat leaves on dry ground with wet paws: a paw set down in a puddle is wet, and the next two or three steps
+/// leave a print, each much fainter than the one before; they dry from their edges in, the faint
 /// ones first, all gone in a few minutes. Drawn all at once (scenes/alley/print.gdshader).
 /// </summary>
 public partial class WetPaws : Node3D
@@ -17,8 +17,8 @@ public partial class WetPaws : Node3D
 
     private const int Most = 600;             // the oldest give way to the new
     private const float Size = 0.034f;        // metres, the square a print is drawn in
-    private const float Keeps = 0.84f;        // of its water, a paw, at each print
-    private const float Least = 0.12f;        // with less it leaves none
+    private const float Keeps = 0.5f;         // of its water, a paw, at each print
+    private const float Least = 0.2f;         // with less it leaves none: three prints, then it is dry
     private const float Shortest = 30f, Longest = 180f; // seconds to dry, the faintest and the wettest
 
     private readonly MultiMesh _prints = new()
