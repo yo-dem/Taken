@@ -26,7 +26,7 @@ public partial class PaperCat
     private Gait Step(int rung) => rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Trot(), _ => Run() };
 
     /// <summary>A gait as it is now: the trot and the run are read from their sliders, the others are fixed.</summary>
-    private Gait Now(Gait g) => g.Rung switch { 2 => Trot(), 3 => Run(), _ => g };
+    private Gait Now(Gait g) => g.Between ? g : g.Rung switch { 2 => Trot(), 3 => Run(), _ => g };
 
     /// <summary>The run, with its front paws a little out of step as its sliders have them.</summary>
     private Gait Run()

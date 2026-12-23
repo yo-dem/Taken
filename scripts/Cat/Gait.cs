@@ -87,6 +87,9 @@ public readonly record struct Gait
     /// <summary>Its step on the ladder of gaits: 0 still, 1 walk, 2 trot, 3 run.</summary>
     public int Rung { get; init; }
 
+    /// <summary>Between two gaits: numbers of its own, not those of the gait it is nearest to.</summary>
+    public bool Between { get; init; }
+
     /// <summary>0 standing still, 1 going: quiets the idle life.</summary>
     public float Going { get; init; }
 
@@ -156,5 +159,6 @@ public readonly record struct Gait
         HindLead = a.HindLead.Lerp(b.HindLead, t),
         Going = Mathf.Lerp(a.Going, b.Going, t),
         Rung = t < 0.5f ? a.Rung : b.Rung,
+        Between = t <= 0f ? a.Between : t >= 1f ? b.Between : true,
     };
 }

@@ -95,7 +95,7 @@ public partial class TestRoom : Node3D
         var hud = new CanvasLayer();
         _hint = new Label
         {
-            Text = "WASD, tasto destro / levetta: trotta    Shift: corre    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede\n"
+            Text = "WASD, tasto destro / levetta: corre    Shift: cammina    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede\n"
                 + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),
@@ -161,7 +161,7 @@ public partial class TestRoom : Node3D
             _player.Driver = t => t switch
             {
                 < 1f => (Vector2.Zero, 0, false),
-                < 3f => (new Vector2(0f, 1f), 3, false),
+                < 3f => (new Vector2(0f, 1f), t > Shot.Number("slowat", 99f) ? 1 : (int)Shot.Number("gait", 3f), false),
                 < 4.5f => (new Vector2(0f, -1f), 3, false),
                 < 6f => (Vector2.Zero, 0, false),
                 < 7f => (new Vector2(0f, 1f), 2, false),

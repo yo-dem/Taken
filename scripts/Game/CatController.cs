@@ -6,9 +6,8 @@ namespace Taken.Game;
 /// <summary>
 /// The kitten as the player moves it. The stick (or the keys) says which way and how fast; the cat
 /// picks the gait, and the body is carried over the floor at exactly the speed its paws push it,
-/// so a planted paw never slides. The player only trots or runs (the walk is left to the cat, on its
-/// way from standing to a run and back). Keys (or the right mouse button, ahead) or
-/// stick: it trots; with Shift (the right shoulder) held it runs. Space (A) leaps, while running.
+/// so a planted paw never slides. Keys (or the right mouse button, ahead): it runs; with Shift held it
+/// walks. Stick: part way it trots, all the way it runs; with the right shoulder held it walks. Space (A) leaps, while running.
 /// The head looks where the player looks, or where the cat is steered. The body turns only when
 /// the player moves it: turning the camera alone leaves it where it stands.
 /// </summary>
@@ -97,7 +96,7 @@ public partial class CatController : CharacterBody3D
         if (Cat.Turning || _turned)
         {
             // Nearly round: off at once if still asked to go, no pause; if not, its walk dies away.
-            if (Cat.Turning && Cat.EndAbout(way.LengthSquared() < 0.01f ? Gait.Still : rung == 2 ? Gait.Trot : Gait.Run))
+            if (Cat.Turning && Cat.EndAbout(way.LengthSquared() < 0.01f ? Gait.Still : Asked(rung)))
             {
                 _turned = false;
                 _rung = rung;
@@ -286,7 +285,7 @@ public partial class CatController : CharacterBody3D
             // Let go of, it runs on a while, slowing; stopping at an edge or short of a wall, it stops in time.
             bool letGo = still && rung == 0 && !_braking && !edge && !(wall - stopAt < Cat.Speed * Cat.Face["runStop"] * 0.6f);
             float seconds = _quick ? 0.1f : _gentle ? 0.3f : letGo ? Cat.Face["runStop"] : 0.6f;
-            Cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run }, seconds);
+            Cat.Transition(CatPose.Standing, Asked(rung), seconds);
         }
         // Let go of, and running on toward a wall: it stops in time for it.
         else if (still && wall - stopAt < Stopping(Cat.Speed) && Cat.Speed > 0.1f)
@@ -630,11 +629,11 @@ public partial class CatController : CharacterBody3D
     {
         // Up on top and asked to go on: it goes, rather than settle first.
         bool down = Cat.JumpGoal.Up < 0f;
-        if (going) Cat.EndJump(run: rung == 3);
+        if (going) Cat.EndJump(Asked(rung));
         if (!Cat.Jumping)
         {
             // Landed: on the floor again, from the next frame moved as ever, quick into its gait. Down
-            // and going on, it is already in its trot or gathering into its run, from the speed it landed with.
+            // and going on, it is already gathering into its gait, from the speed it landed with.
             _jumped = false;
             _quick = true;
             if (going && down) _rung = rung;
@@ -737,17 +736,19 @@ public partial class CatController : CharacterBody3D
         Cat.LookYaw = Rotation.Y;
     }
 
+    private static Gait Asked(int rung) => rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run };
+
     /// <summary>The controls: a way to go (x right, y forward), the gait for it, and a leap.</summary>
     private static (Vector2 Way, int Rung, bool Leap) Read()
     {
         var keys = Input.GetVector(Controls.Left, Controls.Right, Controls.Back, Controls.Forward);
         var stick = Input.GetVector(Controls.StickLeft, Controls.StickRight, Controls.StickBack, Controls.StickForward);
         bool leap = Input.IsActionJustPressed(Controls.Leap);
-        bool run = Input.IsActionPressed(Controls.Run);
+        bool walk = Input.IsActionPressed(Controls.Walk);
         if (keys.LengthSquared() > 0.01f)
-            return (keys.Normalized(), run ? 3 : 2, leap);
+            return (keys.Normalized(), walk ? 1 : 3, leap);
         float push = stick.Length();
         if (push < 0.2f) return (Vector2.Zero, 0, leap);
-        return (stick / push, run ? 3 : 2, leap);
+        return (stick / push, walk ? 1 : push < 0.85f ? 2 : 3, leap);
     }
 }
