@@ -72,48 +72,56 @@ public partial class Alley
         foreach (bool back in new[] { false, true })
         {
             float a = back ? Mid : HeapFrom, b = back ? HeapTo : Mid, s = back ? -1f : 1f;
-            void Put(float x0, float x1, float y0, float y1, float deep, float yaw, float roll = 0f, int flaps = 0, bool label = false) =>
+            // deep: how far in from the heap's face, or out of it (below 0), then solid there too. Low down they stand out the
+            // more the nearer the walls, step by step, so that no nook is left for the cat to get stuck in.
+            void Put(float x0, float x1, float y0, float y1, float deep, float yaw, float roll = 0f, int flaps = 0, bool label = false)
+            {
                 Set(x0, x1, y0, y1, back ? a - 0.02f : a + deep, back ? b - deep : b + 0.02f, yaw * s, roll, flaps, label);
+                if (deep >= 0f) return;
+                float low = y0 < 0.1f ? 0f : y0;
+                float far = 0.01f - deep + (x1 - x0) / 3f * Mathf.Abs(Mathf.Sin(Mathf.DegToRad(yaw))); // turned, a corner stands out further
+                Solid(new Vector3(x0, low, back ? HeapTo : HeapFrom - far), new Vector3(x1 - x0, y1 - low, far));
+            }
             if (!back)
             {
-                Put(-0.25f, 0.42f, 0.055f, 0.62f, 0f, 2f, label: true);
-                Put(0.42f, 0.98f, 0.03f, 0.44f, 0.03f, -3f);
-                Put(-0.22f, 0.3f, 0.62f, 1.06f, 0.05f, -4f);
-                Put(0.34f, 1.02f, 0.44f, 0.95f, 0.06f, 3f, label: true);
-                Put(-0.2f, 0.46f, 1.06f, 1.5f, 0.08f, 5f, flaps: 1);
-                Put(0.5f, 0.98f, 0.95f, 1.27f, 0.1f, -7f);
-                Put(0.98f, 1.36f, 0.215f, 0.66f, 0.05f, -2f);
-                Put(1.0f, 1.44f, 0.66f, 1.12f, 0.08f, 4f, 2f);
-                Put(2.36f, 2.86f, 0.002f, 0.42f, 0.01f, -2f, label: true);
-                Put(2.86f, 3.25f, 0.002f, 0.62f, 0.05f, 3f);
-                Put(2.34f, 2.84f, 0.42f, 0.86f, 0.17f, 5f);
-                Put(2.8f, 3.22f, 0.62f, 1.18f, 0.12f, -4f);
-                Put(2.25f, 2.78f, 0.86f, 1.18f, 0.2f, -6f, -4f, flaps: 2);
+                Put(-0.25f, 0.42f, 0.055f, 0.62f, -0.24f, 7f, label: true);
+                Put(0.42f, 0.98f, 0.03f, 0.44f, -0.1f, -4f);
+                Put(-0.22f, 0.3f, 0.62f, 1.06f, -0.1f, -11f);
+                Put(0.34f, 1.02f, 0.44f, 0.95f, 0.14f, 4f, label: true);
+                Put(-0.2f, 0.46f, 1.06f, 1.5f, -0.3f, 13f, flaps: 1);
+                Put(0.5f, 0.98f, 0.95f, 1.27f, 0.04f, -9f);
+                Put(0.98f, 1.36f, 0.215f, 0.66f, 0.06f, -3f);
+                Put(1.0f, 1.44f, 0.66f, 1.12f, -0.17f, 9f, 2f);
+                Put(2.36f, 2.86f, 0.002f, 0.42f, -0.08f, -3f, label: true);
+                Put(2.86f, 3.25f, 0.002f, 0.62f, -0.26f, -7f);
+                Put(2.34f, 2.84f, 0.42f, 0.86f, 0.18f, 8f);
+                Put(2.8f, 3.22f, 0.62f, 1.18f, -0.2f, -10f);
+                Put(2.25f, 2.78f, 0.86f, 1.18f, -0.12f, -13f, -4f, flaps: 2);
             }
             else
             {
-                Put(-0.25f, 0.3f, 0.055f, 0.5f, 0.02f, 3f);
-                Put(0.3f, 0.98f, 0.03f, 0.6f, 0f, -2f, label: true);
-                Put(-0.22f, 0.4f, 0.5f, 1.1f, 0.05f, 4f, label: true);
-                Put(0.42f, 0.98f, 0.6f, 1.02f, 0.06f, -5f);
-                Put(0.0f, 0.62f, 1.1f, 1.72f, 0.09f, -6f, flaps: 1);
-                Put(0.98f, 1.34f, 0.215f, 0.62f, 0.04f, 3f);
-                Put(0.96f, 1.42f, 0.62f, 1.3f, 0.08f, -3f);
-                Put(2.36f, 2.95f, 0.002f, 0.56f, 0.02f, 3f);
-                Put(2.95f, 3.25f, 0.002f, 0.5f, 0.05f, -2f);
-                Put(2.3f, 2.82f, 0.56f, 1.02f, 0.08f, -4f, label: true);
-                Put(2.8f, 3.24f, 0.5f, 1.47f, 0.09f, 4f);
+                Put(-0.25f, 0.3f, 0.055f, 0.5f, -0.06f, 4f);
+                Put(0.3f, 0.98f, 0.03f, 0.6f, -0.02f, -3f, label: true);
+                Put(-0.22f, 0.4f, 0.5f, 1.1f, -0.14f, 9f, label: true);
+                Put(0.42f, 0.98f, 0.6f, 1.02f, 0.16f, -6f);
+                Put(0.0f, 0.62f, 1.1f, 1.72f, -0.14f, -12f, flaps: 1);
+                Put(0.98f, 1.34f, 0.215f, 0.62f, 0.05f, 4f);
+                Put(0.96f, 1.42f, 0.62f, 1.3f, -0.18f, -9f);
+                Put(2.36f, 2.95f, 0.002f, 0.56f, -0.08f, 4f);
+                Put(2.95f, 3.25f, 0.002f, 0.5f, -0.24f, -7f);
+                Put(2.3f, 2.82f, 0.56f, 1.02f, 0.16f, -7f, label: true);
+                Put(2.8f, 3.24f, 0.5f, 1.47f, -0.2f, 9f);
             }
         }
         // On the leaning one: a carton that has slid with it, and another across the dip.
-        Carton(foot - down * 0.4f + out_ * (Thick + 0.155f) + Vector3.Forward * 0.12f, new Vector3(0.52f, 0.3f, 0.5f), 3f, -Mathf.RadToDeg(lean));
-        Carton(new Vector3(1.8f, 1.14f, Mid + 0.12f), new Vector3(0.7f, 0.42f, 0.55f), -8f, -7f, flaps: 2);
+        Carton(foot - down * 0.4f + out_ * (Thick + 0.155f) + Vector3.Forward * 0.27f, new Vector3(0.52f, 0.3f, 0.5f), 3f, -Mathf.RadToDeg(lean));
+        Carton(new Vector3(1.8f, 1.14f, Mid + 0.24f), new Vector3(0.7f, 0.42f, 0.55f), -8f, -7f, flaps: 2);
         // Dark behind the cracks.
         var dark = new Color(0.07f, 0.06f, 0.06f);
-        Part(heap, new Vector3(0.6f, 0.5f, Mid), new Vector3(1.7f, 0.8f, 0.6f), dark);
-        Part(heap, new Vector3(2.8f, 0.45f, Mid), new Vector3(0.8f, 0.8f, 0.5f), dark);
-        Part(heap, new Vector3(1.4f, 0.24f, Mid), new Vector3(0.4f, 0.05f, 0.7f), dark);
-        Part(heap, new Vector3(1.8f, 0.8f, Mid), new Vector3(1.1f, 0.36f, 0.6f), dark);
+        Part(heap, new Vector3(0.6f, 0.5f, Mid), new Vector3(1.7f, 0.8f, 0.6f), dark).SetInstanceShaderParameter("extent", Vector3.Zero);
+        Part(heap, new Vector3(2.8f, 0.45f, Mid), new Vector3(0.8f, 0.8f, 0.5f), dark).SetInstanceShaderParameter("extent", Vector3.Zero);
+        Part(heap, new Vector3(1.4f, 0.24f, Mid), new Vector3(0.4f, 0.05f, 0.7f), dark).SetInstanceShaderParameter("extent", Vector3.Zero);
+        Part(heap, new Vector3(1.8f, 0.8f, Mid), new Vector3(1.1f, 0.36f, 0.6f), dark).SetInstanceShaderParameter("extent", Vector3.Zero);
 
         // Solid all through, but for the gap; its roof a slope of its own.
         const float Out = 0.03f;
