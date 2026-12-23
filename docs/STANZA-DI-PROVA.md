@@ -78,7 +78,7 @@ qualche secondo. Per vedere la storia scritta nella console:
 `drive=1 idlelog=1` (aggiungi `idleseed=<numero>` per un'altra storia).
 
 Appena lo muovi, lascia quello che sta facendo e parte. Nel visualizzatore: **9** si scrolla,
-**0** si lava, **Z** dorme; la sezione «Acciambellato» del pannello regola la posa da addormentato.
+**0** si lava, **Z** dorme, **X** striscia; la sezione «Acciambellato» del pannello regola la posa da addormentato.
 
 ## Salire e scendere dai blocchi
 

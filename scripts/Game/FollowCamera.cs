@@ -17,6 +17,18 @@ public partial class FollowCamera : Node3D
     public float Distance = 1f;
     public bool Intro = true; // the opening glide in from far off
 
+    /// <summary>
+    /// A view of its own to look from instead (a passage seen from the side); it glides over to it and back. The
+    /// controls still go by where it would be behind the cat.
+    /// </summary>
+    public Transform3D? Aside;
+
+    /// <summary>How far over to that view it is, 0 to 1.</summary>
+    public float AsideShare => Mathf.SmoothStep(0f, 1f, _aside);
+
+    private float _aside;
+    private Transform3D _asideAt;
+
     // The opening glide: from this far off, this much higher and turned this much aside (seconds,
     // metres, degrees); turning the wheel or the view takes over at once.
     private const float IntroSeconds = 4f, IntroDistance = 6f, IntroRise = 32f, IntroTurn = 50f;
@@ -119,6 +131,7 @@ public partial class FollowCamera : Node3D
                 Distance = Mathf.Min(3f, Distance / 0.9f);
                 break;
             case InputEventMouseMotion m when Input.MouseMode == Input.MouseModeEnum.Captured:
+                if (Aside is not null) break;
                 Yaw -= m.Relative.X * 0.004f;
                 Pitch -= m.Relative.Y * 0.003f;
                 break;
@@ -130,6 +143,7 @@ public partial class FollowCamera : Node3D
         float dt = (float)delta;
         _dt = dt;
         var look = Input.GetVector(Controls.LookLeft, Controls.LookRight, Controls.LookUp, Controls.LookDown);
+        if (Aside is not null) look = Vector2.Zero;
         Yaw -= look.X * 2.5f * dt;
         Pitch -= look.Y * 1.8f * dt;
         if (_intro >= 0f && (_intro += dt) >= IntroSeconds) _intro = -1f;
@@ -137,7 +151,16 @@ public partial class FollowCamera : Node3D
         Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
         if (_intro < 0f && IsInsideTree()) Rise(dt, Mathf.Min(Pitch, 0f), Yaw, Distance * Closer());
         Place();
+        // Aside: over from behind the cat, or back, in an even glide; the arm goes on meanwhile where it would be.
+        if (Aside is { } at) _asideAt = _aside <= 0f ? at : _asideAt.InterpolateWith(at, 1f - Mathf.Exp(-dt * 9f));
+        bool was = _aside > 0f;
+        _aside = Mathf.MoveToward(_aside, Aside is null ? 0f : 1f, dt / AsideSeconds);
+        if (!was && _aside <= 0f) return;
+        var own = GlobalTransform * new Transform3D(Basis.FromEuler(_camera.Rotation), Vector3.Back * _reach);
+        _camera.GlobalTransform = _aside <= 0f ? own : own.InterpolateWith(_asideAt, AsideShare);
     }
+
+    private const float AsideSeconds = 0.8f;
 
     // A point just above the cat's back; looking up, lower, nearly at the ground (the camera goes down
     // with it, behind the cat, to look up at the sky).

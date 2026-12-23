@@ -120,12 +120,26 @@ public partial class CatController : CharacterBody3D
         }
         if (_leapAfter) (leap, _leapAfter) = (true, false);
 
+        if (Crawling is not null)
+        {
+            Crawl(dt, way, rung);
+            return;
+        }
+
         // Which way, on the floor, from the camera's point of view.
         var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
         forward = new Vector3(forward.X, 0f, forward.Z).Normalized();
         var right = forward.Cross(Vector3.Up);
         var wanted = forward * way.Y + right * way.X;
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
+        wanted = HeldOut(way, wanted, viewYaw);
+        bool mouth = ToCrawlway(ref wanted, ref rung, way); // a low passage it is led into
+        if (mouth) leap = false;
+        if (Crawling is not null)
+        {
+            Crawl(dt, way, rung);
+            return;
+        }
         bool still = wanted.LengthSquared() < 1e-4f;
         _held = !still;
 
@@ -202,7 +216,7 @@ public partial class CatController : CharacterBody3D
         // no way down, it stops at it, and Space jumps down. (Only going the way it is steered: not off an edge it merely swings past, turning.) Space toward something it can reach jumps up onto it.
         var facing = Flat(GlobalBasis.Z);
         var asked = wanted; // the way the player pushes, whatever is there
-        if (!still && !reversing && IsOnFloor()) wanted = Along(wanted);
+        if (!still && !reversing && !mouth && IsOnFloor()) wanted = Along(wanted);
         bool toward = !still && wanted.Normalized().Dot(facing) > 0.5f;
         // How far ahead the edge is, if near: it runs on until it must slow to stop at it, as at a wall.
         float? edgeAt = IsOnFloor() ? EdgeAhead(EdgeStop + Stopping(0.9f) + 0.12f) : null;
@@ -235,7 +249,7 @@ public partial class CatController : CharacterBody3D
         // A wall or a block ahead: going at it without Space, it slows in time to stop short of it,
         // where it would jump from, never running into it. (Space there jumps up, if it can.)
         var way0 = still ? facing : wanted;
-        var sight = _runUp <= 0f && (still || wanted.Normalized().Dot(facing) > 0.3f) ? WallAhead(facing, way0) : null;
+        var sight = !mouth && _runUp <= 0f && (still || wanted.Normalized().Dot(facing) > 0.3f) ? WallAhead(facing, way0) : null;
         float? wall = sight?.Distance;
         float stopAt = Cat.Face["jumpTakeoff"] * PaperMesh.Cm;
         // A low step up (a terrace) ahead: no slowing for it; near enough, up it goes, as with Space.
@@ -718,7 +732,7 @@ public partial class CatController : CharacterBody3D
     /// </summary>
     public void Sit()
     {
-        if (Cat.Jumping || _jumped || Cat.Turning || _turned) return;
+        if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null) return;
         if (Cat.CurrentPose == CatPose.Sitting || Cat.CurrentPose == CatPose.Curled)
         {
             (_sitWanted, _sitHold) = (false, false);

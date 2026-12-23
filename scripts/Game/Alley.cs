@@ -72,6 +72,7 @@ public partial class Alley : Node3D
             _player.Position = new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0.1f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture));
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
         AddChild(_player);
+        _player.Crawlways.AddRange(_crawlways);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
         AddChild(_view);
         _view.Ignore(_player);
@@ -242,6 +243,7 @@ public partial class Alley : Node3D
         Ripples();
         Glimmer();
         OpenUp((float)delta);
+        Section((float)delta);
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         _logT += (float)delta;
         if (Shot.Args.ContainsKey("footlog") && _player.Cat.FootingNow is var (paws, pitch, roll, stretch))

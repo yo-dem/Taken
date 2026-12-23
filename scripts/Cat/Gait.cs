@@ -57,6 +57,9 @@ public readonly record struct Gait
     /// <summary>The neck carried lower.</summary>
     public float NeckDown { get; init; }
 
+    /// <summary>The head drawn down between the shoulders, and ahead (cm).</summary>
+    public Vector2 HeadLow { get; init; }
+
     /// <summary>The leading front paw (the right, the second to land) reaching further and lifting higher than the other.</summary>
     public Vector2 Lead { get; init; }
 
@@ -129,6 +132,25 @@ public readonly record struct Gait
         NeckDown = 8f, EarsBack = 16f, TailBack = 1f, TailSwing = 9f, Going = 1f,
     };
 
+    /// <summary>
+    /// Flat to the floor, under something low: the belly all but on it, the head down between the shoulders and
+    /// reaching ahead, ears laid back, elbows and shoulder blades working high, the tail trailing. It goes back the
+    /// way it came by the same steps, backwards (<see cref="CrawlBack"/>); stopped, it stays down (<see cref="Lie"/>).
+    /// </summary>
+    public static readonly Gait Crawl = new()
+    {
+        Rung = 1, Rate = 2.3f, Duty = 0.62f, Lands = WalkOrder, Sweep = 6f, Reach = new(0.7f, 0.5f),
+        Lift = new(1f, 0.7f), Out = new(0.55f, 0.5f), Roll = new(18f, 24f),
+        Crouch = 2.7f, Bob = new(0.1f, 0f), Sway = 0.35f, Twist = 9f, Tip = 4f,
+        NeckDown = 26f, HeadLow = new(2.6f, 1.4f), EarsBack = 72f, TailBack = 1.5f, TailSwing = 5f,
+        Scapula = 0.55f, Hike = 0.35f, Nod = 1.5f, Bounce = 1.5f, Going = 1f,
+    };
+
+    public static readonly Gait CrawlBack = Crawl with { Rate = -1.9f };
+
+    /// <summary>The paws come down where they are, none of them sliding.</summary>
+    public static readonly Gait Lie = Crawl with { Rate = 0f, Lift = Vector2.Zero, Roll = Vector2.Zero, Bob = Vector2.Zero, Nod = 0f, Bounce = 0f };
+
     /// <summary>The gait a share <paramref name="t"/> of the way from one to another.</summary>
     public static Gait Mix(in Gait a, in Gait b, float t) => new()
     {
@@ -155,6 +177,7 @@ public readonly record struct Gait
         Hike = Mathf.Lerp(a.Hike, b.Hike, t),
         Nod = Mathf.Lerp(a.Nod, b.Nod, t),
         Bounce = Mathf.Lerp(a.Bounce, b.Bounce, t),
+        HeadLow = a.HeadLow.Lerp(b.HeadLow, t),
         Lead = a.Lead.Lerp(b.Lead, t),
         HindLead = a.HindLead.Lerp(b.HindLead, t),
         Going = Mathf.Lerp(a.Going, b.Going, t),

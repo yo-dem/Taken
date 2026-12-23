@@ -28,6 +28,7 @@ public partial class CatViewer : Node3D
         ("Si scrolla", CatPose.Standing, null, Gesture.Shake),
         ("Si lava", CatPose.Sitting, null, Gesture.Wash),
         ("Dorme", CatPose.Curled, null, null),
+        ("Striscia", CatPose.Standing, Gait.Crawl, null),
     ];
 
     private int _pose;
@@ -234,7 +235,7 @@ public partial class CatViewer : Node3D
                 _cat.Leap();
                 return;
             }
-            int n = key.Keycode switch { Key.Key0 => 9, Key.Z => 10, _ => (int)key.Keycode - (int)Key.Key1 }; // 1 to 9, 0, Z
+            int n = key.Keycode switch { Key.Key0 => 9, Key.Z => 10, Key.X => 11, _ => (int)key.Keycode - (int)Key.Key1 }; // 1 to 9, 0, Z, X
             if (n >= 0 && n < Actions.Length)
             {
                 // Z shows only the curled-up pose's sliders, 2 only the sitting pose's; any other, all of them again.
@@ -428,7 +429,7 @@ public partial class CatViewer : Node3D
         for (int i = 0; i < Actions.Length; i++)
         {
             if (i > 0) keys.Append("     ");
-            string label = i switch { < 9 => $"{i + 1}", 9 => "0", _ => "Z" };
+            string label = i switch { < 9 => $"{i + 1}", 9 => "0", 10 => "Z", _ => "X" };
             keys.Append(i == _pose ? $"[{label}  {Actions[i].Name}]" : $"{label}  {Actions[i].Name}");
         }
         if (Actions[_pose].Gait == Gait.Run) keys.Append("     J  Salta");

@@ -180,6 +180,7 @@ public partial class PaperCat
         float dip = g.Duty * 0.5f;
         float After(float late) => Mathf.Cos((phase - dip - late) * 2f * Mathf.Tau);
         float nod = g.Nod * After(0.07f);
+        if (g.HeadLow != Vector2.Zero) Move("neck", new(0f, -g.HeadLow.X, g.HeadLow.Y));
         Pose("neck", Euler(g.NeckDown - chest * 0.4f + nod, -twistChest * 0.5f + bend, tip * 0.2f));
         Pose("head", Euler(-4f - g.NeckDown - chest * 0.6f - nod * 0.5f, -twistChest * 0.5f + bend * 1.5f, tip * 0.2f));
         float flop = g.Nod * 1.2f * After(0.12f);

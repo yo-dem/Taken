@@ -53,7 +53,7 @@ public partial class Alley
         const float Deep = 0.46f, High = 0.44f, Wide = 0.5f, T = 0.012f, Flap = 0.17f;
         var card = Plain(new Color(0.66f, 0.5f, 0.36f));
         var inner = Plain(new Color(0.56f, 0.42f, 0.31f));
-        _dens.Add(_den = new Den(new Aabb(min, new Vector3(Deep, High, Wide)), null));
+        _dens.Add(_den = new Den(new Aabb(min, new Vector3(Deep, High, Wide))));
         Box(min, new Vector3(Deep, T, Wide), inner);
         Box(min + new Vector3(0f, High - T, 0f), new Vector3(Deep, T, Wide), card);
         Vanishes(Vector3.Up);
@@ -87,10 +87,9 @@ public partial class Alley
 
     /// <summary>
     /// Something one goes into: its room, and its sides, each with the way it faces. With the cat inside, those between
-    /// it and the camera vanish, as in a doll's house, and the camera takes no notice of its bodies. If one goes on
-    /// through it (<paramref name="Through"/>: all that vanishes), it stays so until the camera is through as well.
+    /// it and the camera vanish, as in a doll's house, and the camera takes no notice of its bodies.
     /// </summary>
-    private sealed record Den(Aabb Room, Aabb? Through)
+    private sealed record Den(Aabb Room)
     {
         public readonly List<(ShaderMaterial Look, Vector3 Out)> Sides = [];
         public readonly List<StaticBody3D> Bodies = [];
@@ -124,7 +123,7 @@ public partial class Alley
         var eye = _view.Camera.GlobalPosition;
         foreach (var den in _dens)
         {
-            bool open = den.Room.Grow(den.Open ? 0.03f : -0.02f).HasPoint(cat) || (den.Open && den.Through is { } all && all.Grow(0.06f).IntersectsSegment(eye, cat));
+            bool open = den.Room.Grow(den.Open ? 0.03f : -0.02f).HasPoint(cat);
             if (open != den.Open)
             {
                 den.Open = open;

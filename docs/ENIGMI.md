@@ -2,8 +2,14 @@
 
 ## 0. Lo sbarramento (a metà vicolo)
 
-Uno steccato di vecchie assi, da muro a muro e troppo alto per saltarlo. Sotto passa un cunicolo di cemento alto
-25 cm: ci passa solo un gatto. Insegna a guardare in basso, e che il gatto entra dove altri non possono.
+Un mucchio di scatoloni da muro a muro, troppo alto per saltarlo. Uno, scivolando, si è appoggiato a uno scatolone
+basso: sotto resta un passaggio a triangolo, alto una ventina di centimetri. Una lampada da cantiere lo segnala, e dal
+fondo arriva un po' di luce.
+
+Basta andarci incontro: il gatto si allinea da solo all'imbocco, si accuccia e striscia. Dentro la visuale passa di
+lato e gli scatoloni si vedono in sezione, solo quello che sta davanti al gatto è tolto. Avanti (o il tasto già
+premuto) prosegue, indietro torna strisciando all'indietro, destra e sinistra valgono come sullo schermo; se si
+lasciano i tasti resta giù.
 
 ## 1. La saracinesca (in fondo al vicolo)
 

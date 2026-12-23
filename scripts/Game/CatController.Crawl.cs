@@ -1,0 +1,131 @@
+using System.Collections.Generic;
+using Godot;
+using Taken.Cat;
+
+namespace Taken.Game;
+
+/// <summary>
+/// Crawling through a low place: near its mouth the cat is led onto its middle line, goes down flat, and creeps
+/// along that line, on or back (too tight to turn round in: back is backwards), until it is out at either end.
+/// </summary>
+public partial class CatController
+{
+    /// <summary>
+    /// A passage too low to walk in: the middle of its floor from one mouth to the other, and which way along the
+    /// floor lies to the right on the screen, seen from the side.
+    /// </summary>
+    public sealed record Crawlway(Vector3 From, Vector3 To, Vector3 Right);
+
+    public readonly List<Crawlway> Crawlways = [];
+
+    /// <summary>The passage it is in, flat on its belly; none otherwise.</summary>
+    public Crawlway? Crawling { get; private set; }
+
+    /// <summary>The way it went in, or, going back, the way out behind it.</summary>
+    public Vector3 CrawlWay { get; private set; }
+
+    // From the mouth (metres, the cat's middle): down from here, and up again so far out, past the far end and backing out.
+    private const float CrawlFrom = 0.2f, CrawlOut = 0.09f, CrawlBackOut = 0.24f;
+
+    private Vector3 _mouth, _through;      // where it went in, and the way through
+    private float _crawlLong;
+    private int _crawlTo;                  // 1 on, -1 back, 0 lying there
+    private Vector2? _crawlHeld;           // the way held as it went in: on, as long as it is
+    private (Vector2 Held, float Yaw)? _heldOut; // the way held as it came out, and the way it went, against the view
+
+    /// <summary>
+    /// The controls, near a passage's mouth and going at it: led to its middle line, no faster than a trot.
+    /// True if it is, and then nothing there is a wall to it; close and lined up, it goes down.
+    /// </summary>
+    private bool ToCrawlway(ref Vector3 wanted, ref int rung, Vector2 way)
+    {
+        if (!IsOnFloor() || wanted.LengthSquared() < 1e-4f || _runUp > 0f || _pushing || Cat.CurrentPose != CatPose.Standing || Cat.Gesturing) return false;
+        foreach (var crawlway in Crawlways)
+            foreach (bool turned in new[] { false, true })
+            {
+                var (from, to) = turned ? (crawlway.To, crawlway.From) : (crawlway.From, crawlway.To);
+                var on = Level(to - from).Normalized();
+                var off = Level(GlobalPosition - from);
+                float along = off.Dot(on);
+                var aside = off - on * along;
+                if (along is < -0.55f or > -0.05f || aside.Length() > 0.32f || Mathf.Abs(GlobalPosition.Y - from.Y) > 0.05f || wanted.Normalized().Dot(on) < 0.6f) continue;
+                float turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(on.X, on.Z)));
+                if (along > -CrawlFrom && aside.Length() < 0.05f && turn < 0.35f)
+                {
+                    (Crawling, CrawlWay, _through, _mouth, _crawlLong) = (crawlway, on, on, from, Level(to - from).Length());
+                    (_crawlTo, _crawlHeld, _spin, _braking, _edgeBraking, _stuck) = (0, way, 0f, false, false, null);
+                    if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"CRAWL {_time:0.00}s at={GlobalPosition}");
+                    return true;
+                }
+                // To the line, and along it: aimed at a point of it a little ahead, but not in before it is lined up.
+                float aim = aside.Length() < 0.05f ? along + 0.2f : Mathf.Min(along + 0.2f, -0.16f);
+                wanted = (from + on * aim - GlobalPosition) with { Y = 0f };
+                wanted = wanted.Normalized();
+                bool round = wanted.Dot(Flat(GlobalBasis.Z)) < 0.75f;
+                rung = Mathf.Min(rung, round ? 1 : 2);
+                return true;
+            }
+        return false;
+    }
+
+    private void Crawl(float dt, Vector2 way, int rung)
+    {
+        Idle.Wake();
+        int want = CrawlAsked(way);
+        if (want != _crawlTo || Cat.Speed == 0f && want != 0)
+        {
+            Cat.SlowTo(want > 0 ? Gait.Crawl : want < 0 ? Gait.CrawlBack : Gait.Lie, _rung == CrawlRung ? 0.35f : 0.28f);
+            _crawlTo = want;
+        }
+        else if (_rung != CrawlRung) Cat.SlowTo(Gait.Lie, 0.28f);
+        _rung = CrawlRung;
+        if (want != 0) CrawlWay = _through * want;
+
+        // Along the line, drawn to its middle and turned its way as it goes.
+        float speed = Cat.Speed, share = 1f - Mathf.Exp(-dt * 7f);
+        float yaw = Mathf.Atan2(_through.X, _through.Z);
+        Rotation = Rotation with { Y = Rotation.Y + Mathf.AngleDifference(Rotation.Y, yaw) * share };
+        var off = Level(GlobalPosition - _mouth);
+        var aside = off - _through * off.Dot(_through);
+        var ahead = _through * speed - (aside * 6f).LimitLength(Mathf.Abs(speed) * 0.6f);
+        Velocity = ahead with { Y = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt };
+        Slide();
+        Cat.LookYaw = Rotation.Y;
+        Cat.LookPitch = 0f;
+        Cat.PushOn(0f, PaperCat.PushNear);
+
+        float along = Level(GlobalPosition - _mouth).Dot(_through);
+        if (along < _crawlLong + CrawlOut && along > -CrawlBackOut) return;
+        // Out: up on its legs, and off as it is asked; the way held goes on meaning the way it was going, until let go of.
+        Crawling = null;
+        _rung = rung;
+        Cat.Transition(CatPose.Standing, Asked(along > 0f ? rung : 0), 0.4f);
+        if (along <= 0f) _rung = 0;
+        var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
+        _heldOut = way.LengthSquared() > 0.01f ? (way.Normalized(), Mathf.Atan2(CrawlWay.X, CrawlWay.Z) - Mathf.Atan2(forward.X, forward.Z)) : null;
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"OUT OF CRAWL {_time:0.00}s at={GlobalPosition}");
+    }
+
+    private static Vector3 Level(Vector3 v) => v with { Y = 0f };
+
+    private const int CrawlRung = -2;
+
+    /// <summary>On, back or neither: forward is on the way it went in; left and right are the screen's, seen from the side.</summary>
+    private int CrawlAsked(Vector2 way)
+    {
+        if (way.LengthSquared() < 0.04f) { _crawlHeld = null; return 0; }
+        var d = way.Normalized();
+        if (_crawlHeld is { } held && held.Normalized().Dot(d) > 0.8f) return 1;
+        _crawlHeld = null;
+        float on = Mathf.Abs(d.Y) >= Mathf.Abs(d.X) ? d.Y : d.X * Mathf.Sign(Crawling!.Right.Dot(_through));
+        return on > 0f ? 1 : -1;
+    }
+
+    /// <summary>Just out of a passage, the way still held goes on the way it was going, whatever the view has done.</summary>
+    private Vector3 HeldOut(Vector2 way, Vector3 wanted, float viewYaw)
+    {
+        if (_heldOut is not { } held) return wanted;
+        if (way.LengthSquared() < 0.01f || way.Normalized().Dot(held.Held) < 0.8f) { _heldOut = null; return wanted; }
+        return Vector3.Back.Rotated(Vector3.Up, viewYaw + held.Yaw) * way.Length();
+    }
+}
