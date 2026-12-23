@@ -93,6 +93,7 @@ public partial class CatController
         Slide();
         Cat.LookYaw = Rotation.Y;
         Cat.LookPitch = 0f;
+        Cat.Alert = false;
         Cat.PushOn(0f, PaperCat.PushNear);
 
         float along = Level(GlobalPosition - _mouth).Dot(_through);
@@ -108,6 +109,38 @@ public partial class CatController
     }
 
     private static Vector3 Level(Vector3 v) => v with { Y = 0f };
+
+    // A passage near by: it looks at its mouth a moment, ears up, once as it comes near, and again now and then standing there.
+    private const float NoticeFrom = 1.8f, NoticeFor = 1.5f, NoticeAgain = 5f;
+    private Vector3? _noticed;             // the mouth it has seen
+    private float _noticing;               // since when
+
+    /// <summary>After the head has been told where to look: a passage takes its eye. Shows the player where a cat fits in.</summary>
+    private void Notice(float dt, bool still)
+    {
+        _noticing += dt;
+        var eyes = GlobalPosition + Vector3.Up * 0.1f;
+        if (_noticed is { } last && (eyes.DistanceTo(last) > NoticeFrom + 0.5f || (still && _noticing > NoticeAgain))) _noticed = null;
+        if (_noticed is null)
+            foreach (var crawlway in Crawlways)
+                foreach (var (mouth, inside) in new[] { (crawlway.From, crawlway.To), (crawlway.To, crawlway.From) })
+                {
+                    var at = mouth + Vector3.Up * 0.07f;
+                    var to = Level(at - eyes);
+                    // From in front of it only, not from right by it, nor with its back to it, nor through things.
+                    if (to.Length() is > NoticeFrom or < 0.35f || to.Dot(Level(inside - mouth)) < 0f || Mathf.Abs(at.Y - eyes.Y) > 0.4f) continue;
+                    if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z))) > 1.7f || Ray(eyes, at).Count > 0) continue;
+                    (_noticed, _noticing) = (at, 0f);
+                    if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTICE {_time:0.00}s from {GlobalPosition}");
+                    break;
+                }
+        bool now = _noticed is not null && _noticing < NoticeFor;
+        Cat.Alert = now;
+        if (!now) return;
+        var way = Level(_noticed!.Value - eyes);
+        Cat.LookYaw = Mathf.Atan2(way.X, way.Z);
+        Cat.LookPitch = -8f; // down at it
+    }
 
     private const int CrawlRung = -2;
 

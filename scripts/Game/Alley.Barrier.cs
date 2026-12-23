@@ -127,14 +127,17 @@ public partial class Alley
         AddChild(roof);
         _crawlways.Add(new CatController.Crawlway(new Vector3(GapMid, 0f, HeapFrom), new Vector3(GapMid, 0f, HeapTo), Vector3.Back));
 
-        // A road lamp on the ledge by the gap; and past it, something glimmering at the far mouth.
-        var amber = new Color(1f, 0.6f, 0.15f);
-        Part(this, new Vector3(2.55f, 0.46f, HeapFrom + 0.09f), new Vector3(0.09f, 0.07f, 0.06f), new Color(0.2f, 0.2f, 0.2f));
-        Night.Panel(this, new Vector3(2.55f, 0.535f, HeapFrom + 0.09f), new Vector3(0.075f, 0.08f, 0.05f), amber, 3f);
-        Night.Lamp(this, new Vector3(2.3f, 0.62f, HeapFrom - 0.35f), amber, 0.7f, 1.7f);
+        // The one thing that shows where to go: warm light coming out of the gap, low along the ground, cut to its shape.
+        // (Kept for passages: no other light in the lane comes from down there.)
+        AddChild(_gapLight = new SpotLight3D
+        {
+            Position = new Vector3(GapMid + 0.03f, 0.13f, HeapFrom + 0.62f), RotationDegrees = new Vector3(-7f, 0f, 0f),
+            LightColor = Warm, SpotRange = 3.2f, SpotAngle = 24f, SpotAttenuation = 0.7f, SpotAngleAttenuation = 0.6f,
+            LightVolumetricFogEnergy = 2f, ShadowEnabled = true, ShadowBias = 0.02f, ShadowBlur = 1.5f,
+        });
+        Night.Lamp(this, new Vector3(GapMid - 0.03f, 0.06f, HeapFrom + 0.35f), Warm, 0.35f, 0.8f);
+        _gapGlow = (OmniLight3D)GetChild(GetChildCount() - 1);
         Night.Lamp(this, new Vector3(GapMid, 0.35f, HeapTo + 0.45f), Warm, 0.8f, 1.5f);
-
-        Night.Lamp(this, new Vector3(GapMid - 0.03f, 0.05f, HeapTo - 0.3f), Warm, 0.08f, 0.9f);
 
         // The cut itself, shown only with the cat in there: plain dark, as the heap were solid, the cartons' walls
         // pale lines in it; and dark where the flat carton stood.
@@ -183,6 +186,9 @@ public partial class Alley
     /// </summary>
     private void Section(float dt)
     {
+        // Dimmed while one looks into it from the side.
+        _gapLight.LightEnergy = Mathf.Lerp(GapLight, 0.25f, _view.AsideShare);
+        _gapGlow.LightEnergy = Mathf.Lerp(0.35f, 0.1f, _view.AsideShare);
         var cat = _player.GlobalPosition;
         if (_player.Crawling is not null)
         {
@@ -209,6 +215,9 @@ public partial class Alley
 
     private float _cutAt = -9f;
     private Node3D _cutFace = null!;
+    private SpotLight3D _gapLight = null!;
+    private OmniLight3D _gapGlow = null!;
+    private static readonly float GapLight = Shot.Number("gaplight", 5f); // gaplight=<how strong>
 
     /// <summary>
     /// drive=drain: runs up the lane at the heap and through (x= from there across, gait=, turn=1 turns back inside,

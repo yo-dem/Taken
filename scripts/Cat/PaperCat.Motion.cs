@@ -165,7 +165,7 @@ public partial class PaperCat
             Breathe(extra);
             if (_sleep <= 0f) Glance(extra, dt);
             Tail(extra);
-            Ears(extra);
+            Ears(extra, dt);
             blink = Mathf.Max(Blink(), Mathf.SmoothStep(0f, 1f, _sleep));
         }
         blink = Mathf.Max(blink, _gestureShut);
@@ -274,9 +274,23 @@ public partial class PaperCat
         }
     }
 
+    /// <summary>Something has caught its eye: its ears go up.</summary>
+    public bool Alert;
+
+    private bool _wasAlert;
+    private float _alert, _alertAt = -9f;
+
     /// <summary>Each ear swivels out and back on its own now and then, sometimes twice.</summary>
-    private void Ears(Quaternion[] extra)
+    private void Ears(Quaternion[] extra, float dt)
     {
+        // Something has caught its eye: both ears up and forward, the hollows toward it, with a quick start.
+        if (Alert && !_wasAlert) _alertAt = _time;
+        _wasAlert = Alert;
+        _alert = Mathf.MoveToward(_alert, Alert ? 1f : 0f, dt / (Alert ? 0.12f : 0.5f));
+        float up = Mathf.SmoothStep(0f, 1f, _alert), start = Envelope(_time - _alertAt, 0.07f, 0.03f, 0.25f) * up;
+        if (up > 0f)
+            foreach (var (ear, side) in new[] { ("ear.L", 1f), ("ear.R", -1f) })
+                Add(extra, ear, Euler(9f * up + 9f * start, -10f * side * up, 9f * side * up + 7f * side * start));
         for (int e = 0; e < 2; e++)
         {
             if (_time >= _nextEar[e])

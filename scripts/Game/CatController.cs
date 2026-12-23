@@ -327,6 +327,8 @@ public partial class CatController : CharacterBody3D
         Cat.LookYaw = lookRound ?? (still ? viewYaw : Mathf.Atan2(asked.X, asked.Z));
         if (_pushing) (Cat.LookYaw, Cat.LookPitch) = (Rotation.Y, 0f);
         else if (View is not null) Cat.LookPitch = Mathf.RadToDeg(View.GlobalRotation.X) + 14f;
+        if (lookRound is null && !_pushing) Notice(dt, still);
+        else Cat.Alert = false;
 
         if (rung != _rung)
         {
