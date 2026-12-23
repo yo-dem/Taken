@@ -84,6 +84,7 @@ public partial class Alley : Node3D
             AddChild(new Camera3D { Fov = 55f, Current = true, Position = new Vector3(e[0], e[1], e[2]), RotationDegrees = new Vector3(e[4], e[3], 0f) });
         }
         Mirror();
+        AddChild(new WetPaws { Player = _player, Wet = Wetness });
         AddChild(new NightWatch { Player = _player });
         if (Shot.Args.ContainsKey("top")) // for checking: top=<z> looks straight down on the lane there, from under the awnings (a map: up the lane to the right)
             AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 3.4f, Current = true, Position = new Vector3(Width / 2f, 1.95f, Shot.Number("top", 3f)), Basis = new Basis(Vector3.Back, Vector3.Right, Vector3.Up) });
@@ -91,7 +92,7 @@ public partial class Alley : Node3D
         var hud = new CanvasLayer();
         var hint = new Label
         {
-            Text = "WASD, tasto destro / levetta: trotta    Shift: corre    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede    F: con o senza pelo\n"
+            Text = "WASD, tasto destro / levetta: trotta    Shift: corre    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede\n"
                 + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),
@@ -273,9 +274,11 @@ public partial class Alley : Node3D
         const float Kerb = 0.06f;
         var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
         slabs.SetShaderParameter("slab", 0.6f);
+        _slabs = slabs;
         Box(new Vector3(-0.3f, 0f, 1f), new Vector3(0.98f, Kerb, Length - 1f), slabs); // under the walls too, set back or not: no gap at their foot
         var stone = Night.Rough(new Color(0.55f, 0.55f, 0.57f), 0.04f, 0.2f, 2f, 0.15f, 0.0006f, 0.05f, 0.7f);
         stone.SetShaderParameter("slab", 0.9f);
+        _stone = stone;
         Box(new Vector3(0.68f, 0f, 1f), new Vector3(0.12f, Kerb + 0.002f, Length - 1f), stone);
         // Unseen slopes against the kerb, so the cat runs up onto it and off it as on level ground,
         // never knocked aside by its edge.

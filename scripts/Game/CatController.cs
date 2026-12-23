@@ -79,7 +79,6 @@ public partial class CatController : CharacterBody3D
         _time += dt;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
         if (Driver is null && Input.IsActionJustPressed(Controls.Sit)) Sit();
-        if (Input.IsActionJustPressed(Controls.Fur)) Cat.Furry = !Cat.Furry; // to try it with and without
         // Asked to sit: it lets go of the controls, slows and sits. Sat down with a direction still
         // held, it waits for it to be let go of before that can raise it again.
         if (_sitHold)

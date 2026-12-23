@@ -519,9 +519,6 @@ public partial class PaperCat : Node3D
     private readonly System.Collections.Generic.List<ShaderMaterial> _shells = [], _headShells = [];
     private ShaderMaterial _headMaterial = null!;
 
-    /// <summary>With its fur or without (then only the paper, its colours and its whiskers): for trying one against the other.</summary>
-    public bool Furry = true;
-
     private Shader? _furShader;
     private Vector4[] _bare = new Vector4[8];
     private Vector4[] _puffs = new Vector4[4];
@@ -548,7 +545,7 @@ public partial class PaperCat : Node3D
     private void Shells(ShaderMaterial skin, System.Collections.Generic.List<ShaderMaterial> shells, string prefix, Vector4[] bare, Vector4[] puffs, Color coat)
     {
         float length = Face[prefix + "Length"];
-        int count = !Furry || length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
+        int count = length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
         if (count != shells.Count)
         {
             _furShader ??= new Shader { Code = FurShader.Replace("//PATCHES", PatchCode) };

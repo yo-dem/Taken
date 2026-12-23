@@ -13,7 +13,6 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | + Shift (tenuto premuto) | + dorsale destro | corre (circa 0,9 m/s) |
 | Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta giù |
 | C | B | si siede; se sta correndo prima rallenta, poi si siede; seduto o acciambellato, si alza |
-| F | | toglie o rimette il pelo al gatto, per fare confronti |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
 | Esc | | lascia il mouse |
 | rotella | | visuale più vicina o più lontana |
