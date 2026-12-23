@@ -27,6 +27,8 @@ public partial class CatController
     // From the mouth (metres, the cat's middle): down from here, and up again so far out, past the far end and backing out.
     private const float CrawlFrom = 0.2f, CrawlOut = 0.09f, CrawlBackOut = 0.24f;
 
+    private const float LedFrom = 1.2f;    // so near a mouth, along or aside, going on that way leads it in
+
     private Vector3 _mouth, _through;      // where it went in, and the way through
     private float _crawlLong;
     private float _rising;                 // backed out: getting up, before it turns round
@@ -35,12 +37,12 @@ public partial class CatController
     private (Vector2 Held, float Yaw)? _heldOut; // the way held as it came out, and the way it went, against the view
 
     /// <summary>
-    /// The controls, near a passage's mouth and going at it: led to its middle line, no faster than a trot.
-    /// True if it is, and then nothing there is a wall to it; close and lined up, it goes down.
+    /// The controls, near a passage's mouth and going on that way, however far to its side: led to its middle line.
+    /// True if it is right at it, no faster than a trot then, and nothing there is a wall to it; lined up, it goes down.
     /// </summary>
     private bool ToCrawlway(ref Vector3 wanted, ref int rung, Vector2 way)
     {
-        if (!IsOnFloor() || wanted.LengthSquared() < 1e-4f || _runUp > 0f || _pushing || Cat.CurrentPose != CatPose.Standing || Cat.Gesturing) return false;
+        if (!IsOnFloor() || wanted.LengthSquared() < 1e-4f || _runUp > 0f || _pushing) return false;
         foreach (var crawlway in Crawlways)
             foreach (bool turned in new[] { false, true })
             {
@@ -49,9 +51,10 @@ public partial class CatController
                 var off = Level(GlobalPosition - from);
                 float along = off.Dot(on);
                 var aside = off - on * along;
-                if (along is < -0.55f or > -0.05f || aside.Length() > 0.32f || Mathf.Abs(GlobalPosition.Y - from.Y) > 0.05f || wanted.Normalized().Dot(on) < 0.6f) continue;
+                if (along is < -LedFrom or > -0.05f || aside.Length() > LedFrom || Mathf.Abs(GlobalPosition.Y - from.Y) > 0.09f || wanted.Normalized().Dot(on) < 0.6f) continue;
+                bool close = along > -0.55f && aside.Length() < 0.32f;
                 float turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(on.X, on.Z)));
-                if (along > -CrawlFrom && aside.Length() < 0.05f && turn < 0.35f)
+                if (Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing && along > -CrawlFrom && aside.Length() < 0.05f && turn < 0.35f)
                 {
                     (Crawling, CrawlWay, _through, _mouth, _crawlLong) = (crawlway, on, on, from, Level(to - from).Length());
                     (_crawlTo, _crawlHeld, _spin, _braking, _edgeBraking, _stuck) = (0, way, 0f, false, false, null);
@@ -59,12 +62,14 @@ public partial class CatController
                     return true;
                 }
                 // To the line, and along it: aimed at a point of it a little ahead, but not in before it is lined up.
-                float aim = aside.Length() < 0.05f ? along + 0.2f : Mathf.Min(along + 0.2f, -0.16f);
+                // (Close by the wall it goes along it, hardly drawing back.)
+                float aim = aside.Length() < 0.05f ? along + 0.2f
+                    : Mathf.Max(Mathf.Min(along + 0.35f, -0.16f - Mathf.Min(0.2f, aside.Length() * 0.4f)), along - aside.Length() * 0.35f);
                 wanted = (from + on * aim - GlobalPosition) with { Y = 0f };
                 wanted = wanted.Normalized();
                 bool round = wanted.Dot(Flat(GlobalBasis.Z)) < 0.75f;
-                rung = Mathf.Min(rung, round ? 1 : 2);
-                return true;
+                if (close) rung = Mathf.Min(rung, round ? 1 : 2);
+                return close;
             }
         return false;
     }

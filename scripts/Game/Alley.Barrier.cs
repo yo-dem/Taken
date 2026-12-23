@@ -127,17 +127,23 @@ public partial class Alley
         AddChild(roof);
         _crawlways.Add(new CatController.Crawlway(new Vector3(GapMid, 0f, HeapFrom), new Vector3(GapMid, 0f, HeapTo), Vector3.Back));
 
-        // The one thing that shows where to go: warm light coming out of the gap, low along the ground, cut to its shape.
-        // (Kept for passages: no other light in the lane comes from down there.)
-        AddChild(_gapLight = new SpotLight3D
+        // What shows where to go, from either side: a gleam round the gap's edges, and a little light within.
+        // (Kept for passages: nothing else in the game gleams so.)
+        const float QuadWide = 0.8f, QuadHigh = 0.42f;
+        var middle = new Vector2((GapLeft + GapRight) / 2f, QuadHigh / 2f - 0.06f);
+        foreach (float z in new[] { HeapFrom - 0.024f, HeapTo + 0.024f })
         {
-            Position = new Vector3(GapMid + 0.03f, 0.13f, HeapFrom + 0.62f), RotationDegrees = new Vector3(-7f, 0f, 0f),
-            LightColor = Warm, SpotRange = 3.2f, SpotAngle = 24f, SpotAttenuation = 0.7f, SpotAngleAttenuation = 0.6f,
-            LightVolumetricFogEnergy = 2f, ShadowEnabled = true, ShadowBias = 0.02f, ShadowBlur = 1.5f,
-        });
-        Night.Lamp(this, new Vector3(GapMid - 0.03f, 0.06f, HeapFrom + 0.35f), Warm, 0.35f, 0.8f);
+            _gleam.SetShaderParameter("a", new Vector2(GapLeft, 0.004f) - middle);
+            _gleam.SetShaderParameter("b", new Vector2(GapLeft, GapHigh) - middle);
+            _gleam.SetShaderParameter("c", new Vector2(GapRight, 0.004f) - middle);
+            AddChild(new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(QuadWide, QuadHigh) }, MaterialOverride = _gleam,
+                Position = new Vector3(middle.X, middle.Y, z), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+        Night.Lamp(this, new Vector3(GapMid - 0.03f, 0.06f, Mid), Warm, 0.3f, 0.9f);
         _gapGlow = (OmniLight3D)GetChild(GetChildCount() - 1);
-        Night.Lamp(this, new Vector3(GapMid, 0.35f, HeapTo + 0.45f), Warm, 0.8f, 1.5f);
 
         // The cut itself, shown only with the cat in there: plain dark, as the heap were solid, the cartons' walls
         // pale lines in it; and dark where the flat carton stood.
@@ -187,8 +193,10 @@ public partial class Alley
     private void Section(float dt)
     {
         // Dimmed while one looks into it from the side.
-        _gapLight.LightEnergy = Mathf.Lerp(GapLight, 0.25f, _view.AsideShare);
-        _gapGlow.LightEnergy = Mathf.Lerp(0.35f, 0.1f, _view.AsideShare);
+        _gapGlow.LightEnergy = Mathf.Lerp(0.3f, 0.12f, _view.AsideShare);
+        // Stronger as the cat comes near.
+        float away = new Vector2(_player.GlobalPosition.X - GapMid, Mathf.Max(0f, Mathf.Max(HeapFrom - _player.GlobalPosition.Z, _player.GlobalPosition.Z - HeapTo))).Length();
+        _gleam.SetShaderParameter("strength", Gleam * Mathf.Lerp(1f, 0.45f, Mathf.SmoothStep(1f, 5f, away)) * (1f - _view.AsideShare));
         var cat = _player.GlobalPosition;
         if (_player.Crawling is not null)
         {
@@ -215,13 +223,13 @@ public partial class Alley
 
     private float _cutAt = -9f;
     private Node3D _cutFace = null!;
-    private SpotLight3D _gapLight = null!;
+    private readonly ShaderMaterial _gleam = new() { Shader = GD.Load<Shader>("res://scenes/alley/gleam.gdshader") };
     private OmniLight3D _gapGlow = null!;
-    private static readonly float GapLight = Shot.Number("gaplight", 5f); // gaplight=<how strong>
+    private static readonly float Gleam = Shot.Number("gleam", 1f); // gleam=<how strong>
 
     /// <summary>
     /// drive=drain: runs up the lane at the heap and through (x= from there across, gait=, turn=1 turns back inside,
-    /// hop=1 with Space all the way, stop=1 lies still inside a while, view=1 with the controls read against the camera
+    /// hop=1 with Space all the way, led=<z> only forward held from there (far=1: from beyond it, back), stop=1 lies still inside a while, view=1 with the controls read against the camera
     /// as when playing; with stop=1 key=d it goes on holding D).
     /// </summary>
     private void ThroughDrain()
@@ -231,6 +239,16 @@ public partial class Alley
         bool view = Shot.Args.ContainsKey("view");
         if (!view) _player.View = null;
         _player.Position = new Vector3(x, x < 0.8f ? 0.1f : 0.01f, 12.6f);
+        if (Shot.Args.ContainsKey("led"))
+        {
+            // Only forward held, from x= z=: it must find its own way in.
+            float way = Shot.Args.ContainsKey("far") ? -1f : 1f;
+            _player.Position = new Vector3(x, x < 0.8f ? 0.1f : 0.01f, Shot.Number("led", 13.6f));
+            _player.Rotation = new Vector3(0f, way > 0f ? 0f : Mathf.Pi, 0f);
+            if (view) _view.Yaw = way > 0f ? Mathf.Pi : 0f;
+            _player.Driver = t => t < 0.6f || (_player.GlobalPosition.Z - (HeapFrom + HeapTo) / 2f) * way > 1.4f ? (Vector2.Zero, 0, false) : (view ? Vector2.Down : new Vector2(0f, way), gait, false);
+            return;
+        }
         bool back = false;
         float lain = 0f, last = 0f;
         _player.Driver = t =>

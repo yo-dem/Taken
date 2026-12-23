@@ -3,11 +3,11 @@
 ## 0. Lo sbarramento (a metà vicolo)
 
 Un mucchio di scatoloni da muro a muro, troppo alto per saltarlo. Uno, scivolando, si è appoggiato a uno scatolone
-basso: sotto resta un passaggio a triangolo, alto una ventina di centimetri. Lo segnalano una luce calda che
-ne esce rasoterra e il gatto stesso, che arrivando vicino lo guarda e drizza le orecchie. Vale per tutto il gioco: dove
-filtra luce calda dal basso si può passare, e quella luce non si usa per altro.
+basso: sotto resta un passaggio a triangolo, alto una ventina di centimetri. Lo segnalano un contorno caldo che
+brilla piano attorno alla fessura, da tutti e due i lati, e il gatto stesso, che arrivando vicino la guarda e drizza le
+orecchie. Vale per tutto il gioco: dove i bordi brillano così si può passare, e quel brillare non si usa per altro.
 
-Basta andarci incontro: il gatto si allinea da solo all'imbocco, si accuccia e striscia. Dentro la visuale passa di
+Basta andare avanti lì vicino, anche non proprio di fronte: il gatto va da solo all'imbocco, si accuccia e striscia. Dentro la visuale passa di
 lato e gli scatoloni si vedono in sezione, solo quello che sta davanti al gatto è tolto. Avanti (o il tasto già
 premuto) prosegue, indietro torna strisciando all'indietro, destra e sinistra valgono come sullo schermo; se si
 lasciano i tasti resta giù.

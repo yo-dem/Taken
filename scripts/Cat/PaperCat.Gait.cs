@@ -312,7 +312,8 @@ public partial class PaperCat
         float u2 = u * u, u3 = u2 * u;
         float travel = -half * (2f * u3 - 3f * u2 + 1f) + speed * (u3 - 2f * u2 + u)
             + half * (3f * u2 - 2f * u3) + speed * (u3 - u2);
-        float lift = ((front ? g.Lift.X : g.Lift.Y) + more.Y) * Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Pow(u, 0.9f)), 1.2f);
+        // (At the very end the sine may come out a hair below nothing: its power would be no number, and the leg lost.)
+        float lift = ((front ? g.Lift.X : g.Lift.Y) + more.Y) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.Pi * Mathf.Pow(u, 0.9f))), 1.2f);
         float tilt = u < 0.3f
             ? Mathf.Lerp(push, hang, Mathf.SmoothStep(0f, 0.3f, u))
             : Mathf.Lerp(hang, toesUp, Mathf.SmoothStep(0.3f, 0.95f, u));
