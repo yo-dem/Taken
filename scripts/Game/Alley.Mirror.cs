@@ -5,7 +5,7 @@ namespace Taken.Game;
 
 /// <summary>
 /// The cat in the puddles: a second, smaller picture of the cat alone, seen from under the ground (the view's
-/// place mirrored in the water), that the road's paper shows where it is wet. Everything else in the puddles
+/// place mirrored in the water), that the road shows where it is wet. Everything else in the puddles
 /// comes from the reflection probe, made once.
 /// </summary>
 public partial class Alley

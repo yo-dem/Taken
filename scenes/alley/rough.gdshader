@@ -17,6 +17,7 @@ uniform float bump = 0.0015;       // metres: how deep the grain is
 uniform float rough = 0.85;
 uniform float wet = 0.0;           // 0 dry; more, more of it under puddles
 uniform float puddle_tile = 20.0;
+uniform sampler2D cat_mirror : filter_linear, repeat_disable, hint_default_transparent; // the cat seen from under the ground (Alley.Mirror.cs)
 // Bricks (walls): their size in metres (0 none), and the mortar between them.
 uniform vec2 brick = vec2(0.0);
 uniform float mortar = 0.012;
@@ -136,17 +137,25 @@ void fragment() {
 	}
 
 	float puddle = 0.0;
+	vec4 cat = vec4(0.0); // its reflection
 	if (wet > 0.0 && ground) {
 		// Whole puddles where the ground sinks, few, their edges a little frayed by the grain.
 		float p = n(uv / puddle_tile + vec2(0.2, 0.6)) * 0.75 + b * 0.25 + (g2 - 0.5) * 0.025;
 		puddle = smoothstep(0.7 - wet * 0.35, 0.73 - wet * 0.35, p);
+		if (puddle > 0.0) {
+			// The cat in it, a little wavy; more the lower one looks, as water does.
+			vec2 at = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + (vec2(b, g2) - 0.5) * 0.006;
+			float low = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
+			cat = texture(cat_mirror, at) * puddle * mix(0.45, 0.85, low);
+		}
 	}
 
 	vec3 c = colour * tint * max(shade, 0.05);
 	c = mix(c, stripe_colour * (0.6 + 0.4 * max(shade, 0.3)), paint);
-	ALBEDO = mix(c, c * 0.5, puddle);
+	ALBEDO = mix(c, c * 0.5, puddle) * (1.0 - cat.a);
+	EMISSION = cat.rgb;
 	ROUGHNESS = mix(mix(clamp(rough + (fine - 0.5) * 0.25, 0.0, 1.0), 0.6, paint), 0.04, puddle);
-	SPECULAR = 0.5;
+	SPECULAR = 0.5 * (1.0 - cat.a);
 
 	// Bumps from the grain, on screen: the surface tilted by how its height changes from pixel to pixel.
 	float h = height * bump * (1.0 - puddle);

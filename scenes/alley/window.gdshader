@@ -19,8 +19,7 @@ uniform vec2 size = vec2(1.0, 1.0);   // metres: wide, high
 uniform vec2 panes = vec2(2.0, 1.0);  // glass panes across and up
 uniform float seed = 0.0;
 uniform int scene = -1;              // what a shop holds (0..5), or -1: by chance
-uniform vec3 frame : source_color = vec3(0.3, 0.24, 0.27);
-uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+uniform vec3 frame : source_color = vec3(0.08, 0.08, 0.09);
 
 varying vec3 local;
 varying vec3 eye; // the camera, in the sheet's own space (x right, y up, out of the glass +z)
@@ -353,13 +352,6 @@ void fragment() {
 		float streak = smoothstep(0.08, 0.0, abs(uv.x - uv.y * 0.6 - 0.2 - 0.3 * hash(vec2(5.0))));
 		c += vec3(0.05, 0.06, 0.09) * streak;
 	}
-	// Tissue paper over the opening, the light behind it: its fibres, its creases, the shapes behind
-	// only shadows on it.
-	float fibre = texture(noise, vec2(m.x / 1.1 + seed, m.y / 0.35)).r * 0.6 + texture(noise, m / 0.22 + seed).r * 0.4;
-	vec2 fold = abs(fract(m / vec2(0.47, 0.41) + 0.3) - 0.5);
-	float folds = smoothstep(0.012, 0.0, min(fold.x * 0.47, fold.y * 0.41));
-	c = kind == 2 ? c * 2.2 : max(c, glow * energy * 0.14);
-	c *= (0.78 + 0.44 * fibre) * (1.0 - 0.16 * folds);
 	// The frame round it and the bars between its panes.
 	vec2 e = min(m, size - m);
 	float border = step(min(e.x, e.y), 0.045);
