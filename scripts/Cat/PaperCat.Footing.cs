@@ -45,6 +45,19 @@ public partial class PaperCat
         }
     }
 
+    /// <summary>The floor it stands on has moved, and the cat with it: so do the places its paws are on.</summary>
+    public void Ride(Vector3 by)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            _footY[i] += by.Y;
+            _footTo[i] += by.Y;
+            _footAt[i] += by;
+        }
+        _bodyFront += by.Y;
+        _bodyHind += by.Y;
+    }
+
     private void Foot(float dt)
     {
         float own = _skeleton.GlobalPosition.Y;

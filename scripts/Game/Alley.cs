@@ -169,6 +169,8 @@ public partial class Alley : Node3D
                 : (Vector2.Down.Rotated((int)((t - 5f) / 2f) * Mathf.Pi / 2f), 3, Shot.Args.ContainsKey("hop") && t % 1f < 0.05f); // hop=1: with Space all the way
             _player.View = null;
         }
+        if (drive == "puzzle") SolveShutter();
+        if (drive == "roam") Roam();
         if (drive == "bin")
         {
             // Up onto the crate by the bin, onto the bin, along it and down off its end, in the run.
@@ -234,6 +236,7 @@ public partial class Alley : Node3D
         if (_saturation is not null) _saturation.Visible = (_saturationShown -= (float)delta) > 0f;
         Sway();
         Ripples();
+        Glimmer();
         OpenUp((float)delta);
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         _logT += (float)delta;
@@ -383,15 +386,6 @@ public partial class Alley : Node3D
             float z = z0 + (_random.Randf() < 0.5f ? 0.15f : long_ - 0.25f);
             Box(new Vector3(side < 0 ? front : front - 0.1f, 0f, z), new Vector3(0.1f, high, 0.1f), Plain(new Color(0.25f, 0.27f, 0.3f)), false);
         }
-    }
-
-    /// <summary>Behind the cat the lane ends at a wall, with a door and a lamp.</summary>
-    private void DeadEnd()
-    {
-        Box(new Vector3(-0.5f, 0f, -1.5f), new Vector3(Width + 1f, 8f, 1f), Wall(new Color(0.36f, 0.34f, 0.38f)));
-        Box(new Vector3(0.9f, 0f, -0.53f), new Vector3(1f, 2.1f, 0.04f), Plain(new Color(0.15f, 0.14f, 0.16f)), false);
-        Night.Panel(this, new Vector3(1.4f, 2.4f, -0.48f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 2f);
-        Night.Lamp(this, new Vector3(1.4f, 2.2f, 0f), Cold, 1.2f, 3f);
     }
 
     /// <summary>Across the street ahead: a tall facade full of lit windows, bright and cold through the haze.</summary>
