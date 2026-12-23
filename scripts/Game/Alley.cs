@@ -854,22 +854,10 @@ public partial class Alley : Node3D
         });
     }
 
-    /// <summary>A shader of coloured paper (scenes/paper/paper.gdshader): its facets' size in metres and how much they lean.</summary>
-    private static ShaderMaterial Paper(Color colour, float crease = 0.35f, float crumple = 0.04f)
-    {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/paper.gdshader") };
-        material.SetShaderParameter("noise", Night.Noise);
-        material.SetShaderParameter("grain_noise", Night.GrainNoise);
-        material.SetShaderParameter("colour", colour);
-        material.SetShaderParameter("crease", crease);
-        material.SetShaderParameter("crumple", crumple);
-        return material;
-    }
-
     private ShaderMaterial Plain(Color color)
     {
         if (!_plain.TryGetValue(color, out var material))
-            _plain[color] = material = Paper(color);
+            _plain[color] = material = Night.Paper(color);
         return material;
     }
 

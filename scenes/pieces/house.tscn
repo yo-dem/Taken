@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://drn4txl8op8dr"]
+
+[ext_resource type="Script" uid="uid://bnolth5l7oar4" path="res://scripts/Pieces/House.cs" id="1"]
+
+[node name="House" type="Node3D" unique_id=1134499780]
+script = ExtResource("1")
+metadata/_edit_group_ = true

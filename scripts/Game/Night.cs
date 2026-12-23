@@ -146,6 +146,18 @@ public static class Night
         return material;
     }
 
+    /// <summary>A shader of coloured paper (scenes/paper/paper.gdshader): its facets' size in metres and how much they lean.</summary>
+    public static ShaderMaterial Paper(Color colour, float crease = 0.35f, float crumple = 0.04f)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/paper.gdshader") };
+        material.SetShaderParameter("noise", Noise);
+        material.SetShaderParameter("grain_noise", GrainNoise);
+        material.SetShaderParameter("colour", colour);
+        material.SetShaderParameter("crease", crease);
+        material.SetShaderParameter("crumple", crumple);
+        return material;
+    }
+
     /// <summary>The sky over the lane (scenes/alley/night_sky.gdshader): city glow, a few stars, a thin moon, clouds, a plane.</summary>
     public static Sky Sky()
     {
