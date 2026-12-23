@@ -7,8 +7,8 @@ namespace Taken.Game;
 /// The lane's puzzle, at its far end, by the florist's: a shutter a hand's breadth up, light under it. Its
 /// counterweight is a tray hung on the other end of the rope. The florist's cart, pushed along its rails to
 /// the heap of crates, is the step up to them; from the crates onto the tray the cat's own weight takes it
-/// down, and the shutter goes up, but only while it stays there. A flower pot pushed off the topmost crate
-/// takes its place. Behind the shutter, the room of someone who kept a cat.
+/// down, and the shutter goes up; let go of, the tray comes up again, slowly, and the shutter down: a quick cat
+/// gets in. Or a flower pot pushed off the topmost crate holds it for good. Behind the shutter, the room of someone who kept a cat.
 /// All of it is built in the end's own space (<see cref="_end"/>), turned about: there the wall is at z = -0.5 and
 /// the lane comes toward +z. At the lane's other end, behind the cat as it begins, a shutter like it, shut for good.
 /// </summary>
@@ -27,6 +27,8 @@ public partial class Alley
     private Pushable _cart = null!, _pot = null!;
     private MeshInstance3D _ropeDoor = null!, _ropeTray = null!;
     private OmniLight3D _spill = null!;
+    private const float Rising = 0.08f;  // how fast the tray comes up again, let go of (metres a second)
+    private bool _jammed;                // the cat has been in: the shutter stays a cat's height up
     private float _sunk, _sinking;       // how far the tray is down (metres), and how fast it goes
     private float _potFall = -1f;        // how long the pot has been falling; -1 not yet, or already down
     private Vector3 _potFrom;
@@ -174,11 +176,14 @@ public partial class Alley
         // The shutter never comes down on the cat: it stops, a cat's height up, until it is through.
         var under = _player.GlobalPosition;
         bool beneath = Mathf.Abs(under.X - _shutter.GlobalPosition.X) < DoorWide / 2f + 0.1f && Mathf.Abs(under.Z - _shutter.GlobalPosition.Z) < 0.24f;
-        float least = beneath && _sunk > 0.2f ? 0.24f : 0f;
+        // Once it has got in the shutter jams there, never shutting it in.
+        var inside = _end.ToLocal(under);
+        _jammed |= inside.Z < EndWall - 0.1f && Mathf.Abs(inside.Y) < 0.3f;
+        float least = _jammed || (beneath && _sunk > 0.2f) ? 0.24f : 0f;
 
-        // It gathers speed and eases into its ends; back up, unloaded, a good deal faster.
+        // It gathers speed and eases into its ends; back up, unloaded, slowly: a quick cat gets in under the shutter in time.
         float goal = heavy ? Travel : least, left = goal - _sunk;
-        float want = Mathf.Sign(left) * Mathf.Min(heavy ? 0.55f : 1.1f, Mathf.Abs(left) * 6f + 0.02f);
+        float want = Mathf.Sign(left) * Mathf.Min(heavy || left > 0f ? 0.55f : Rising, Mathf.Abs(left) * 6f + 0.02f);
         _sinking = Mathf.MoveToward(_sinking, want, dt * (heavy ? 1.6f : 5f));
         if (Mathf.Abs(left) < 0.0005f) { _sinking = 0f; return; }
         float to = Mathf.Clamp(_sunk + _sinking * dt, 0f, Travel), was = _sunk;
@@ -483,7 +488,7 @@ public partial class Alley
             (new(2.78f, 1.5f, -0.25f), false, 0f), (new(2.7f, 1f, 0.3f), true, 0f), (new(2.63f, 0.5f, 0.85f), true, 0f), (new(2f, 0f, 1.1f), true, 0f),
             (new(0.8f, 0f, 0.4f), false, 0f), (new(0.8f, 0f, -1.4f), false, 0f), (new(1.1f, 0.04f, -2.2f), false, 99f),
         ];
-        if (Shot.Args.ContainsKey("race")) (legs[4].Wait, legs[5], legs[6]) = (1.5f, (new(1.1f, 0f, 0.15f), false, 0f), (new(0.8f, 0f, -1.4f), false, 99f)); // from the tray straight for the way in: it must be shut first
+        if (Shot.Args.ContainsKey("race")) (legs[4].Wait, legs[5], legs[6], legs[7]) = (1.5f, (new(1.1f, 0f, 0.15f), false, 0f), (new(0.8f, 0f, -1.4f), false, 6f), (new(0.8f, 0f, 0.6f), false, 99f)); // from the tray straight for the way in: it must get there in time, and out again
         // leg=<n> begins there, with all before it done.
         int n = Mathf.Clamp((int)Shot.Number("leg", 0f), 0, legs.Length - 1);
         if (n > 0) _player.Position = _end.ToGlobal(legs[n - 1].To + Vector3.Up * 0.02f);

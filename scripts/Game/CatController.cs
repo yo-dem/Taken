@@ -292,6 +292,7 @@ public partial class CatController : CharacterBody3D
             // (Facing along a block it was pushed at slantwise: that one.)
             if (leap && !edge && IsOnFloor() && !still && asked.Normalized().Dot(facing) > 0.2f && TryUp(asked.Normalized())) return;
             if (wall < stopAt + Stopping(Cat.Speed) + 0.1f || _stuck is not null) leap = false; // nor a leap into a wall
+            if (LowAhead(facing)) leap = false; // nor under something low
             if (edge || _runUp > 0f) leap = false; // no running leap off an edge, nor on the way to a block
         }
 
@@ -607,6 +608,19 @@ public partial class CatController : CharacterBody3D
             nearest = (distance, rise);
         }
         return nearest;
+    }
+
+    /// <summary>Whether something hangs low over it, or over where a running leap would take it.</summary>
+    private bool LowAhead(Vector3 facing)
+    {
+        foreach (float on in new[] { 0f, 0.2f, 0.4f, 0.6f })
+        {
+            var from = GlobalPosition + facing * on + Vector3.Up * 0.08f;
+            var hit = Ray(from, from + Vector3.Up * 0.3f, solid: true);
+            if (hit.Count == 0) continue;
+            return (Vector3)hit["normal"] != Vector3.Zero; // (begun inside something: that stands on the floor, it is no roof)
+        }
+        return false;
     }
 
     /// <summary>How far ahead anything stands, whichever way it lies, at a height (metres; far if nothing).</summary>

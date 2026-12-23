@@ -53,7 +53,7 @@ public partial class Alley
         const float Deep = 0.46f, High = 0.44f, Wide = 0.5f, T = 0.012f, Flap = 0.17f;
         var card = Plain(new Color(0.66f, 0.5f, 0.36f));
         var inner = Plain(new Color(0.56f, 0.42f, 0.31f));
-        _boxRoom = new Aabb(min, new Vector3(Deep, High, Wide));
+        _dens.Add(_den = new Den(new Aabb(min, new Vector3(Deep, High, Wide)), null));
         Box(min, new Vector3(Deep, T, Wide), inner);
         Box(min + new Vector3(0f, High - T, 0f), new Vector3(Deep, T, Wide), card);
         Vanishes(Vector3.Up);
@@ -85,14 +85,23 @@ public partial class Alley
         Vanishes(Vector3.Up);
     }
 
-    // The box's sides, each with the way it faces: with the cat inside, those between it and the camera vanish,
-    // as in a doll's house, and the camera takes no notice of them.
-    private readonly List<(ShaderMaterial Look, StaticBody3D? Body, Vector3 Out)> _vanishing = [];
-    private Aabb _boxRoom;
-    private bool _boxed;
+    /// <summary>
+    /// Something one goes into: its room, and its sides, each with the way it faces. With the cat inside, those between
+    /// it and the camera vanish, as in a doll's house, and the camera takes no notice of its bodies. If one goes on
+    /// through it (<paramref name="Through"/>: all that vanishes), it stays so until the camera is through as well.
+    /// </summary>
+    private sealed record Den(Aabb Room, Aabb? Through)
+    {
+        public readonly List<(ShaderMaterial Look, Vector3 Out)> Sides = [];
+        public readonly List<StaticBody3D> Bodies = [];
+        public bool Open;
+    }
+
+    private readonly List<Den> _dens = [];
+    private Den _den = null!; // the one being built
     private Shader? _vanishingPaper;
 
-    /// <summary>What was added last is a side of the box, facing this way.</summary>
+    /// <summary>What was added last is a side of what is being built to go into, facing this way.</summary>
     private void Vanishes(Vector3 out_)
     {
         var last = GetChild(GetChildCount() - 1);
@@ -105,24 +114,30 @@ public partial class Alley
         };
         look.Shader = _vanishingPaper;
         mesh.MaterialOverride = look;
-        _vanishing.Add((look, last as StaticBody3D, out_));
+        _den.Sides.Add((look, out_));
+        if (last is StaticBody3D body) _den.Bodies.Add(body);
     }
 
     private void OpenUp(float dt)
     {
         var cat = _player.GlobalPosition + Vector3.Up * 0.08f;
-        bool inside = _boxRoom.Grow(_boxed ? 0.03f : -0.02f).HasPoint(cat);
-        if (inside != _boxed)
+        var eye = _view.Camera.GlobalPosition;
+        foreach (var den in _dens)
         {
-            _boxed = inside;
-            foreach (var (_, body, _) in _vanishing) if (body is not null) _view.Ignore(body, inside);
-        }
-        var eye = _view.Camera.GlobalPosition - _boxRoom.GetCenter();
-        foreach (var (look, _, out_) in _vanishing)
-        {
-            float past = eye.Dot(out_) - Mathf.Abs(_boxRoom.Size.Dot(out_)) / 2f; // how far beyond that side the camera is
-            float now = (float)look.GetShaderParameter("gone").AsDouble(), want = inside && past > -0.06f ? 1.01f : 0f;
-            if (!Mathf.IsEqualApprox(now, want)) look.SetShaderParameter("gone", Mathf.MoveToward(now, want, dt * 5f));
+            bool open = den.Room.Grow(den.Open ? 0.03f : -0.02f).HasPoint(cat) || (den.Open && den.Through is { } all && all.Grow(0.06f).IntersectsSegment(eye, cat));
+            if (open != den.Open)
+            {
+                den.Open = open;
+                foreach (var body in den.Bodies) _view.Ignore(body, open);
+            }
+            foreach (var (look, out_) in den.Sides)
+            {
+                // Between them: the camera on one side of it and the cat on the other, or the camera all but in it.
+                float side = den.Room.GetCenter().Dot(out_) + Mathf.Abs(den.Room.Size.Dot(out_)) / 2f;
+                bool beyond = cat.Dot(out_) > side, hides = beyond ? eye.Dot(out_) < side + 0.06f : eye.Dot(out_) > side - 0.06f;
+                float now = (float)look.GetShaderParameter("gone").AsDouble(), want = open && hides ? 1.01f : 0f;
+                if (!Mathf.IsEqualApprox(now, want)) look.SetShaderParameter("gone", Mathf.MoveToward(now, want, dt * 5f));
+            }
         }
     }
 

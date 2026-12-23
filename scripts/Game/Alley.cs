@@ -53,6 +53,7 @@ public partial class Alley : Node3D
         Lines();
         Mist();
         Drains();
+        Barrier();
 
         // What the wet ground gives back: the lane seen once from its middle, kept.
         AddChild(new ReflectionProbe
@@ -171,6 +172,7 @@ public partial class Alley : Node3D
             _player.View = null;
         }
         if (drive == "puzzle") SolveShutter();
+        if (drive == "drain") ThroughDrain();
         if (drive == "roll") RollCart();
         if (drive == "roam") Roam();
         if (drive == "bin")
