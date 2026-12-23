@@ -421,14 +421,14 @@ public partial class Alley
         float letGo = Shot.Number("letgo", 5f), space = Shot.Number("space", -1f), again = Shot.Number("again", 99f);
         bool ahead = Shot.Args.ContainsKey("ahead");
         _player.View = null;
-        _player.Position = _end.ToGlobal(ahead ? new Vector3(2.6f, 0f, 2.2f) : new Vector3(Shot.Number("cx", 2.63f), 0f, 3.9f));
+        _player.Position = _end.ToGlobal(ahead ? new Vector3(2.6f, 0f, 2.2f) : new Vector3(Shot.Number("cx", 2.63f), 0f, Shot.Number("cz", 3.9f)));
         float said = 0f;
         _player.Driver = t =>
         {
             if (ahead && t < 1f) _cart.Push(_cart.Line, 0.6f / 60f);
             if (t > said) { said = t + 0.25f; GD.Print($"CART {t:0.00} at={_cart.At:0.000} speed={_cart.Speed:0.00} cat={_player.GlobalPosition:0.000}"); }
             bool going = !ahead && t > 0.5f && (t < letGo || t > again);
-            return (going ? Vector2.Down : Vector2.Zero, going ? 3 : 0, space > 0f && t >= space && t < space + 0.02f);
+            return (going ? Vector2.Down.Rotated(Mathf.DegToRad(Shot.Number("slant", 0f))) : Vector2.Zero, going ? 3 : 0, space > 0f && t >= space && t < space + 0.02f);
         };
     }
 

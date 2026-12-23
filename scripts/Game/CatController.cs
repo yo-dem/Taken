@@ -136,7 +136,7 @@ public partial class CatController : CharacterBody3D
         if ((_rising -= dt) > 0f) (wanted, rung, leap) = (Vector3.Zero, 0, false); // backed out of a passage: up on its legs first
         bool mouth = ToCrawlway(ref wanted, ref rung, way); // a low passage it is led into
         if (mouth) leap = false;
-        else ToPushable(ref wanted);
+        else ToPushable(ref wanted, ref rung);
         if (Crawling is not null)
         {
             Crawl(dt, way, rung);
@@ -264,7 +264,7 @@ public partial class CatController : CharacterBody3D
         bool pushed = _pushing;
         var load = !still && !leap && !reversing && _runUp <= 0f && IsOnFloor() ? LoadAhead(facing, asked) : null;
         if (load is null) (_leaning, _pushing) = (0f, false);
-        else if (!_pushing && load.Value.Distance < stopAt + 0.2f && Cat.Speed < 0.15f && (_leaning += dt) > 0.2f) _pushing = true;
+        else if (!_pushing && load.Value.Distance < stopAt + 0.2f && Cat.Speed < 0.15f && (_leaning += dt) > 0.08f) _pushing = true;
         if (pushed && !_pushing && _pushShare > 0f)
         {
             // Done with it: down on all fours again, a step back from it.
@@ -431,23 +431,32 @@ public partial class CatController : CharacterBody3D
     /// <summary>Up against something, pushing it.</summary>
     public bool Pushing => _pushing;
 
+    private const float PushFrom = 1.3f, PushAside = 0.3f, PushAlong = 0.6f; // how far before a face, how far past its sides, and how nearly that way
+
     /// <summary>
-    /// Going on, near the face of something it can push, the way that would go: led to stand square before it, well
-    /// within its width. Only from where it would run into it anyhow: past it, it goes past.
+    /// Going on, near the face of something it can push, more or less the way that would go: led to stand square
+    /// before it, well within its width, and kept at it as it pushes. Steered away from it, it goes free.
     /// </summary>
-    private void ToPushable(ref Vector3 wanted)
+    private void ToPushable(ref Vector3 wanted, ref int rung)
     {
-        if (_pushing || _backing || !IsOnFloor() || wanted.LengthSquared() < 1e-4f) return;
+        if (_backing || _runUp > 0f || !IsOnFloor() || wanted.LengthSquared() < 1e-4f) return;
+        var push = wanted.Normalized();
         foreach (var thing in Pushables)
         {
-            if (thing.WayFor(wanted.Normalized()) is not { } way) continue;
+            if (thing.WayFor(thing.Line * (push.Dot(thing.Line) < 0f ? -1f : 1f)) is not { } way || push.Dot(way) < PushAlong) continue;
             var off = Level(GlobalPosition - thing.FaceFor(way));
             float along = off.Dot(way), wide = Mathf.Min(thing.Face.Foot, thing.Face.Top);
             var aside = off - way * along;
-            if (along is < -0.8f or > -0.05f || aside.Length() > Mathf.Max(wide + 0.05f, 0.2f) || Mathf.Abs(GlobalPosition.Y - thing.GlobalPosition.Y) > 0.05f) continue;
-            // How far it is from where it would be well placed; toward the face, and by so much aside.
-            var far = aside - aside.LimitLength(Mathf.Max(0f, wide - 0.1f));
-            wanted = (way * 0.25f - far).Normalized();
+            if (along is < -PushFrom or > -0.05f || aside.Length() > wide + PushAside || Mathf.Abs(GlobalPosition.Y - thing.GlobalPosition.Y) > 0.09f) continue;
+            if (_pushing) { wanted = way; return; }
+            var far = aside - aside.LimitLength(Mathf.Max(0.04f, wide - 0.1f)); // from where it would be well placed
+            if (far.Length() > 0.02f && push.Dot(aside.Normalized()) > 0.25f) continue; // steered past it
+            // To its place, then along to the face; not in close before it is lined up, or it would meet the corner.
+            float on = far.Length() < 0.03f ? 0.3f : Mathf.Max(Mathf.Min(0.35f, -0.3f - along), -0.35f * far.Length());
+            // Only a little out of place: slantwise, never straight aside (on a shelf it would face the wall, and stop).
+            if (far.Length() < 0.15f) on = Mathf.Max(on, far.Length());
+            wanted = (way * on - far).Normalized();
+            if (along > -0.6f) rung = Mathf.Min(rung, wanted.Dot(Flat(GlobalBasis.Z)) < 0.75f ? 1 : 2);
             return;
         }
     }

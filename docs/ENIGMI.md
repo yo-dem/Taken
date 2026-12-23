@@ -6,8 +6,8 @@ Un mucchio di scatoloni da muro a muro, troppo alto per saltarlo. Uno, scivoland
 basso: sotto resta un passaggio a triangolo, alto una ventina di centimetri. Lo segnalano un contorno caldo che
 brilla piano attorno alla fessura, da tutti e due i lati, e il gatto stesso, che arrivando vicino la guarda e drizza le
 orecchie. Vale per tutto il gioco: dove i bordi brillano così il gatto può fare qualcosa,
-passare o spingere, e quel brillare non si usa per altro. Delle cose da spingere (il carrello, il vaso) brilla solo il lato
-da spingere, e solo da vicino; andando avanti il gatto ci si mette davanti da solo.
+passare o spingere, e quel brillare non si usa per altro. Delle cose da spingere (il carrello, il vaso) brilla appena
+il lato da spingere, e solo da vicino; andando avanti, anche di sbieco o un po' di lato, il gatto ci si mette davanti da solo.
 
 Basta andare avanti lì vicino, anche non proprio di fronte: il gatto va da solo all'imbocco, si accuccia e striscia. Dentro la visuale passa di
 lato e gli scatoloni si vedono in sezione, solo quello che sta davanti al gatto è tolto. Avanti (o il tasto già

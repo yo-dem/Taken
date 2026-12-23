@@ -47,7 +47,7 @@ public partial class Pushable : StaticBody3D
     public CatController? Cat;
 
     private readonly System.Collections.Generic.List<(float Side, ShaderMaterial Look, MeshInstance3D Quad)> _gleams = [];
-    private const float GleamFrom = 1.8f, GleamFull = 0.8f;
+    private const float GleamFrom = 1.6f, GleamFull = 0.6f, Gleam = 0.4f; // fainter than a passage's: the cat finds its place by itself
 
     /// <summary>The middle of the face it is pushed by to go this way (world), on the floor it stands on.</summary>
     public Vector3 FaceFor(Vector3 way) => GlobalPosition - way * Face.Out;
@@ -91,7 +91,7 @@ public partial class Pushable : StaticBody3D
             if (Cat is not null && !Cat.Pushing && WayFor(Line * -side) is { } way)
             {
                 var to = FaceFor(way) - Cat.GlobalPosition;
-                if (to.Dot(way) > 0f && Mathf.Abs(to.Y) < 0.3f) want = Mathf.SmoothStep(GleamFrom, GleamFull, new Vector2(to.X, to.Z).Length());
+                if (to.Dot(way) > 0f && Mathf.Abs(to.Y) < 0.3f) want = Gleam * Mathf.SmoothStep(GleamFrom, GleamFull, new Vector2(to.X, to.Z).Length());
             }
             float now = quad.Visible ? (float)look.GetShaderParameter("strength").AsDouble() : 0f;
             now = Mathf.MoveToward(now, want, (float)delta * 2.5f);
