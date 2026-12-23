@@ -34,6 +34,72 @@ public partial class Pushable : StaticBody3D
     /// <summary>How fast it goes (metres a second along its line).</summary>
     public float Speed { get; private set; }
 
+    /// <summary>
+    /// The face it is pushed by, for whoever shows it and lines the cat up with it: how far from its middle, half its
+    /// width at the foot and at the top, and from how high to how high (metres).
+    /// </summary>
+    public (float Out, float Foot, float Top, float Low, float High) Face;
+
+    /// <summary>It is round: its rim and its foot gleam, on that side.</summary>
+    public bool Round;
+
+    /// <summary>The cat that may push it: as it comes near, the face to push gleams.</summary>
+    public CatController? Cat;
+
+    private readonly System.Collections.Generic.List<(float Side, ShaderMaterial Look, MeshInstance3D Quad)> _gleams = [];
+    private const float GleamFrom = 1.8f, GleamFull = 0.8f;
+
+    /// <summary>The middle of the face it is pushed by to go this way (world), on the floor it stands on.</summary>
+    public Vector3 FaceFor(Vector3 way) => GlobalPosition - way * Face.Out;
+
+    public override void _Ready()
+    {
+        const float Room = 0.06f; // for the glow
+        float wide = Mathf.Max(Face.Foot, Face.Top) + Room, high = (Face.High - Face.Low) / 2f + Room, mid = (Face.High + Face.Low) / 2f;
+        if (Face.Out <= 0f) return;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var look = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/gleam.gdshader") };
+            look.SetShaderParameter("four", true);
+            look.SetShaderParameter("a", new Vector2(-Face.Foot, Face.Low - mid));
+            look.SetShaderParameter("b", new Vector2(-Face.Top, Face.High - mid));
+            look.SetShaderParameter("c", new Vector2(Face.Top, Face.High - mid));
+            look.SetShaderParameter("e", new Vector2(Face.Foot, Face.Low - mid));
+            var quad = new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(wide, high) * 2f }, MaterialOverride = look, Visible = false,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Transform = new Transform3D(Basis.LookingAt(Axis * -side, Vector3.Up), Axis * side * (Face.Out + 0.004f) + Vector3.Up * mid),
+            };
+            if (Round)
+            {
+                look.SetShaderParameter("round_side", Axis * side);
+                quad.Mesh = new CylinderMesh { BottomRadius = Face.Foot + 0.003f, TopRadius = Face.Top + 0.004f, Height = Face.High - Face.Low, RadialSegments = 36, Rings = 1, CapTop = false, CapBottom = false };
+                quad.Transform = new Transform3D(Basis.Identity, Vector3.Up * mid);
+            }
+            AddChild(quad);
+            _gleams.Add((side, look, quad));
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        // Only near by, on the side the cat is on, if it goes that way; not while it is being pushed.
+        foreach (var (side, look, quad) in _gleams)
+        {
+            float want = 0f;
+            if (Cat is not null && !Cat.Pushing && WayFor(Line * -side) is { } way)
+            {
+                var to = FaceFor(way) - Cat.GlobalPosition;
+                if (to.Dot(way) > 0f && Mathf.Abs(to.Y) < 0.3f) want = Mathf.SmoothStep(GleamFrom, GleamFull, new Vector2(to.X, to.Z).Length());
+            }
+            float now = quad.Visible ? (float)look.GetShaderParameter("strength").AsDouble() : 0f;
+            now = Mathf.MoveToward(now, want, (float)delta * 2.5f);
+            quad.Visible = now > 0f;
+            look.SetShaderParameter("strength", now);
+        }
+    }
+
     private Vector3? _home;
     private bool _pushed; // by the cat, since the last step
 

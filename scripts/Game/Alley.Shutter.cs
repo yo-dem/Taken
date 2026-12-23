@@ -207,6 +207,7 @@ public partial class Alley
         _cart = new Pushable { Name = "Cart", Position = new Vector3(X, 0f, From), Axis = Vector3.Forward, Most = From - Long / 2f - HeapFace }; // right up to it: a gap would be an edge
         // On its wheels it rolls on a while once let go of; and nearly at the heap, the last of the way by itself: never left a paw's breadth short.
         (_cart.Rolls, _cart.Drawn) = (0.14f, 0.15f);
+        _cart.Face = (Long / 2f, Wide / 2f, Wide / 2f, 0.1f, High);
         _cart.Clear = way =>
         {
             var cat = _player.GlobalPosition - _cart.GlobalPosition;
@@ -259,7 +260,7 @@ public partial class Alley
     private void Pot()
     {
         const float High = 0.2f, Edge = 2.29f;
-        _pot = new Pushable { Name = "Pot", Position = new Vector3(2.47f, 1.5f, EndWall + 0.22f), Axis = Vector3.Left, Most = 2.47f - Edge + 0.012f };
+        _pot = new Pushable { Name = "Pot", Position = new Vector3(2.47f, 1.5f, EndWall + 0.22f), Axis = Vector3.Left, Most = 2.47f - Edge + 0.012f, Face = (0.09f, 0.073f, 0.094f, 0.006f, 0.19f), Round = true };
         _end.AddChild(_pot);
         _pot.SetMeta(CatController.NoClimb, true);
         _pot.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.16f, High, 0.16f) }, Position = new Vector3(0f, High / 2f, 0f) });
@@ -420,7 +421,7 @@ public partial class Alley
         float letGo = Shot.Number("letgo", 5f), space = Shot.Number("space", -1f), again = Shot.Number("again", 99f);
         bool ahead = Shot.Args.ContainsKey("ahead");
         _player.View = null;
-        _player.Position = _end.ToGlobal(ahead ? new Vector3(2.6f, 0f, 2.2f) : new Vector3(2.63f, 0f, 3.7f));
+        _player.Position = _end.ToGlobal(ahead ? new Vector3(2.6f, 0f, 2.2f) : new Vector3(Shot.Number("cx", 2.63f), 0f, 3.9f));
         float said = 0f;
         _player.Driver = t =>
         {

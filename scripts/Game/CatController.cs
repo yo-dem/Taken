@@ -136,6 +136,7 @@ public partial class CatController : CharacterBody3D
         if ((_rising -= dt) > 0f) (wanted, rung, leap) = (Vector3.Zero, 0, false); // backed out of a passage: up on its legs first
         bool mouth = ToCrawlway(ref wanted, ref rung, way); // a low passage it is led into
         if (mouth) leap = false;
+        else ToPushable(ref wanted);
         if (Crawling is not null)
         {
             Crawl(dt, way, rung);
@@ -422,6 +423,33 @@ public partial class CatController : CharacterBody3D
         Cat.PushOn(_pushShare, PaperCat.PushNear + _backFrom * PaperCat.PushGone(_pushShare), _backFrom);
         Cat.LookYaw = Rotation.Y;
         if (_pushShare <= 0f) _backing = false;
+    }
+
+    /// <summary>The things about that it can push.</summary>
+    public readonly System.Collections.Generic.List<Pushable> Pushables = [];
+
+    /// <summary>Up against something, pushing it.</summary>
+    public bool Pushing => _pushing;
+
+    /// <summary>
+    /// Going on, near the face of something it can push, the way that would go: led to stand square before it, well
+    /// within its width. Only from where it would run into it anyhow: past it, it goes past.
+    /// </summary>
+    private void ToPushable(ref Vector3 wanted)
+    {
+        if (_pushing || _backing || !IsOnFloor() || wanted.LengthSquared() < 1e-4f) return;
+        foreach (var thing in Pushables)
+        {
+            if (thing.WayFor(wanted.Normalized()) is not { } way) continue;
+            var off = Level(GlobalPosition - thing.FaceFor(way));
+            float along = off.Dot(way), wide = Mathf.Min(thing.Face.Foot, thing.Face.Top);
+            var aside = off - way * along;
+            if (along is < -0.8f or > -0.05f || aside.Length() > Mathf.Max(wide + 0.05f, 0.2f) || Mathf.Abs(GlobalPosition.Y - thing.GlobalPosition.Y) > 0.05f) continue;
+            // How far it is from where it would be well placed; toward the face, and by so much aside.
+            var far = aside - aside.LimitLength(Mathf.Max(0f, wide - 0.1f));
+            wanted = (way * 0.25f - far).Normalized();
+            return;
+        }
     }
 
     private float _leaning;   // how long it has pushed on, stopped at something that can be pushed

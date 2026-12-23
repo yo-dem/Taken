@@ -115,7 +115,7 @@ public partial class CatController
 
     private static Vector3 Level(Vector3 v) => v with { Y = 0f };
 
-    // A passage near by: it looks at its mouth a moment, ears up, once as it comes near, and again now and then standing there.
+    // A passage near by, or something to push: it looks at its mouth a moment, ears up, once as it comes near, and again now and then standing there.
     private const float NoticeFrom = 1.8f, NoticeFor = 1.5f, NoticeAgain = 5f;
     private Vector3? _noticed;             // the mouth it has seen
     private float _noticing;               // since when
@@ -127,18 +127,26 @@ public partial class CatController
         var eyes = GlobalPosition + Vector3.Up * 0.1f;
         if (_noticed is { } last && (eyes.DistanceTo(last) > NoticeFrom + 0.5f || (still && _noticing > NoticeAgain))) _noticed = null;
         if (_noticed is null)
+        {
+            foreach (var thing in Pushables)
+                foreach (float side in new[] { -1f, 1f })
+                    if (thing.WayFor(thing.Line * side) is { } push)
+                        See(thing.FaceFor(push) - push * 0.03f + Vector3.Up * 0.12f, push);
             foreach (var crawlway in Crawlways)
                 foreach (var (mouth, inside) in new[] { (crawlway.From, crawlway.To), (crawlway.To, crawlway.From) })
-                {
-                    var at = mouth + Vector3.Up * 0.07f;
-                    var to = Level(at - eyes);
-                    // From in front of it only, not from right by it, nor with its back to it, nor through things.
-                    if (to.Length() is > NoticeFrom or < 0.35f || to.Dot(Level(inside - mouth)) < 0f || Mathf.Abs(at.Y - eyes.Y) > 0.4f) continue;
-                    if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z))) > 1.7f || Ray(eyes, at).Count > 0) continue;
-                    (_noticed, _noticing) = (at, 0f);
-                    if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTICE {_time:0.00}s from {GlobalPosition}");
-                    break;
-                }
+                    See(mouth + Vector3.Up * 0.07f, inside - mouth);
+        }
+
+        // From in front of it only, not from right by it, nor with its back to it, nor through things.
+        void See(Vector3 at, Vector3 onward)
+        {
+            var to = Level(at - eyes);
+            if (_noticed is not null || to.Length() is > NoticeFrom or < 0.35f || to.Dot(Level(onward)) < 0f || Mathf.Abs(at.Y - eyes.Y) > 0.4f) return;
+            if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z))) > 1.7f || Ray(eyes, at).Count > 0) return;
+            (_noticed, _noticing) = (at, 0f);
+            if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTICE {_time:0.00}s {at} from {GlobalPosition}");
+        }
+
         bool now = _noticed is not null && _noticing < NoticeFor;
         Cat.Alert = now;
         if (!now) return;

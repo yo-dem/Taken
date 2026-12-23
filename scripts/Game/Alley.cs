@@ -73,6 +73,11 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
         AddChild(_player);
         _player.Crawlways.AddRange(_crawlways);
+        foreach (var thing in new[] { _cart, _pot })
+        {
+            thing.Cat = _player;
+            _player.Pushables.Add(thing);
+        }
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
         AddChild(_view);
         _view.Ignore(_player);
