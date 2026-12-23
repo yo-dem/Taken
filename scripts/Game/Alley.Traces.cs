@@ -203,6 +203,6 @@ public partial class Alley
         var body = new StaticBody3D { Position = min + size / 2f };
         body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
         body.SetMeta(CatController.NoClimb, true);
-        AddChild(body);
+        _into.AddChild(body);
     }
 }

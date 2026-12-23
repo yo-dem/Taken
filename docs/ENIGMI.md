@@ -1,6 +1,9 @@
 # Gli enigmi
 
-## 1. La saracinesca (vicolo, in fondo, alle spalle del gatto quando si comincia)
+## 1. La saracinesca (in fondo al vicolo)
+
+Alle spalle del gatto, quando si comincia, c'è una saracinesca uguale ma chiusa fino a terra: non si apre.
+Quella dell'enigma chiude l'altro capo del vicolo, accanto al fioraio.
 
 La saracinesca è socchiusa: si vede luce, ma il gatto non ci passa. È appesa alla stessa fune di un
 vassoio di legno, che le fa da contrappeso.

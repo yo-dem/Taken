@@ -768,7 +768,7 @@ public partial class CatController : CharacterBody3D
             {
                 bool all = true;
                 foreach (var (yaw, at) in Cat.AboutPreview(turn, c, pivot, across))
-                    if (!Supported(_roundFrom + start * at, _roundYaw + yaw) || (clear && !Fits(_roundFrom + start * at, _roundYaw + yaw))) { all = false; break; }
+                    if (!Supported(_roundFrom + start * at, _roundYaw + yaw) || Walled(start * at) || (clear && !Fits(_roundFrom + start * at, _roundYaw + yaw))) { all = false; break; }
                 if (!all) continue;
                 (coming, wide) = (c, across);
                 return pivot;
@@ -776,6 +776,10 @@ public partial class CatController : CharacterBody3D
         wide = 1f;
         return null;
     }
+
+    /// <summary>Whether a wall stands between where the about-turn begins and that far from it: never into one.</summary>
+    private bool Walled(Vector3 off) =>
+        off.Length() > 0.002f && Ray(_roundFrom + Vector3.Up * 0.1f, _roundFrom + Vector3.Up * 0.1f + off + off.Normalized() * 0.03f, solid: true).Count > 0;
 
     /// <summary>Whether the cat, there and so turned, would have its nose and its rump clear of the walls.</summary>
     private bool Fits(Vector3 at, float yaw)

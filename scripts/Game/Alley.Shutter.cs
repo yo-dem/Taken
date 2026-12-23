@@ -4,21 +4,25 @@ using Taken.Tools;
 namespace Taken.Game;
 
 /// <summary>
-/// The lane's puzzle, at its dead end, by the florist's: a shutter a hand's breadth up, light under it. Its
+/// The lane's puzzle, at its far end, by the florist's: a shutter a hand's breadth up, light under it. Its
 /// counterweight is a tray hung on the other end of the rope. The florist's cart, pushed along its rails to
 /// the heap of crates, is the step up to them; from the crates onto the tray the cat's own weight takes it
 /// down, and the shutter goes up, but only while it stays there. A flower pot pushed off the topmost crate
 /// takes its place. Behind the shutter, the room of someone who kept a cat.
+/// All of it is built in the end's own space (<see cref="_end"/>), turned about: there the wall is at z = -0.5 and
+/// the lane comes toward +z. At the lane's other end, behind the cat as it begins, a shutter like it, shut for good.
 /// </summary>
 public partial class Alley
 {
-    private const float EndWall = -0.5f;                                     // the dead end's face
+    private const float End = 25f;                                           // where the lane is closed (in the world)
+    private const float EndWall = -0.5f;                                     // the closing wall's face
     private const float DoorX = 0.32f, DoorWide = 0.96f, DoorHigh = 1.1f;    // the way in
     private const float Gap = 0.05f;                                         // how far up the shutter hangs by itself
     private const float TrayHigh = 0.85f, Travel = 0.66f, TrayRing = 0.62f;  // the tray's floor when up; how far it sinks
     private static readonly Vector3 TrayAt = new(2f, 0f, -0.08f), TrayHalf = new(0.25f, 0f, 0.36f);
     private const float PulleyHigh = 2.45f, HeapX = 2.28f; // the crates' side to the tray
 
+    private Node3D _end = null!;
     private StaticBody3D _shutter = null!, _tray = null!;
     private Pushable _cart = null!, _pot = null!;
     private MeshInstance3D _ropeDoor = null!, _ropeTray = null!;
@@ -28,47 +32,67 @@ public partial class Alley
     private Vector3 _potFrom;
     private bool _potDown;
 
+    /// <summary>Behind the cat as it begins: a wall, and in it a shutter down to the ground, that never opens.</summary>
     private void DeadEnd()
     {
+        Box(new Vector3(-0.5f, 0f, EndWall - 0.2f), new Vector3(Width + 1f, 8f, 0.2f), Wall(new Color(0.36f, 0.34f, 0.38f)));
+        Night.Panel(this, new Vector3(1.5f, 2.75f, EndWall + 0.02f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 2f);
+        Night.Lamp(this, new Vector3(1.5f, 2.5f, 0f), Cold, 1.2f, 3f);
+        Shutter(this, 0f);
+    }
+
+    /// <summary>The far end: a wall across the lane, two windows lit high up in it, and the puzzle before it.</summary>
+    private void FarEnd()
+    {
+        _end = new Node3D { Name = "End", Position = new Vector3(Width, 0f, End + EndWall), RotationDegrees = new Vector3(0f, 180f, 0f) };
+        AddChild(_end);
+        _into = _end;
         var wall = Wall(new Color(0.36f, 0.34f, 0.38f));
         const float Thick = 0.2f, Left = -0.5f;
         float right = Width + 0.5f, back = EndWall - Thick;
         Box(new Vector3(Left, 0f, back), new Vector3(DoorX - Left, 8f, Thick), wall);
         Box(new Vector3(DoorX + DoorWide, 0f, back), new Vector3(right - DoorX - DoorWide, 8f, Thick), wall);
         Box(new Vector3(DoorX, DoorHigh, back), new Vector3(DoorWide, 8f - DoorHigh, Thick), wall);
-        Night.Panel(this, new Vector3(1.5f, 2.75f, EndWall + 0.02f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 2f);
-        Night.Lamp(this, new Vector3(1.5f, 2.5f, 0f), Cold, 1.2f, 3f);
+        Night.Panel(_end, new Vector3(1.5f, 2.75f, EndWall + 0.02f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 3f);
+        Night.Lamp(_end, new Vector3(1.5f, 2.5f, 0f), Cold, 2f, 4.5f);
+        foreach (var (x, y, lit) in new[] { (0.75f, 3.9f, false), (2.2f, 3.9f, true), (0.75f, 6f, true), (2.2f, 6f, false) })
+        {
+            Pane(0, new Vector3(x, y, EndWall + 0.012f), new Vector2(0.7f, 1f), lit ? 1 : 2, Warm, lit ? 0.6f : 0f, new Vector2(2f, 2f));
+            Box(new Vector3(x - 0.4f, y - 0.55f, EndWall), new Vector3(0.8f, 0.05f, 0.07f), Plain(new Color(0.45f, 0.44f, 0.43f)), false);
+        }
 
         Room(back);
-        Shutter();
+        _shutter = Shutter(_end, Gap);
+        // The light from inside: under it on the wet ground, more as it opens.
+        _spill = new OmniLight3D { Position = new Vector3(DoorX + DoorWide / 2f, 0.12f, EndWall + 0.16f), LightColor = Warm, OmniRange = 1.3f, OmniAttenuation = 1.2f, LightEnergy = 0.5f, LightVolumetricFogEnergy = 0.35f };
+        _end.AddChild(_spill);
         Crates();
         Cart();
         Pot();
         Hoist();
+        _into = this;
     }
 
     // ---- The shutter, the tray and the rope between them ----
 
-    private void Shutter()
+    private StaticBody3D Shutter(Node3D into, float up)
     {
         const float Over = 0.04f, High = DoorHigh + 0.02f, T = 0.03f;
         var steel = new Color(0.34f, 0.4f, 0.44f);
-        _shutter = new StaticBody3D { Name = "Shutter", Position = new Vector3(DoorX + DoorWide / 2f, Gap, EndWall + 0.02f + T / 2f) };
-        AddChild(_shutter);
+        var shutter = new StaticBody3D { Name = "Shutter", Position = new Vector3(DoorX + DoorWide / 2f, up, EndWall + 0.02f + T / 2f) };
+        into.AddChild(shutter);
         float wide = DoorWide + 2f * Over;
-        _shutter.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(wide, High, T) }, Position = new Vector3(0f, High / 2f, 0f) });
-        _shutter.SetMeta(CatController.NoClimb, true);
-        Part(_shutter, new Vector3(0f, High / 2f, 0f), new Vector3(wide, High, T), steel);
-        for (float y = 0.1f; y < High - 0.05f; y += 0.12f) Part(_shutter, new Vector3(0f, y, T / 2f + 0.006f), new Vector3(wide - 0.02f, 0.03f, 0.012f), steel * 0.75f);
-        Part(_shutter, new Vector3(0f, 0.02f, T / 2f + 0.01f), new Vector3(wide - 0.01f, 0.04f, 0.024f), new Color(0.75f, 0.6f, 0.2f)); // its lower edge, yellow: what moves
+        shutter.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(wide, High, T) }, Position = new Vector3(0f, High / 2f, 0f) });
+        shutter.SetMeta(CatController.NoClimb, true);
+        Part(shutter, new Vector3(0f, High / 2f, 0f), new Vector3(wide, High, T), steel);
+        for (float y = 0.1f; y < High - 0.05f; y += 0.12f) Part(shutter, new Vector3(0f, y, T / 2f + 0.006f), new Vector3(wide - 0.02f, 0.03f, 0.012f), steel * 0.75f);
+        Part(shutter, new Vector3(0f, 0.02f, T / 2f + 0.01f), new Vector3(wide - 0.01f, 0.04f, 0.024f), new Color(0.75f, 0.6f, 0.2f)); // its lower edge, yellow: what moves
         // The guides it runs in, up past the lintel.
         var iron = new Color(0.14f, 0.14f, 0.16f);
         foreach (float side in new[] { -1f, 1f })
             Box(new Vector3(DoorX + DoorWide / 2f + side * (wide / 2f + 0.022f) - 0.02f, 0f, EndWall), new Vector3(0.04f, 2f, 0.075f), Plain(iron));
 
-        // The light from inside: under it on the wet ground, more as it opens.
-        _spill = new OmniLight3D { Position = new Vector3(DoorX + DoorWide / 2f, 0.12f, EndWall + 0.16f), LightColor = Warm, OmniRange = 1.3f, OmniAttenuation = 1.2f, LightEnergy = 0.5f };
-        AddChild(_spill);
+        return shutter;
     }
 
     private void Hoist()
@@ -76,7 +100,7 @@ public partial class Alley
         var wood = new Color(0.5f, 0.38f, 0.26f);
         var rope = new Color(0.72f, 0.62f, 0.44f);
         _tray = new StaticBody3D { Name = "Tray", Position = TrayAt + Vector3.Up * TrayHigh };
-        AddChild(_tray);
+        _end.AddChild(_tray);
         const float T = 0.03f;
         // Solid as far down as it hangs from the ground when low, and back to the wall and the crates: nothing to get caught under or behind.
         const float Solid = TrayHigh - Travel - 0.004f;
@@ -104,17 +128,17 @@ public partial class Alley
         Vector3 a = new(DoorX + DoorWide / 2f, PulleyHigh, _shutter.Position.Z), b = new(TrayAt.X, PulleyHigh, TrayAt.Z);
         Box(new Vector3(b.X - 0.02f, PulleyHigh + 0.05f, EndWall), new Vector3(0.04f, 0.04f, b.Z - EndWall + 0.08f), Plain(iron), false);
         Box(new Vector3(a.X - 0.02f, PulleyHigh + 0.05f, EndWall), new Vector3(0.04f, 0.04f, 0.1f), Plain(iron), false);
-        Stick(this, new Vector3(b.X, PulleyHigh - 0.25f, EndWall), new Vector3(b.X, PulleyHigh + 0.05f, b.Z - 0.05f), 0.025f, iron);
+        Stick(_end, new Vector3(b.X, PulleyHigh - 0.25f, EndWall), new Vector3(b.X, PulleyHigh + 0.05f, b.Z - 0.05f), 0.025f, iron);
         foreach (var at in new[] { a, b })
-            AddChild(new MeshInstance3D
+            _end.AddChild(new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.05f, Height = 0.025f, RadialSegments = 12, Rings = 1 },
                 MaterialOverride = Plain(new Color(0.45f, 0.36f, 0.28f)),
                 Position = at,
                 RotationDegrees = new Vector3(90f, 0f, 0f),
             });
-        Stick(this, a + Vector3.Up * 0.05f, b + Vector3.Up * 0.05f, 0.012f, rope);
-        MeshInstance3D Hung() => Part(this, Vector3.Zero, new Vector3(0.012f, 1f, 0.012f), rope);
+        Stick(_end, a + Vector3.Up * 0.05f, b + Vector3.Up * 0.05f, 0.012f, rope);
+        MeshInstance3D Hung() => Part(_end, Vector3.Zero, new Vector3(0.012f, 1f, 0.012f), rope);
         (_ropeDoor, _ropeTray) = (Hung(), Hung());
         Place(0f);
     }
@@ -149,7 +173,7 @@ public partial class Alley
         if (!heavy && over) { _sinking = 0f; return; }
         // The shutter never comes down on the cat: it stops, a cat's height up, until it is through.
         var under = _player.GlobalPosition;
-        bool beneath = Mathf.Abs(under.X - _shutter.Position.X) < DoorWide / 2f + 0.1f && Mathf.Abs(under.Z - _shutter.Position.Z) < 0.24f;
+        bool beneath = Mathf.Abs(under.X - _shutter.GlobalPosition.X) < DoorWide / 2f + 0.1f && Mathf.Abs(under.Z - _shutter.GlobalPosition.Z) < 0.24f;
         float least = beneath && _sunk > 0.2f ? 0.24f : 0f;
 
         // It gathers speed and eases into its ends; back up, unloaded, a good deal faster.
@@ -184,7 +208,7 @@ public partial class Alley
             float before = cat.Dot(way) - Long / 2f;
             return Mathf.Abs(cat.X) > Wide / 2f + 0.07f || cat.Y > High - 0.05f || before < 0f || before > 0.15f;
         };
-        AddChild(_cart);
+        _end.AddChild(_cart);
         // Solid right to the wall behind it: no slot for the cat to squeeze into.
         const float Solid = Width - (X - Wide / 2f);
         _cart.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(Solid, High, Long) }, Position = new Vector3((Solid - Wide) / 2f, High / 2f, 0f) });
@@ -231,7 +255,7 @@ public partial class Alley
     {
         const float High = 0.2f, Edge = 2.29f;
         _pot = new Pushable { Name = "Pot", Position = new Vector3(2.47f, 1.5f, EndWall + 0.22f), Axis = Vector3.Left, Most = 2.47f - Edge + 0.012f };
-        AddChild(_pot);
+        _end.AddChild(_pot);
         _pot.SetMeta(CatController.NoClimb, true);
         _pot.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.16f, High, 0.16f) }, Position = new Vector3(0f, High / 2f, 0f) });
         Color clay = new(0.74f, 0.4f, 0.28f), leaf = new(0.36f, 0.56f, 0.34f);
@@ -304,7 +328,7 @@ public partial class Alley
         Box(new Vector3(DoorX, 0f, front), new Vector3(DoorWide, 0.008f, EndWall - front), Plain(new Color(0.3f, 0.29f, 0.3f)));
 
         var room = new Node3D { Position = new Vector3(0f, Floor, 0f) };
-        AddChild(room);
+        _end.AddChild(room);
         // The lamp on its wire.
         var lamp = new Vector3(1.05f, 1.35f, -1.75f);
         Stick(room, lamp + Vector3.Up * 0.05f, new Vector3(lamp.X, High - Floor, lamp.Z), 0.006f, new Color(0.08f, 0.08f, 0.08f));
@@ -339,7 +363,7 @@ public partial class Alley
         Cushion(0.036f, 0.006f, 0.15f, 0.15f, Sheet_);
         var soft = new StaticBody3D { Position = bed + new Vector3(0f, Floor + 0.021f, 0f) };
         soft.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.2f, Height = 0.042f } });
-        AddChild(soft);
+        _end.AddChild(soft);
 
         var bowl = new Vector3(0.62f, 0f, -2.55f);
         room.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { BottomRadius = 0.05f, TopRadius = 0.065f, Height = 0.035f, RadialSegments = 10, Rings = 1 }, MaterialOverride = Plain(new Color(0.45f, 0.62f, 0.72f)), Position = bowl + Vector3.Up * 0.0175f });
@@ -391,14 +415,14 @@ public partial class Alley
         float letGo = Shot.Number("letgo", 5f), space = Shot.Number("space", -1f), again = Shot.Number("again", 99f);
         bool ahead = Shot.Args.ContainsKey("ahead");
         _player.View = null;
-        _player.Position = ahead ? new Vector3(2.6f, 0f, 2.2f) : new Vector3(2.63f, 0f, 3.7f);
+        _player.Position = _end.ToGlobal(ahead ? new Vector3(2.6f, 0f, 2.2f) : new Vector3(2.63f, 0f, 3.7f));
         float said = 0f;
         _player.Driver = t =>
         {
-            if (ahead && t < 1f) _cart.Push(_cart.Axis, 0.6f / 60f);
+            if (ahead && t < 1f) _cart.Push(_cart.Line, 0.6f / 60f);
             if (t > said) { said = t + 0.25f; GD.Print($"CART {t:0.00} at={_cart.At:0.000} speed={_cart.Speed:0.00} cat={_player.GlobalPosition:0.000}"); }
             bool going = !ahead && t > 0.5f && (t < letGo || t > again);
-            return (going ? Vector2.Up : Vector2.Zero, going ? 3 : 0, space > 0f && t >= space && t < space + 0.02f);
+            return (going ? Vector2.Down : Vector2.Zero, going ? 3 : 0, space > 0f && t >= space && t < space + 0.02f);
         };
     }
 
@@ -410,9 +434,9 @@ public partial class Alley
     {
         var random = new RandomNumberGenerator { Seed = (ulong)Shot.Number("seed", 1f) };
         _player.View = null;
-        _player.Position = new Vector3(1.6f, 0f, 1f);
-        if (Shot.Args.ContainsKey("pot")) _pot.Push(_pot.Axis, 9f);
-        if (Shot.Args.ContainsKey("cart")) _cart.Push(_cart.Axis, 9f);
+        _player.Position = _end.ToGlobal(new Vector3(1.6f, 0f, 1f));
+        if (Shot.Args.ContainsKey("pot")) _pot.Push(_pot.Line, 9f);
+        if (Shot.Args.ContainsKey("cart")) _cart.Push(_cart.Line, 9f);
         // Now and then set down somewhere: before the heap, on it, on its top, on the tray, in the room.
         Vector3[] places = [new(1.6f, 0.01f, 1f), new(2.6f, 1.01f, 0.3f), new(2.7f, 1.51f, -0.25f), new(2f, 0.86f, 0f), new(2.6f, 0.51f, 1f), new(0.8f, 0.02f, -1.5f)];
         int place = 0;
@@ -421,7 +445,7 @@ public partial class Alley
         var (way, gait, spot) = (Vector2.Zero, 3, Vector3.Zero);
         _player.Driver = t =>
         {
-            var at = _player.GlobalPosition;
+            var at = _end.ToLocal(_player.GlobalPosition);
             if (at.DistanceTo(spot) > 0.3f) (spot, ways) = (at, 0);
             if (at.Y < -0.05f || at.Y > 2.5f || at.X < 0f || at.X > Width) GD.Print($"OUT {t:0.0}s at={at:0.00}");
             if (t > said) GD.Print($"AT {said = t + 5f:0} {at:0.00} sunk={_sunk:0.00} cart={_cart.At:0.00} pot={_potDown}");
@@ -432,7 +456,7 @@ public partial class Alley
                 if ((at.Z > 4f || t > moved + 12f) && _player.Settled)
                 {
                     do place = (place + 1) % places.Length; while ((place == 4 && _cart.At < 1f) || (place == 3 && _potDown));
-                    (_player.Position, spot, ways, moved) = (places[place], Vector3.Zero, 0, t);
+                    (_player.Position, spot, ways, moved) = (_end.ToGlobal(places[place]), Vector3.Zero, 0, t);
                 }
                 gait = random.Randf() < 0.3f ? 2 : 3;
                 if (++ways > 9) GD.Print($"STUCK {t:0.0}s at={at:0.000} ways={ways}");
@@ -445,7 +469,7 @@ public partial class Alley
     private void SolveShutter()
     {
         _player.View = null;
-        _player.Position = new Vector3(1.9f, 0f, 3.6f);
+        _player.Position = _end.ToGlobal(new Vector3(1.9f, 0f, 3.6f));
         // Where to go; how high it must be to count as there; Space on the way; a wait once there.
         (Vector3 To, bool Space, float Wait)[] legs =
         [
@@ -462,30 +486,30 @@ public partial class Alley
         if (Shot.Args.ContainsKey("race")) (legs[4].Wait, legs[5], legs[6]) = (1.5f, (new(1.1f, 0f, 0.15f), false, 0f), (new(0.8f, 0f, -1.4f), false, 99f)); // from the tray straight for the way in: it must be shut first
         // leg=<n> begins there, with all before it done.
         int n = Mathf.Clamp((int)Shot.Number("leg", 0f), 0, legs.Length - 1);
-        if (n > 0) _player.Position = legs[n - 1].To + Vector3.Up * 0.02f;
-        if (n > 1) _cart.Push(_cart.Axis, 9f);
-        if (n > 11) _pot.Push(_pot.Axis, 9f);
+        if (n > 0) _player.Position = _end.ToGlobal(legs[n - 1].To + Vector3.Up * 0.02f);
+        if (n > 1) _cart.Push(_cart.Line, 9f);
+        if (n > 11) _pot.Push(_pot.Line, 9f);
         float waited = 0f, since = 0f, last = 0f;
         _player.Driver = t =>
         {
             float dt = t - last;
             last = t;
             var (to, space, wait) = legs[n];
-            var off = to - _player.GlobalPosition;
+            var off = to - _end.ToLocal(_player.GlobalPosition);
             bool there = n != 11 && new Vector2(off.X, off.Z).Length() < 0.16f && Mathf.Abs(off.Y) < 0.12f && _player.Settled;
             if (n >= 13 && n <= 15 && Mathf.Abs(off.Y) < 0.05f && _player.Settled) there = true; // down again: anywhere on it
             if (n == 1 && _cart.At > _cart.Most - 0.002f || n == 11 && _potDown || n == 4 && _sunk > Travel - 0.01f) there = true;
             since += dt;
             if (there || waited > 0f)
             {
-                if (waited == 0f) GD.Print($"LEG {n} {t:0.0}s at={_player.GlobalPosition:0.00} cart={_cart.At:0.00} sunk={_sunk:0.00} pot={_potDown}");
+                if (waited == 0f) GD.Print($"LEG {n} {t:0.0}s at={_end.ToLocal(_player.GlobalPosition):0.00} cart={_cart.At:0.00} sunk={_sunk:0.00} pot={_potDown}");
                 waited += dt;
                 if (waited < wait) return (Vector2.Zero, 0, false);
                 (waited, since) = (0f, 0f);
                 n = Mathf.Min(n + 1, legs.Length - 1);
                 return (Vector2.Zero, 0, false);
             }
-            var way = new Vector2(-off.X, off.Z).Normalized();
+            var way = new Vector2(off.X, -off.Z).Normalized();
             return (way, off.Length() < 0.5f && !space ? 2 : 3, space && since % 0.6f < 0.03f && since > 0.3f);
         };
     }

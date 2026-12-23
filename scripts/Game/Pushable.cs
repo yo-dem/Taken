@@ -8,9 +8,12 @@ namespace Taken.Game;
 /// </summary>
 public partial class Pushable : StaticBody3D
 {
-    /// <summary>The line it goes along (level, length 1), and how far along it from where it began (metres).</summary>
+    /// <summary>The line it goes along (level, length 1; as its parent lies), and how far along it from where it began (metres).</summary>
     public Vector3 Axis = Vector3.Forward;
     public float Least, Most = 1f;
+
+    /// <summary>The same line in the world: what it is pushed by.</summary>
+    public Vector3 Line => GetParent() is Node3D into ? into.GlobalBasis * Axis : Axis;
 
     /// <summary>How far it has gone; and what to do when it moves.</summary>
     public float At { get; private set; }
@@ -48,16 +51,16 @@ public partial class Pushable : StaticBody3D
         Speed = Mathf.MoveToward(Speed, 0f, dt * (_braked ? 3f : Rolls > 0f ? Rolls : 99f));
         if (Drawn > 0f && At > Most - Drawn && At < Most) Speed = Mathf.Max(Speed, 0.2f);
         if (Speed == 0f) { _braked = false; return; }
-        var way = Axis * Mathf.Sign(Speed);
+        var way = Line * Mathf.Sign(Speed);
         if (Clear?.Invoke(way) == false || Go(way, Mathf.Abs(Speed) * dt) <= 0f) Speed = 0f;
     }
 
     /// <summary>The way it would go, pushed this way; none if it would not (across its line, or at its end).</summary>
     public Vector3? WayFor(Vector3 push)
     {
-        float along = push.Dot(Axis);
+        float along = push.Dot(Line);
         if (Done || Mathf.Abs(along) < 0.85f) return null;
-        return along > 0f ? At < Most - 0.001f ? Axis : null : At > Least + 0.001f ? -Axis : null;
+        return along > 0f ? At < Most - 0.001f ? Line : null : At > Least + 0.001f ? -Line : null;
     }
 
     /// <summary>Pushes it on that way; gives how far it went.</summary>
@@ -66,14 +69,14 @@ public partial class Pushable : StaticBody3D
         float went = Go(way, by);
         _pushed = true;
         _braked = false;
-        Speed = At >= Most || At <= Least ? 0f : Mathf.Sign(way.Dot(Axis)) * Mathf.Min(went / (float)GetPhysicsProcessDeltaTime(), 0.6f);
+        Speed = At >= Most || At <= Least ? 0f : Mathf.Sign(way.Dot(Line)) * Mathf.Min(went / (float)GetPhysicsProcessDeltaTime(), 0.6f);
         return went;
     }
 
     private float Go(Vector3 way, float by)
     {
         _home ??= Position;
-        float to = Mathf.Clamp(At + Mathf.Sign(way.Dot(Axis)) * by, Least, Most), went = Mathf.Abs(to - At);
+        float to = Mathf.Clamp(At + Mathf.Sign(way.Dot(Line)) * by, Least, Most), went = Mathf.Abs(to - At);
         At = to;
         Position = _home.Value + Axis * At;
         ForceUpdateTransform(); // at once, for the cat's next look at how far it is (or it goes by jerks)

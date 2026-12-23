@@ -5,16 +5,16 @@ using Taken.Tools;
 namespace Taken.Game;
 
 /// <summary>
-/// A lane in a city at night, low poly, lit as in <see cref="Night"/>: 3 m wide and some 20 m long
-/// between buildings of plain boxes, a kerb along the left, a dead end behind the cat and, ahead, a
-/// cross street with a bright facade beyond it drawing the eye. The lights are still on but nobody is
+/// A lane in a city at night, low poly, lit as in <see cref="Night"/>: 3 m wide and 25 m long
+/// between buildings of plain boxes, a kerb along the left, a shutter shut for good behind the cat and, at the
+/// far end, a wall with the puzzle before it (Alley.Shutter.cs). The lights are still on but nobody is
 /// there: lit shop windows under awnings, a few lit windows up the walls, signs, bulbs strung across, a
 /// paper lantern. A few crates and a bin to jump on. All on the 1 m grid where it can be; built in code,
 /// the same layout every run.
 /// </summary>
 public partial class Alley : Node3D
 {
-    private const float Width = 3f, Length = 20f, Street = 4f; // the lane runs along +z from 0; the cross street after it
+    private const float Width = 3f, Length = 20f; // the lane runs along +z from 0, with a pavement as far as this; then the end, up to End
 
     private static readonly Color Warm = new(1f, 0.62f, 0.3f), Red = new(1f, 0.14f, 0.1f), Teal = new(0.25f, 0.95f, 0.85f), Cold = new(0.6f, 0.7f, 1f);
 
@@ -43,7 +43,8 @@ public partial class Alley : Node3D
         Ground();
         Buildings();
         DeadEnd();
-        FarSide();
+        LastHouses();
+        FarEnd();
         Strings();
         Signs();
         Props();
@@ -57,8 +58,8 @@ public partial class Alley : Node3D
         AddChild(new ReflectionProbe
         {
             Name = "Reflections",
-            Position = new Vector3(Width / 2f, 2f, (Length + Street) / 2f),
-            Size = new Vector3(Width + 2f, 8f, Length + Street + 4f),
+            Position = new Vector3(Width / 2f, 2f, End / 2f),
+            Size = new Vector3(Width + 2f, 8f, End + 4f),
             BoxProjection = true,
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
             Intensity = 0.5f,
@@ -275,7 +276,7 @@ public partial class Alley : Node3D
         _road = asphalt;
         // A yellow line painted along the lane, 40 cm off the kerb.
         asphalt.SetShaderParameter("stripe", new Vector4(1.25f, 0.05f, 0.6f, Length));
-        Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, Length + Street + 4f), asphalt);
+        Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, End + 5f), asphalt);
         const float Kerb = 0.06f;
         var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
         slabs.SetShaderParameter("slab", 0.6f);
@@ -358,7 +359,13 @@ public partial class Alley : Node3D
             Night.Lamp(this, new Vector3(Out(0.4f), 1.6f, mid), Warm, 0.5f, 1.8f);
         }
 
-        // Windows up the wall: a few lit, most dark glass.
+        Upstairs(side, front, z0, long_, high);
+    }
+
+    /// <summary>Windows up the wall, a few lit, most dark glass; machines and a pipe.</summary>
+    private void Upstairs(int side, float front, float z0, float long_, float high)
+    {
+        float Out(float depth) => front - side * depth; // depth out from the wall into the lane
         for (float y = 3.2f; y + 1.5f < high; y += 3f)
             for (float z = z0 + 0.9f; z + 0.9f < z0 + long_; z += 1.6f)
             {
@@ -389,22 +396,21 @@ public partial class Alley : Node3D
         }
     }
 
-    /// <summary>Across the street ahead: a tall facade full of lit windows, bright and cold through the haze.</summary>
-    private void FarSide()
+    /// <summary>The last two houses, either side of the end: on the left the florist's, whose cart it is; on the right a plain wall.</summary>
+    private void LastHouses()
     {
-        float z = Length + Street;
-        Box(new Vector3(-12f, 0f, z), new Vector3(Width + 24f, 14f, 3f), Wall(new Color(0.3f, 0.3f, 0.36f)));
-        for (float y = 1f; y < 13f; y += 2.2f)
-            for (float x = -10.5f; x < Width + 10f; x += 1.4f)
-            {
-                float lit = _random.Randf();
-                if (lit > 0.55f) continue;
-                Night.Panel(this, new Vector3(x, y + 0.6f, z - 0.02f), new Vector3(0.8f, 1.1f, 0.04f), lit < 0.4f ? Cold : Warm, _random.RandfRange(0.5f, 1.1f));
-            }
-        // A street lamp on the far side, and the cold light of the street spilling into the lane's end.
-        Box(new Vector3(Width / 2f - 0.06f, 0f, z - 1f), new Vector3(0.12f, 4f, 0.12f), Plain(new Color(0.2f, 0.21f, 0.24f)), false);
-        Night.Panel(this, new Vector3(Width / 2f, 4.05f, z - 1.3f), new Vector3(0.3f, 0.1f, 0.7f), Cold, 4f);
-        Night.Lamp(this, new Vector3(Width / 2f, 3.6f, z - 1.6f), Cold, 5f, 9f);
+        const float Long = End - Length, High = 8f;
+        Box(new Vector3(-5f, 0f, Length), new Vector3(5f, High, Long), Wall(new Color(0.42f, 0.35f, 0.33f)));
+        Box(new Vector3(Width, 0f, Length), new Vector3(5f, High, Long), Wall(new Color(0.34f, 0.35f, 0.4f)));
+        const float Mid = Length + 2f, Wide = 2.7f;
+        Pane(-1, new Vector3(0.012f, 1.2f, Mid), new Vector2(Wide, 1.3f), 0, Warm, 0.5f, new Vector2(3f, 1f));
+        _lastPane!.SetShaderParameter("scene", 5);
+        Box(new Vector3(0f, 0.5f, Mid - Wide / 2f - 0.05f), new Vector3(0.08f, 0.05f, Wide + 0.1f), Plain(new Color(0.12f, 0.12f, 0.13f)), false);
+        Awning(-1, 0f, Mid, Wide + 0.4f, new Color(0.1f, 0.35f, 0.33f));
+        Night.Lamp(this, new Vector3(0.3f, 0.62f, Mid), Warm, 1f, 1.8f);
+        Upstairs(-1, 0f, Length, Long, High);
+        Upstairs(1, Width, Length, Long, High);
+        Bills(1, Width, Length, Long);
     }
 
     /// <summary>Bulbs strung zigzag across the lane from wall to wall, warm, with a few lights along them.</summary>
@@ -453,15 +459,15 @@ public partial class Alley : Node3D
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/mist.gdshader") };
         material.SetShaderParameter("noise", Night.Noise);
         material.SetShaderParameter("amount", amount);
-        material.SetShaderParameter("lane", new Vector4(0f, Width, -0.5f, Length + Street));
-        material.SetShaderParameter("mouth", Length);
+        material.SetShaderParameter("lane", new Vector4(0f, Width, -0.5f, End));
+        material.SetShaderParameter("mouth", End + 2f);
         const float High = 1.4f;
         AddChild(new FogVolume
         {
             Name = "Mist",
             Shape = RenderingServer.FogVolumeShape.Box,
-            Size = new Vector3(Width + 5f, High, Length + Street + 0.5f),
-            Position = new Vector3(Width / 2f, High / 2f - 0.05f, (Length + Street - 0.5f) / 2f),
+            Size = new Vector3(Width + 5f, High, End + 0.5f),
+            Position = new Vector3(Width / 2f, High / 2f - 0.05f, (End - 0.5f) / 2f),
             Material = material,
         });
     }
@@ -692,7 +698,7 @@ public partial class Alley : Node3D
         return st.Commit();
     }
 
-    /// <summary>A window on the wall, facing the lane, drawn by scenes/alley/window.gdshader.</summary>
+    /// <summary>A window on the wall, facing the lane (side 0: facing +z), drawn by scenes/alley/window.gdshader.</summary>
     private void Pane(int side, Vector3 at, Vector2 size, int kind, Color glow, float energy, Vector2 panes)
     {
         _windowShader ??= GD.Load<Shader>("res://scenes/alley/window.gdshader");
@@ -704,7 +710,7 @@ public partial class Alley : Node3D
         material.SetShaderParameter("size", size);
         material.SetShaderParameter("panes", panes);
         material.SetShaderParameter("seed", _wear.Randf() * 50f);
-        AddChild(new MeshInstance3D
+        _into.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = size },
             MaterialOverride = material,
@@ -716,8 +722,8 @@ public partial class Alley : Node3D
 
     private static Shader? _windowShader;
     private ShaderMaterial? _lastPane;
-    // Each shop holds something else: a bar, a store room, a workshop, a laundry, clothes, flowers, in an order of their own.
-    private readonly int[] _shopScenes = { 3, 0, 5, 2, 4, 1 };
+    // Each shop holds something else: a bar, a store room, a workshop, a laundry, clothes, in an order of their own (flowers: the florist's, at the end).
+    private readonly int[] _shopScenes = { 3, 0, 1, 2, 4, 1 };
     private int _shops;
 
     /// <summary>A striped awning: cloth sloping out and down from the wall, a hanging edge, two arms under it.</summary>
@@ -856,7 +862,10 @@ public partial class Alley : Node3D
         return material;
     }
 
-    /// <summary>A box from its lowest corner, with its collision unless it is only a detail on a wall.</summary>
+    private Node3D _into; // what is being built into: the lane, or its far end, which lies turned about
+
+    public Alley() => _into = this;
+
     /// <summary>A box from its lowest corner: drawn (unless there is no material), and solid unless told not to be.</summary>
     private void Box(Vector3 min, Vector3 size, Material? material, bool collide = true)
     {
@@ -865,7 +874,7 @@ public partial class Alley : Node3D
         body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
         if (material is null)
         {
-            AddChild(body);
+            _into.AddChild(body);
             return;
         }
         var mesh = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = material };
@@ -873,10 +882,10 @@ public partial class Alley : Node3D
         if (!collide)
         {
             mesh.Position = at;
-            AddChild(mesh);
+            _into.AddChild(mesh);
             return;
         }
         body.AddChild(mesh);
-        AddChild(body);
+        _into.AddChild(body);
     }
 }
