@@ -7,7 +7,8 @@ namespace Taken.Game;
 /// The kitten as the player moves it. The stick (or the keys) says which way and how fast; the cat
 /// picks the gait, and the body is carried over the floor at exactly the speed its paws push it,
 /// so a planted paw never slides. Keys (or the right mouse button, ahead): it runs; with Shift held it
-/// walks. Stick: part way it trots, all the way it runs; with the right shoulder held it walks. Space (A) leaps, while running.
+/// trots. Stick: part way it trots, all the way it runs; with the right shoulder held it trots. The walk is
+/// left to the cat, on its way to a stop and round a turn: at 8 cm a second it is too slow to play with. Space (A) leaps, while running.
 /// The head looks where the player looks, or where the cat is steered. The body turns only when
 /// the player moves it: turning the camera alone leaves it where it stands.
 /// </summary>
@@ -744,11 +745,11 @@ public partial class CatController : CharacterBody3D
         var keys = Input.GetVector(Controls.Left, Controls.Right, Controls.Back, Controls.Forward);
         var stick = Input.GetVector(Controls.StickLeft, Controls.StickRight, Controls.StickBack, Controls.StickForward);
         bool leap = Input.IsActionJustPressed(Controls.Leap);
-        bool walk = Input.IsActionPressed(Controls.Walk);
+        bool trot = Input.IsActionPressed(Controls.Trot);
         if (keys.LengthSquared() > 0.01f)
-            return (keys.Normalized(), walk ? 1 : 3, leap);
+            return (keys.Normalized(), trot ? 2 : 3, leap);
         float push = stick.Length();
         if (push < 0.2f) return (Vector2.Zero, 0, leap);
-        return (stick / push, walk ? 1 : push < 0.85f ? 2 : 3, leap);
+        return (stick / push, trot || push < 0.85f ? 2 : 3, leap);
     }
 }
