@@ -56,7 +56,7 @@ public partial class PaperCat
         (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (Trot(), Run(), 0f, 0.25f);
         // Down in its stride: on from the speed it lands with, not from a trot's.
         if (Descends && InStride)
-            while (_gaitBlend < 0.95f && Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend)).Speed < _descOut) _gaitBlend += 0.02f;
+            while (_gaitBlend < 0.95f && Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend)).Speed < _descOut * DescTempo) _gaitBlend += 0.02f;
         _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
         if (to.Rung != 3) (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, Now(to), 0f, 0.25f);
     }

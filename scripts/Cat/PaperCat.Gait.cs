@@ -157,7 +157,7 @@ public partial class PaperCat
         Apply(CatPose.Standing);
         if (Jumping) { PoseJump(); return; } // the jump has the body and the legs
         if (Turning) { PoseAbout(); return; } // and so has the about-turn
-        if (g.Going <= 0f) return; // standing still is the standing pose itself, untouched
+        if (g.Going <= 0f && _push <= 0f) return; // standing still is the standing pose itself, untouched
 
         // Once a cycle, highest at `at`.
         float Wave(float at) => Mathf.Cos((phase - at) * Mathf.Tau);
@@ -204,10 +204,12 @@ public partial class PaperCat
             PoseLeap(body.High, body.Pitch, body.Flight);
             if (body.Flight >= 0f) leap = body.Flight;
         }
+        if (_push > 0f) PushBody();
         Leg(g, LeapPhase(g, g.Lands.X) ?? phase - g.Lands.X, front: false, "L", 1f, leap);
         Leg(g, LeapPhase(g, g.Lands.Y) ?? phase - g.Lands.Y, front: true, "L", 1f, leap);
         Leg(g, LeapPhase(g, g.Lands.Z) ?? phase - g.Lands.Z, front: false, "R", -1f, leap);
         Leg(g, LeapPhase(g, g.Lands.W) ?? phase - g.Lands.W, front: true, "R", -1f, leap);
+        if (_push > 0f) PushPaws();
     }
 
     /// <summary>The longest a leg's bones were stretched to reach the floor (1: not at all), for checking.</summary>
@@ -237,6 +239,7 @@ public partial class PaperCat
             : heel.Y + heelRadius * turn - turnedHeel.Y);
         var target = new Vector3(rest.X + (front ? g.Out.X : g.Out.Y) * sign, height, forward);
         int leg = (front ? 1 : 0) + (sign < 0f ? 2 : 0);
+        if (!front) target += PushStep(right: sign < 0f);
         _pawWas[leg] = target;
         // In the air: how far on over the floor it comes down, the body going on meanwhile.
         _pawAhead[leg] = phase < g.Duty || g.Going <= 0f ? 0f
@@ -277,7 +280,7 @@ public partial class PaperCat
         Level(paw, Euler(pitch, 0f, 0f));
 
         // Coming to a stop, the last of the step melts into the standing pose's own legs.
-        float own = 1f - Mathf.SmoothStep(0f, 0.15f, g.Going);
+        float own = (1f - Mathf.SmoothStep(0f, 0.15f, g.Going)) * (1f - Mathf.SmoothStep(0f, 0.3f, _push));
         if (own <= 0f) return;
         foreach (var bone in new[] { upper, lower, paw })
         {

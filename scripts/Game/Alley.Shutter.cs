@@ -227,7 +227,7 @@ public partial class Alley
         _pot = new Pushable { Name = "Pot", Position = new Vector3(2.47f, 1.5f, EndWall + 0.22f), Axis = Vector3.Left, Most = 2.47f - Edge + 0.012f };
         AddChild(_pot);
         _pot.SetMeta(CatController.NoClimb, true);
-        _pot.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.17f, High, 0.17f) }, Position = new Vector3(0f, High / 2f, 0f) });
+        _pot.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.16f, High, 0.16f) }, Position = new Vector3(0f, High / 2f, 0f) });
         Color clay = new(0.74f, 0.4f, 0.28f), leaf = new(0.36f, 0.56f, 0.34f);
         void Round(float y, float high, float low, float top, Color colour) => _pot.AddChild(new MeshInstance3D
         {
@@ -235,8 +235,8 @@ public partial class Alley
             MaterialOverride = Plain(colour),
             Position = new Vector3(0f, y + high / 2f, 0f),
         });
-        Round(0f, 0.155f, 0.062f, 0.088f, clay);
-        Round(0.152f, 0.04f, 0.1f, 0.1f, clay * 1.1f);
+        Round(0f, 0.155f, 0.073f, 0.088f, clay);
+        Round(0.152f, 0.04f, 0.095f, 0.095f, clay * 1.1f);
         Round(0.19f, 0.004f, 0.085f, 0.085f, new Color(0.14f, 0.1f, 0.08f));
         for (int i = 0; i < 7; i++) // leaves, folded along the middle, and one flower
         {

@@ -141,6 +141,7 @@ public sealed class Face
         new("jumpHang", "Arriva a pelo: corpo sotto il bordo in cima al salto (cm)", 0f, 20f, 12.1f, Jump: true),
         new("jumpHangGap", "Arriva a pelo: corpo dalla parete (cm)", 0f, 8f, 2f, Jump: true),
         new("jumpHangPitch", "Appeso al bordo: muso in su (gradi)", 20f, 85f, 47.23f, Jump: true),
+        new("dropSpeed", "Scende: quanto è svelto (volte)", 0.8f, 3f, 1.8f, Jump: true),
         new("dropLean", "Scende: muso giù sporgendosi (°)", 10f, 80f, 60f, Jump: true),
         new("dropWall", "Scende: zampe davanti sotto il bordo (cm)", 0f, 9f, 6f, Jump: true),
         new("dropLeanTime", "Scende: durata dello sporgersi (s)", 0.2f, 1f, 0.3f, Jump: true),

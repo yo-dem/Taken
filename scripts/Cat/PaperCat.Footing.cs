@@ -108,7 +108,8 @@ public partial class PaperCat
                 for (float d = 0.02f; d < far; d += 0.025f) high = Mathf.Max(high, Floor(at + ahead * d));
                 _footTo[i] = Mathf.Max(high, Floor(at + ahead * far));
             }
-            _footDown[i] = left <= 0f;
+            if (front && _push > 0f) _footTo[i] = own; // against what it pushes, not on the floor
+            _footDown[i] = left <= 0f && !(front && _push > 0f);
         }
         // Seated, a side of it over a step rests at the height of the other; curled up, all of it.
         var go = new float[4];

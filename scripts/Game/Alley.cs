@@ -92,7 +92,7 @@ public partial class Alley : Node3D
         var hud = new CanvasLayer();
         var hint = new Label
         {
-            Text = "WASD, tasto destro / levetta: corre    Shift: trotta    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede\n"
+            Text = "WASD, tasto destro / levetta: corre    Shift: trotta, e si ferma sui bordi    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede\n"
                 + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),

@@ -6,7 +6,7 @@ La saracinesca è socchiusa: si vede luce, ma il gatto non ci passa. È appesa a
 vassoio di legno, che le fa da contrappeso.
 
 1. Spingere il carrello azzurro del fioraio lungo la rotaia, fino alle casse. Per spingere basta andargli
-   contro: il gatto si ferma, poi ci mette la testa. Si spinge dal lato lontano dalla saracinesca.
+   contro: il gatto si ferma, poi si alza e ci mette le zampe davanti. Si spinge dal lato lontano dalla saracinesca.
 2. Con Spazio salire sul carrello e poi sulle casse.
 3. Camminare sul vassoio: scende col peso del gatto e la saracinesca si alza. Appena il gatto se ne va, si richiude.
 4. Tornare sulle casse, salire su quella più alta e spingere il vaso giù dal bordo: cade sul vassoio e lo tiene giù.

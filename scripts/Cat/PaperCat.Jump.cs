@@ -63,7 +63,8 @@ public partial class PaperCat
         _gaitBlend = 1f;
         _pose = CatPose.Standing;
         _blend = 0f;
-        _blendSeconds = JumpGather * 0.8f;
+        _push = 0f;
+        _blendSeconds = JumpGather * 0.8f / (Descends ? DescTempo : 1f);
     }
 
     /// <summary>How far it slides on while gathering, coming in at speed (cm).</summary>
@@ -94,7 +95,7 @@ public partial class PaperCat
     private void StepJump(float dt)
     {
         if (!Jumping) return;
-        _jumpT = HoldJump ?? _jumpT + dt;
+        _jumpT = HoldJump ?? _jumpT + dt * (Descends ? DescTempo : 1f);
         if (_jumpT >= JumpLength) _jumpT = -1f;
     }
 

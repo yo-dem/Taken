@@ -10,7 +10,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 |---|---|---|
 | WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
 | tasto destro del mouse | | corre avanti, come W |
-| + Shift (tenuto premuto) | levetta spinta in parte, o + dorsale destro | trotta (circa 0,35 m/s) |
+| + Shift (tenuto premuto) | levetta spinta in parte, o + dorsale destro | trotta (circa 0,35 m/s) e si ferma sui bordi |
 | Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta giù |
 | C | B | si siede; se sta correndo prima rallenta, poi si siede; seduto o acciambellato, si alza |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
@@ -112,8 +112,7 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   raddrizza, le zampe davanti fanno un passo avanti e quelle dietro salgono sopra
   (`scripts/Cat/PaperCat.Hang.cs`; cursori «Arriva a pelo», «Appeso al bordo», «Si tira su»).
   Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
-- **Giù:** correndo verso un bordo non rallenta prima del necessario: frena solo all'ultimo, come davanti a un muro, e si ferma sul bordo senza cadere. Per scendere premi **Spazio**, oppure continua a
-  spingere verso il vuoto per quasi un secondo. Scende come un gatto vero: si sporge col muso in giù e
+- **Giù:** correndo verso un bordo il gatto non si ferma: scende nella sua falcata, senza bisogno di Spazio. Si ferma sul bordo solo se trotta (**Shift**; da lì **Spazio** scende), se lasci i comandi o se sotto non può scendere (troppo alto, o cose su cui non sale). Quanto è svelta la discesa: cursore «Scende: quanto è svelto». Scende come un gatto vero: si sporge col muso in giù e
   mette le zampe davanti sulla parete, una dopo l'altra, mentre quelle dietro reggono il peso sul
   blocco; resta un attimo in equilibrio, poi le zampe dietro lo spingono via; cade col corpo ripido, muso
   in giù, e atterra sulle zampe davanti; solo dopo la parte dietro scende e si riassetta (`scripts/Cat/PaperCat.Descend.cs`; cursori «Scende»). Fino a
@@ -125,10 +124,11 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   dietro), e se nessuno va bene si gira sul posto a passi. Vicino al bordo, nell'attesa, non si
   stiracchia e non si acciambella (resta seduto). Se mentre corre gli chiedi di tornare indietro
   proprio sul bordo, si gira subito, senza la frenata lunga.
-- **Giù di corsa:** se corri verso il bordo e premi **Spazio**, anche quando ha già cominciato a frenare, non si ferma: passa il bordo nella sua
-  falcata, senza restare in equilibrio, col muso in giù, si lancia con buona parte della velocità che
+- **Giù di corsa:** non perde velocità: passa il bordo nella sua
+  falcata, senza restare in equilibrio, col muso in giù, si lancia con la velocità che
   aveva, e appena le zampe toccano terra riparte di corsa, dalla velocità con cui è atterrato. Anche
   dopo la discesa da fermo, se tieni premuta una direzione, riparte di corsa appena atterrato.
+- **Spingere:** contro una cosa che si può spingere il gatto si ferma, si alza sulle zampe dietro, ci appoggia le due davanti e spinge camminando; smettendo torna a quattro zampe con un passetto indietro (`scripts/Cat/PaperCat.Push.cs`).
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio. Se
   salendo tieni premuta una direzione, si tira su in un solo slancio, più rapido, senza restare
   appeso, e appena le zampe dietro arrivano sul bordo parte di corsa, a piena velocità in un attimo.

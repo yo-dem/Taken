@@ -111,6 +111,15 @@ public partial class CatController : CharacterBody3D
             }
         }
 
+        // Coming down off what it pushed, a step back: the controls wait that moment (Space is kept).
+        if (_backing)
+        {
+            _leapAfter |= leap;
+            BackOff(dt);
+            return;
+        }
+        if (_leapAfter) (leap, _leapAfter) = (true, false);
+
         // Which way, on the floor, from the camera's point of view.
         var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
         forward = new Vector3(forward.X, 0f, forward.Z).Normalized();
@@ -189,8 +198,8 @@ public partial class CatController : CharacterBody3D
 
         turning: // (no room for an about-turn: on from here, never back to it, or the game hangs)
 
-        // At an edge with a drop ahead it stops rather than fall; pushing on toward it a moment, or
-        // Space, jumps down. Space toward something it can reach jumps up onto it.
+        // At an edge with a drop ahead it goes on down, in its stride; only trotting (Shift held), or if there is
+        // no way down, it stops at it, and Space jumps down. (Only going the way it is steered: not off an edge it merely swings past, turning.) Space toward something it can reach jumps up onto it.
         var facing = Flat(GlobalBasis.Z);
         var asked = wanted; // the way the player pushes, whatever is there
         if (!still && !reversing && IsOnFloor()) wanted = Along(wanted);
@@ -203,7 +212,7 @@ public partial class CatController : CharacterBody3D
         bool lowDown = edge && Drop(edgeAt!.Value + 0.03f) is { } fall0 && fall0 >= -LowStep;
         if (edge && toward && (leap || lowDown) && Cat.Speed > 0.05f) _runOff = true;
         if (!toward || still) _runOff = false;
-        if (_runOff)
+        if (_runOff || (edge && toward && wanted.Normalized().Dot(facing) > 0.85f && rung != 2 && !reversing && !_pushing && CanDown(facing, Mathf.Max(0f, edgeAt!.Value - 0.19f))))
         {
             if (IsOnFloor() && Drop(0.25f) is not null)
             {
@@ -220,9 +229,8 @@ public partial class CatController : CharacterBody3D
             // Once it has begun to slow for it, it goes on slowing, until it turns away.
             if (edgeAt - EdgeStop < Stopping(Cat.Speed)) _edgeBraking = true;
             if (_edgeBraking) rung = 0; // slows to a stop at the edge
-            if (Cat.Speed < 0.15f && !reversing) _pressing += dt; // pushing on, stopped there: down
         }
-        else (_pressing, _edgeBraking) = (0f, false);
+        else _edgeBraking = false;
 
         // A wall or a block ahead: going at it without Space, it slows in time to stop short of it,
         // where it would jump from, never running into it. (Space there jumps up, if it can.)
@@ -237,11 +245,25 @@ public partial class CatController : CharacterBody3D
             if (toward && low.Distance <= stopAt + Cat.Speed * 0.25f && IsOnFloor() && TryUp(facing)) return;
         }
         // Something that can be pushed: stopped at it and still pushing on, it puts its forehead to it and pushes.
+        bool pushed = _pushing;
         var load = !still && !leap && !reversing && _runUp <= 0f && IsOnFloor() ? LoadAhead(facing, asked) : null;
         if (load is null) (_leaning, _pushing) = (0f, false);
         else if (!_pushing && load.Value.Distance < stopAt + 0.06f && Cat.Speed < 0.15f && (_leaning += dt) > 0.2f) _pushing = true;
+        if (pushed && !_pushing && _pushShare > 0f)
+        {
+            // Done with it: down on all fours again, a step back from it.
+            _leapAfter |= leap;
+            _backing = true;
+            _backFrom = Mathf.Max(0.001f, Nose - NearestAhead(facing, 0.08f));
+            _rung = 0;
+            Cat.SlowTo(Gait.Still, 0.2f);
+            BackOff(dt);
+            return;
+        }
         if (_pushing)
         {
+            // Close enough, up go its front paws onto it.
+            if (load!.Value.Distance < 0.19f) _pushShare = Mathf.Min(1f, _pushShare + dt / 0.28f);
             (wall, _stuck, wanted) = (null, null, load!.Value.Way);
             rung = 2;
         }
@@ -261,13 +283,9 @@ public partial class CatController : CharacterBody3D
         // Whatever it did not see coming: its legs going and its body not, it stops, until steered elsewhere.
         if (_stuck is { } at0 && (still || asked.Normalized().Dot(at0) < 0.8f || asked.Normalized().Dot(facing) < 0.8f)) _stuck = null;
         if (_stuck is not null && !reversing) _braking = true;
-        if (leap || _pressing > 0.7f)
+        if (leap)
         {
-            if (IsOnFloor() && (edge ? TryDown(facing) : TryUp(facing)))
-            {
-                _pressing = 0f;
-                return;
-            }
+            if (IsOnFloor() && (edge ? TryDown(facing) : TryUp(facing))) return;
             // (Facing along a block it was pushed at slantwise: that one.)
             if (leap && !edge && IsOnFloor() && !still && asked.Normalized().Dot(facing) > 0.2f && TryUp(asked.Normalized())) return;
             if (wall < stopAt + Stopping(Cat.Speed) + 0.1f || _stuck is not null) leap = false; // nor a leap into a wall
@@ -288,7 +306,7 @@ public partial class CatController : CharacterBody3D
 
         // The head: where it is steered, or where the player looks.
         Cat.LookYaw = lookRound ?? (still ? viewYaw : Mathf.Atan2(asked.X, asked.Z));
-        if (_pushing) (Cat.LookYaw, Cat.LookPitch) = (Rotation.Y, -15f); // its head down against it
+        if (_pushing) (Cat.LookYaw, Cat.LookPitch) = (Rotation.Y, 0f);
         else if (View is not null) Cat.LookPitch = Mathf.RadToDeg(View.GlobalRotation.X) + 14f;
 
         if (rung != _rung)
@@ -342,9 +360,10 @@ public partial class CatController : CharacterBody3D
         // Pushing: it goes as far as what it pushes gives way.
         if (_pushing && ahead != Vector3.Zero)
         {
-            float free = Mathf.Max(0f, load!.Value.Distance - Nose), step = speed * dt;
+            float free = Mathf.Max(0f, load!.Value.Distance - Mathf.Lerp(Nose, PaperCat.PushNear, _pushShare)), step = speed * dt;
             if (step > free) ahead = load.Value.Way * ((free + load.Value.Body.Push(load.Value.Way, step - free)) / dt);
         }
+        Cat.PushOn(_pushShare, _pushing ? Mathf.Min(load!.Value.Distance, 0.2f) : PaperCat.PushNear);
         float fall = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt;
         Velocity = new Vector3(ahead.X, fall, ahead.Z);
         if (IsOnFloor()) StepOnto(ahead, dt);
@@ -362,6 +381,22 @@ public partial class CatController : CharacterBody3D
         _blocked = !still && speed > 0.04f && went < speed * 0.5f && Mathf.Abs(_spin) < 0.4f && IsOnFloor() ? _blocked + dt : 0f;
         // (Not while it is still coming round to where it is pushed: in a tight place it turns first.)
         if (_blocked > 0.08f && _stuck is null && asked.Normalized().Dot(Flat(GlobalBasis.Z)) > 0.8f) _stuck = asked.Normalized();
+    }
+
+    private float _pushShare;       // how far up on what it pushes it is, 0 (on all fours) to 1
+    private bool _backing;          // coming down off it, stepping back
+    private float _backFrom;        // how far back it has to go
+    private bool _leapAfter;        // Space pressed meanwhile
+
+    private void BackOff(float dt)
+    {
+        float was = PaperCat.PushGone(_pushShare);
+        _pushShare = Mathf.Max(0f, _pushShare - dt / 0.32f);
+        GlobalPosition -= Flat(GlobalBasis.Z) * _backFrom * (PaperCat.PushGone(_pushShare) - was);
+        Velocity = Vector3.Zero;
+        Cat.PushOn(_pushShare, PaperCat.PushNear + _backFrom * PaperCat.PushGone(_pushShare), _backFrom);
+        Cat.LookYaw = Rotation.Y;
+        if (_pushShare <= 0f) _backing = false;
     }
 
     private float _leaning;   // how long it has pushed on, stopped at something that can be pushed
@@ -433,7 +468,6 @@ public partial class CatController : CharacterBody3D
     // ----- Jumping up and down -----
 
     private bool _jumped;            // a jump has just ended: one more frame to settle on the floor
-    private float _pressing;         // how long the player has pushed on toward an edge
     private bool _runOff;            // Space running at an edge: down in its stride
     private bool _edgeBraking;       // slowing to stop at an edge
     private const float EdgeStop = 0.05f; // where it stops, short of an edge (it never goes over by itself)
@@ -613,22 +647,30 @@ public partial class CatController : CharacterBody3D
     /// <summary>Down from the edge it stands at, if the floor below is no deeper than it can jump.</summary>
     private bool TryDown(Vector3 facing)
     {
-        if (Drop(0.3f) is not { } down || down > -0.08f || down < -DeepestDown) return false;
-        // Nor onto what is not to be climbed.
-        var below = GlobalPosition + facing * 0.3f;
-        var land = Ray(below + Vector3.Up * 0.05f, below + Vector3.Down * 3f);
-        if (land.Count > 0 && ((Node)land["collider"]).HasMeta(NoClimb)) return false;
-        // Never down against a wall, nor into a gap it could not turn round in.
-        foreach (float high in new[] { 0.1f, down + 0.1f })
-        {
-            var from = GlobalPosition + facing * (high > 0f ? 0f : 0.2f) + Vector3.Up * high;
-            if (Ray(from, GlobalPosition + facing * 0.5f + Vector3.Up * high, solid: true).Count > 0) return false;
-        }
+        if (!CanDown(facing) || Drop(0.3f) is not { } down) return false;
         // How far ahead the edge is: it leans out over it.
         float edge = 0.3f;
         for (float a = 0f; a < 0.3f; a += 0.005f)
             if (Drop(a) is not null) { edge = a; break; }
         Begin(facing, down, 0.3f, edge);
+        return true;
+    }
+
+    /// <summary>Whether it could go down from there, once it is <paramref name="on"/> metres further on.</summary>
+    private bool CanDown(Vector3 facing, float on = 0f)
+    {
+        if (Drop(on + 0.3f) is not { } down || down > -0.08f || down < -DeepestDown) return false;
+        // Nor onto what is not to be climbed.
+        var start = GlobalPosition + facing * on;
+        var below = start + facing * 0.3f;
+        var land = Ray(below + Vector3.Up * 0.05f, below + Vector3.Down * 3f);
+        if (land.Count > 0 && ((Node)land["collider"]).HasMeta(NoClimb)) return false;
+        // Never down against a wall, nor into a gap it could not turn round in.
+        foreach (float high in new[] { 0.1f, down + 0.1f })
+        {
+            var from = start + facing * (high > 0f ? 0f : 0.2f) + Vector3.Up * high;
+            if (Ray(from, start + facing * 0.5f + Vector3.Up * high, solid: true).Count > 0) return false;
+        }
         return true;
     }
 

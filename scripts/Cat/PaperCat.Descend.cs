@@ -25,7 +25,11 @@ public partial class PaperCat
     private float _descSteep, _descLift;
     // Settling, the hind end coming down after the front paws: how much of the landing, and how far
     // the body comes on over the front paws meanwhile (cm).
-    private const float DescSettle = 0.6f, DescOver = 1.5f;
+    private const float DescSettle = 0.6f;
+    private float DescOver => InStride ? 0.4f : 1.5f; // (running, its speed carries it on already)
+
+    // How many times faster than all these times say it goes down (they are in its own, slower, time).
+    private float DescTempo => Face["dropSpeed"];
 
     // Coming at it running (cm/s): it goes over in its stride, never slowing to stand at the edge.
     private float _descComing;
@@ -44,7 +48,7 @@ public partial class PaperCat
         _descLean = Face["dropLeanTime"];
         _descHold = Face["dropHold"];
         _descOut = Face["dropOut"];
-        _descComing = _jumpComing;
+        _descComing = _jumpComing / DescTempo;
         // Leaning out, the body goes on until its shoulders, low and nose down, are clear of the edge
         // (round the hips, the shoulders 6 cm ahead of them and 0.8 cm lower, the hips 3 cm behind the
         // middle; the upper arms are thick): the hind paws, under the body, end just short of the edge.
@@ -60,12 +64,12 @@ public partial class PaperCat
         _descFall = (DescUp + Mathf.Sqrt(DescUp * DescUp + 2f * Gravity * Mathf.Max(0f, fall))) / Gravity;
         if (InStride)
         {
-            // In its stride: no balancing on the edge, it goes off with much of the speed it came with,
+            // In its stride: no balancing on the edge, it goes off with the speed it came with,
             // leaning out over the edge in the time its speed takes it there.
             _descHold = 0f;
-            _descOut = Mathf.Max(_descOut, _descComing * 0.6f);
+            _descOut = Mathf.Max(_descOut, _descComing); // losing none of it
             float there = _descAt + _descOut * DescPush * 0.5f;
-            _descLean = Mathf.Max(0.12f, there / Mathf.Max((_descComing + _descOut) * 0.5f, 45f) - DescPush); // never dawdling
+            _descLean = Mathf.Max(0.12f, there / Mathf.Max((_descComing + _descOut) * 0.5f, 25f) - DescPush); // never dawdling
         }
         _descLand = _descAt + _descOut * DescPush * 0.5f + _descOut * _descFall + DescOver;
     }
