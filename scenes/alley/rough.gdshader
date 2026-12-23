@@ -18,6 +18,9 @@ uniform float rough = 0.85;
 uniform float wet = 0.0;           // 0 dry; more, more of it under puddles
 uniform float puddle_tile = 20.0;
 uniform sampler2D cat_mirror : filter_linear, repeat_disable, hint_default_transparent; // the cat seen from under the ground (Alley.Mirror.cs)
+// Rings in the puddles where a paw came down (WetPaws.cs): where (x, z), when, how strong; and the time now.
+uniform vec4 ripples[16];
+uniform float ripple_now = 0.0;
 // Bricks (walls): their size in metres (0 none), and the mortar between them.
 uniform vec2 brick = vec2(0.0);
 uniform float mortar = 0.012;
@@ -42,6 +45,21 @@ void vertex() {
 float n(vec2 uv) { return texture(noise, uv).r; }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// How the water leans at a point (its slope along x and z): rings running out from each paw, dying away.
+vec2 rings(vec2 at) {
+	vec2 lean = vec2(0.0);
+	for (int i = 0; i < 16; i++) {
+		float since = ripple_now - ripples[i].z;
+		if (ripples[i].w <= 0.0 || since > 2.6) continue;
+		vec2 to = at - ripples[i].xy;
+		float d = length(to), out_ = d - 0.02 - 0.13 * since; // from the foremost ring, which runs 13 cm a second
+		if (out_ > 0.02 || d < 0.002) continue;
+		float ring = cos(out_ * 285.0) * smoothstep(0.02, 0.0, out_) * exp(out_ * 22.0); // 2.2 cm from one to the next
+		lean += to / d * ring * ripples[i].w * exp(-since * 1.7) * (1.0 - smoothstep(1.8, 2.6, since));
+	}
+	return lean;
+}
 
 void fragment() {
 	vec3 tint = vec3(1.0);
@@ -138,13 +156,15 @@ void fragment() {
 
 	float puddle = 0.0;
 	vec4 cat = vec4(0.0); // its reflection
+	vec2 lean = vec2(0.0); // the water's, rippled
 	if (wet > 0.0 && ground) {
 		// Whole puddles where the ground sinks, few, their edges a little frayed by the grain.
 		float p = n(uv / puddle_tile + vec2(0.2, 0.6)) * 0.75 + b * 0.25 + (g2 - 0.5) * 0.025;
 		puddle = smoothstep(0.7 - wet * 0.35, 0.73 - wet * 0.35, p);
 		if (puddle > 0.0) {
+			lean = rings(uv) * puddle;
 			// The cat in it, a little wavy; more the lower one looks, as water does.
-			vec2 at = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + (vec2(b, g2) - 0.5) * 0.006;
+			vec2 at = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + (vec2(b, g2) - 0.5) * 0.006 + lean * 0.05;
 			float low = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
 			cat = texture(cat_mirror, at) * puddle * mix(0.45, 0.85, low);
 		}
@@ -165,4 +185,5 @@ void fragment() {
 	float det = dot(dpdx, r1);
 	vec3 tilt = sign(det) * (dhx * r1 + dhy * r2);
 	NORMAL = normalize(abs(det) * NORMAL - tilt);
+	if (puddle > 0.0) NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(lean.x, 0.0, lean.y, 0.0)).xyz * 0.3);
 }

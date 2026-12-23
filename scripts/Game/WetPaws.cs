@@ -15,6 +15,12 @@ public partial class WetPaws : Node3D
     /// <summary>How wet the ground is at a point: 0 dry, 1 in a puddle.</summary>
     public System.Func<Vector3, float> Wet = _ => 0f;
 
+    /// <summary>Told when a paw comes down in water: where, and the time by this clock (see <see cref="Now"/>).</summary>
+    public System.Action<Vector3, float>? Splash;
+
+    /// <summary>Seconds since the start, as the water counts them.</summary>
+    public float Now { get; private set; }
+
     private const int Most = 600;             // the oldest give way to the new
     private const float Size = 0.034f;        // metres, the square a print is drawn in
     private const float Keeps = 0.5f;         // of its water, a paw, at each print
@@ -52,6 +58,7 @@ public partial class WetPaws : Node3D
     {
         float dt = (float)delta;
         if (dt <= 0f) return;
+        Now += dt;
         _now += dt * Shot.Number("dry", 1f); // for checking: dry=<times faster>
         _look.SetShaderParameter("now", _now);
         var ahead = Player.GlobalBasis.Z.Normalized();
@@ -72,7 +79,12 @@ public partial class WetPaws : Node3D
             var floor = (Vector3)hit["position"];
             if (at.Y - floor.Y > 0.016f || ((Vector3)hit["normal"]).Y < 0.95f) continue;
             _down[i] = true;
-            if (Wet(floor) > 0.4f) { _water[i] = 1f; continue; }
+            if (Wet(floor) > 0.4f)
+            {
+                _water[i] = 1f;
+                Splash?.Invoke(floor, Now);
+                continue;
+            }
             if (_water[i] < Least || floor.DistanceTo(_last[i]) < 0.012f) continue; // (shifting where it stands: one print)
             if (Whole(floor, ahead)) Print(floor, front, _water[i]); // (over an edge, none: it would hang in the air)
             _last[i] = floor;

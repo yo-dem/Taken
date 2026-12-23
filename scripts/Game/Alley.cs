@@ -84,7 +84,7 @@ public partial class Alley : Node3D
             AddChild(new Camera3D { Fov = 55f, Current = true, Position = new Vector3(e[0], e[1], e[2]), RotationDegrees = new Vector3(e[4], e[3], 0f) });
         }
         Mirror();
-        AddChild(new WetPaws { Player = _player, Wet = Wetness });
+        AddChild(_wetPaws = new WetPaws { Player = _player, Wet = Wetness, Splash = Ripple });
         AddChild(new NightWatch { Player = _player });
         if (Shot.Args.ContainsKey("top")) // for checking: top=<z> looks straight down on the lane there, from under the awnings (a map: up the lane to the right)
             AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 3.4f, Current = true, Position = new Vector3(Width / 2f, 1.95f, Shot.Number("top", 3f)), Basis = new Basis(Vector3.Back, Vector3.Right, Vector3.Up) });
@@ -233,6 +233,7 @@ public partial class Alley : Node3D
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         if (_saturation is not null) _saturation.Visible = (_saturationShown -= (float)delta) > 0f;
         Sway();
+        Ripples();
         OpenUp((float)delta);
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         _logT += (float)delta;

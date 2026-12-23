@@ -28,6 +28,24 @@ public partial class Alley
         return Mathf.SmoothStep(0.7f - wet * 0.35f, 0.73f - wet * 0.35f, p);
     }
 
+    // The rings in the water, the oldest giving way to the new: where (x, z), when, how strong.
+    private readonly Vector4[] _ripples = new Vector4[16];
+    private int _rippled;
+    private WetPaws _wetPaws = null!;
+
+    private void Ripple(Vector3 at, float now)
+    {
+        // Harder the faster it goes.
+        _ripples[_rippled++ % _ripples.Length] = new Vector4(at.X, at.Z, now, Mathf.Lerp(0.6f, 1f, Mathf.Clamp(_player.Cat.Speed / 0.9f, 0f, 1f)));
+        foreach (var ground in new[] { _road, _slabs, _stone }) ground.SetShaderParameter("ripples", _ripples);
+    }
+
+    private void Ripples()
+    {
+        if (_rippled == 0) return;
+        foreach (var ground in new[] { _road, _slabs, _stone }) ground.SetShaderParameter("ripple_now", _wetPaws.Now);
+    }
+
     /// <summary>A seamless picture read as a shader does: over and over, smooth between its pixels.</summary>
     private static float Read(Image image, Vector2 uv)
     {
