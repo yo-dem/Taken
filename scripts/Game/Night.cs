@@ -56,48 +56,6 @@ public static class Night
         return environment;
     }
 
-    /// <summary>
-    /// A dark wet ground: puddles (in its roughness) shine, the rest is dull; with grain, asphalt or
-    /// concrete: specks of lighter and darker stone at the cat's scale (some 8 mm), and the bumps they
-    /// make catching the light. Laid on in world space, seamless from block to block, every 4 m.
-    /// </summary>
-    public static StandardMaterial3D Wet(Color color, float grain = 0f)
-    {
-        var noise = new FastNoiseLite { Seed = 5, Frequency = 0.012f, FractalOctaves = 3 };
-        var ramp = new Gradient();
-        ramp.SetColor(0, new Color(0.08f, 0.08f, 0.08f)); // puddles: nearly a mirror
-        ramp.SetColor(1, new Color(0.7f, 0.7f, 0.7f));
-        ramp.SetOffset(0, 0.42f);
-        ramp.SetOffset(1, 0.6f);
-        var material = new StandardMaterial3D
-        {
-            AlbedoColor = color,
-            Roughness = 1f,
-            RoughnessTexture = new NoiseTexture2D { Noise = noise, ColorRamp = ramp, Seamless = true, Width = 256, Height = 256 },
-            Uv1Triplanar = true,
-            Uv1WorldTriplanar = true,
-            Uv1Scale = new Vector3(0.25f, 0.25f, 0.25f),
-            MetallicSpecular = 0.6f,
-        };
-        if (grain > 0f) Grain(material, grain);
-        return material;
-    }
-
-    private static void Grain(StandardMaterial3D material, float grain)
-    {
-        // Fine noise over coarser blotches: the stones in it, and worn and patched places.
-        var specks = new FastNoiseLite { Seed = 9, NoiseType = FastNoiseLite.NoiseTypeEnum.Value, Frequency = 0.45f, FractalOctaves = 4, FractalGain = 0.6f };
-        var shades = new Gradient();
-        shades.SetColor(0, new Color(1f - grain, 1f - grain, 1f - grain));
-        shades.SetColor(1, new Color(1f + grain * 0.6f, 1f + grain * 0.6f, 1f + grain * 0.6f));
-        material.AlbedoTexture = new NoiseTexture2D { Noise = specks, ColorRamp = shades, Seamless = true, Width = 512, Height = 512 };
-        material.NormalEnabled = true;
-        // The bumps: only the finest specks, low, so the wet ground does not ripple like water.
-        var bumps = new FastNoiseLite { Seed = 13, NoiseType = FastNoiseLite.NoiseTypeEnum.Value, Frequency = 0.9f, FractalType = FastNoiseLite.FractalTypeEnum.None };
-        material.NormalScale = 0.25f;
-        material.NormalTexture = new NoiseTexture2D { Noise = bumps, Seamless = true, Width = 512, Height = 512, AsNormalMap = true, BumpStrength = 4f };
-    }
-
     private static NoiseTexture2D? _noise;
 
     /// <summary>The one seamless noise the rough surfaces and the sky read, at many sizes.</summary>
