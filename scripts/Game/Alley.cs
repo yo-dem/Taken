@@ -170,6 +170,7 @@ public partial class Alley : Node3D
             _player.View = null;
         }
         if (drive == "puzzle") SolveShutter();
+        if (drive == "roll") RollCart();
         if (drive == "roam") Roam();
         if (drive == "bin")
         {

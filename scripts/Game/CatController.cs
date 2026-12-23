@@ -248,7 +248,7 @@ public partial class CatController : CharacterBody3D
         bool pushed = _pushing;
         var load = !still && !leap && !reversing && _runUp <= 0f && IsOnFloor() ? LoadAhead(facing, asked) : null;
         if (load is null) (_leaning, _pushing) = (0f, false);
-        else if (!_pushing && load.Value.Distance < stopAt + 0.06f && Cat.Speed < 0.15f && (_leaning += dt) > 0.2f) _pushing = true;
+        else if (!_pushing && load.Value.Distance < stopAt + 0.2f && Cat.Speed < 0.15f && (_leaning += dt) > 0.2f) _pushing = true;
         if (pushed && !_pushing && _pushShare > 0f)
         {
             // Done with it: down on all fours again, a step back from it.
@@ -263,7 +263,8 @@ public partial class CatController : CharacterBody3D
         if (_pushing)
         {
             // Close enough, up go its front paws onto it.
-            if (load!.Value.Distance < 0.19f) _pushShare = Mathf.Min(1f, _pushShare + dt / 0.28f);
+            float near1 = Mathf.Clamp((0.17f - load!.Value.Distance) / 0.065f, 0f, 1f); // (no higher than its paws reach)
+            _pushShare = Mathf.Max(_pushShare, Mathf.Min(near1, _pushShare + dt / 0.28f));
             (wall, _stuck, wanted) = (null, null, load!.Value.Way);
             rung = 2;
         }
@@ -280,6 +281,8 @@ public partial class CatController : CharacterBody3D
             _braking = true;
         }
         else if (still || reversing || wall is null || wall > stopAt + Stopping(0.9f) + 0.3f) _braking = false;
+        // What it stopped short of has gone on (a cart, rolling): after it.
+        if (_braking && Cat.Speed < 0.03f && wall > stopAt + 0.15f) _braking = false;
         // Whatever it did not see coming: its legs going and its body not, it stops, until steered elsewhere.
         if (_stuck is { } at0 && (still || asked.Normalized().Dot(at0) < 0.8f || asked.Normalized().Dot(facing) < 0.8f)) _stuck = null;
         if (_stuck is not null && !reversing) _braking = true;
@@ -350,13 +353,17 @@ public partial class CatController : CharacterBody3D
         // Never a paw over an edge: a turn, or a step, that would leave one in the air is not taken
         // (whatever has its paws on the floor keeps them there).
         bool standing = IsOnFloor() && Supported(GlobalPosition, Rotation.Y);
-        if (standing && !Supported(GlobalPosition, Rotation.Y + _spin * dt)) _spin = 0f;
+        bool pinned = standing && !Supported(GlobalPosition, Rotation.Y + _spin * dt);
+        if (pinned) _spin = 0f;
         Rotation = Rotation with { Y = Rotation.Y + _spin * dt };
 
         var ahead = GlobalBasis.Z * speed;
         if (IsOnFloor() && Drop(0.05f) is not null) ahead = Vector3.Zero; // never over the edge by itself
         if (standing && !Supported(GlobalPosition + ahead * dt, Rotation.Y)) ahead = Vector3.Zero;
         if (wall is { } near && near <= Nose) ahead = Vector3.Zero;        // nor into a wall
+        // No room at an edge to turn, nor to go on: back a little, until it can turn (or it would run on the spot for ever).
+        pinned &= !still && !_pushing && ahead == Vector3.Zero;
+        if (pinned && GlobalBasis.Z * -0.15f is var back && Supported(GlobalPosition + back * dt, Rotation.Y)) ahead = back;
         // Pushing: it goes as far as what it pushes gives way.
         if (_pushing && ahead != Vector3.Zero)
         {
@@ -370,7 +377,7 @@ public partial class CatController : CharacterBody3D
         var before = GlobalPosition;
         Slide();
         float went = dt > 0f ? (GlobalPosition - before).Dot(GlobalBasis.Z) / dt : speed;
-        if (speed > 0.04f && went < speed * 0.5f && ahead != Vector3.Zero && IsOnFloor())
+        if (!pinned && speed > 0.04f && went < speed * 0.5f && ahead != Vector3.Zero && IsOnFloor())
         {
             // Caught on the brink of a kerb: eased up over it.
             var over = GlobalPosition + GlobalBasis.Z * 0.1f;
@@ -378,7 +385,7 @@ public partial class CatController : CharacterBody3D
             if (top.Count > 0 && (Vector3)top["normal"] != Vector3.Zero && ((Vector3)top["position"]).Y - GlobalPosition.Y is > 0.002f and var rise1)
                 GlobalPosition += Vector3.Up * Mathf.Min(rise1 + 0.002f, 0.006f) + ahead * dt * 0.5f;
         }
-        _blocked = !still && speed > 0.04f && went < speed * 0.5f && Mathf.Abs(_spin) < 0.4f && IsOnFloor() ? _blocked + dt : 0f;
+        _blocked = !still && !pinned && speed > 0.04f && went < speed * 0.5f && Mathf.Abs(_spin) < 0.4f && IsOnFloor() ? _blocked + dt : 0f;
         // (Not while it is still coming round to where it is pushed: in a tight place it turns first.)
         if (_blocked > 0.08f && _stuck is null && asked.Normalized().Dot(Flat(GlobalBasis.Z)) > 0.8f) _stuck = asked.Normalized();
     }
@@ -571,6 +578,7 @@ public partial class CatController : CharacterBody3D
             return false;
         }
         _runUp = 0f;
+        if ((Node)hit["collider"] is Pushable rolling) rolling.Brake();
         Begin(way, up, distance + 0.1f, distance);
         return true;
     }

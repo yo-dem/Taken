@@ -12,7 +12,7 @@ public partial class PaperCat
     /// <summary>How near the face it stands, pushing (metres, from its middle): nearer than on all fours.</summary>
     public const float PushNear = 0.1f;
 
-    private const float PushRear = 36f, PushDown = 1.2f, PushLean = 2f; // nose up (degrees); the hips lower, and ahead (cm)
+    private const float PushRear = 40f, PushDown = 1.2f, PushLean = 2.7f; // nose up (degrees); the hips lower, and ahead (cm)
 
     private float _push, _pushFace;   // how much shows (0 to 1); the face ahead (cm)
     private float _pushOff, _pushBack; // coming down off it: how far through (0 to 1), how far back it steps (cm)
@@ -40,6 +40,9 @@ public partial class PaperCat
         float p = PushShown;
         int hips = B("hips");
         _skeleton.SetBonePosePosition(hips, _skeleton.GetBonePosePosition(hips) + new Vector3(0f, -PushDown, PushLean) * p * PaperMesh.Cm);
+        // The hind legs go on under it, but the body is held firm: hardly any of the gait's swing in it.
+        foreach (int b in new[] { hips, B("spine") })
+            _skeleton.SetBonePoseRotation(b, Quaternion.Identity.Slerp(_skeleton.GetBonePoseRotation(b), 1f - 0.75f * p));
         _skeleton.SetBonePoseRotation(hips, Euler(-PushRear * p, 0f, 0f) * _skeleton.GetBonePoseRotation(hips));
         void Turn(string bone, float x) => _skeleton.SetBonePoseRotation(B(bone), Euler(x * p, 0f, 0f) * _skeleton.GetBonePoseRotation(B(bone)));
         Turn("neck", -4f);
@@ -63,17 +66,18 @@ public partial class PaperCat
         {
             var (upper, lower, paw) = Legs[i];
             bool right = i == 3;
-            float u = Mathf.SmoothStep(right ? 0.2f : 0f, right ? 1f : 0.8f, _push);
+            float u = Mathf.SmoothStep(right ? 0.15f : 0f, right ? 1f : 0.93f, _push);
             var was = _skeleton.GetBoneGlobalPose(B(paw)).Basis.GetRotationQuaternion();
+            int arm = B(upper); // its shoulder blade at rest: it does not walk
+            _skeleton.SetBonePosePosition(arm, _skeleton.GetBonePosePosition(arm).Lerp(_skeleton.GetBoneRest(arm).Origin, u));
             Move(lower, Vector3.Zero); // no longer drawn out to reach the floor
             Move(paw, Vector3.Zero);
             var rest = Rest(paw);
-            var on = new Vector3(rest.X * 0.95f, right ? 12f : 11f, _pushFace - rest.Y);
+            var on = new Vector3(rest.X * 0.95f, right ? 11.7f : 11f, _pushFace - rest.Y);
             var target = _pawWas[i].Lerp(on, u) + new Vector3(0f, 1f, -0.6f) * Mathf.Sin(Mathf.Pi * u);
             var root = _skeleton.GetBoneGlobalPose(B(upper)).Origin / PaperMesh.Cm;
             var way = target - root;
-            float most = Mathf.Lerp(FrontReach, 5.6f, u);
-            if (way.Length() > most) target = root + way.Normalized() * most;
+            if (way.Length() is var most && most > 5.9f && u < 1f) target = root + way.Normalized() * Mathf.Lerp(5.9f, most, Mathf.SmoothStep(0.9f, 1f, u)); // once on it, they do not move from there
             PlacePaw(i, target * PaperMesh.Cm, was.Slerp(Euler(-84f, 0f, 0f), u), steady: true, body: body);
         }
     }

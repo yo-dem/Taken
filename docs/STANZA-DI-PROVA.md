@@ -128,7 +128,7 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   falcata, senza restare in equilibrio, col muso in giù, si lancia con la velocità che
   aveva, e appena le zampe toccano terra riparte di corsa, dalla velocità con cui è atterrato. Anche
   dopo la discesa da fermo, se tieni premuta una direzione, riparte di corsa appena atterrato.
-- **Spingere:** contro una cosa che si può spingere il gatto si ferma, si alza sulle zampe dietro, ci appoggia le due davanti e spinge camminando; smettendo torna a quattro zampe con un passetto indietro (`scripts/Cat/PaperCat.Push.cs`).
+- **Spingere:** contro una cosa che si può spingere il gatto si ferma, si alza sulle zampe dietro, ci appoggia le due davanti, che restano ferme lì, e spinge camminando con quelle dietro; una cosa con le ruote, quando smette, va avanti ancora un po' per abbrivio; smettendo torna a quattro zampe con un passetto indietro (`scripts/Cat/PaperCat.Push.cs`).
 - Durante il salto i comandi aspettano: il corpo segue il salto dall'inizio all'atterraggio. Se
   salendo tieni premuta una direzione, si tira su in un solo slancio, più rapido, senza restare
   appeso, e appena le zampe dietro arrivano sul bordo parte di corsa, a piena velocità in un attimo.

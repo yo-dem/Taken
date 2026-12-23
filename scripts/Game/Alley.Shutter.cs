@@ -140,8 +140,6 @@ public partial class Alley
     {
         float dt = (float)delta;
         FallingPot(dt);
-        // Nearly at the heap, the cart rolls the last of the way by itself: never left a paw's breadth short.
-        if (_cart.At > _cart.Most - 0.15f && _cart.At < _cart.Most) _cart.Push(_cart.Axis, 0.4f * dt);
 
         var cat = _player.GlobalPosition - _tray.GlobalPosition;
         bool over = Mathf.Abs(cat.X) < TrayHalf.X + 0.03f && Mathf.Abs(cat.Z) < TrayHalf.Z + 0.03f && Mathf.Abs(cat.Y) < 0.06f;
@@ -178,6 +176,14 @@ public partial class Alley
     {
         const float Wide = 0.54f, High = 0.5f, Long = 0.56f, X = 2.63f, From = 2.95f, HeapFace = EndWall + 1.01f;
         _cart = new Pushable { Name = "Cart", Position = new Vector3(X, 0f, From), Axis = Vector3.Forward, Most = From - Long / 2f - HeapFace }; // right up to it: a gap would be an edge
+        // On its wheels it rolls on a while once let go of; and nearly at the heap, the last of the way by itself: never left a paw's breadth short.
+        (_cart.Rolls, _cart.Drawn) = (0.14f, 0.15f);
+        _cart.Clear = way =>
+        {
+            var cat = _player.GlobalPosition - _cart.GlobalPosition;
+            float before = cat.Dot(way) - Long / 2f;
+            return Mathf.Abs(cat.X) > Wide / 2f + 0.07f || cat.Y > High - 0.05f || before < 0f || before > 0.15f;
+        };
         AddChild(_cart);
         // Solid right to the wall behind it: no slot for the cat to squeeze into.
         const float Solid = Width - (X - Wide / 2f);
@@ -378,6 +384,23 @@ public partial class Alley
     }
 
     // ---- For checking ----
+
+    /// <summary>drive=roll: pushes the cart until letgo= seconds, then lets go (space=<s>: Space then; again=<s>: pushes on again from then); ahead=1 stands before it instead, shoved from afar.</summary>
+    private void RollCart()
+    {
+        float letGo = Shot.Number("letgo", 5f), space = Shot.Number("space", -1f), again = Shot.Number("again", 99f);
+        bool ahead = Shot.Args.ContainsKey("ahead");
+        _player.View = null;
+        _player.Position = ahead ? new Vector3(2.6f, 0f, 2.2f) : new Vector3(2.63f, 0f, 3.7f);
+        float said = 0f;
+        _player.Driver = t =>
+        {
+            if (ahead && t < 1f) _cart.Push(_cart.Axis, 0.6f / 60f);
+            if (t > said) { said = t + 0.25f; GD.Print($"CART {t:0.00} at={_cart.At:0.000} speed={_cart.Speed:0.00} cat={_player.GlobalPosition:0.000}"); }
+            bool going = !ahead && t > 0.5f && (t < letGo || t > again);
+            return (going ? Vector2.Up : Vector2.Zero, going ? 3 : 0, space > 0f && t >= space && t < space + 0.02f);
+        };
+    }
 
     /// <summary>
     /// drive=roam: pushed and made to jump at random round the puzzle (seed= pot=1 with it solved), a new way every
