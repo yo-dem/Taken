@@ -184,7 +184,7 @@ public partial class PaperCat
         Pose("neck", Euler(g.NeckDown - chest * 0.4f + nod, -twistChest * 0.5f + bend, tip * 0.2f));
         Pose("head", Euler(-4f - g.NeckDown - chest * 0.6f - nod * 0.5f, -twistChest * 0.5f + bend * 1.5f, tip * 0.2f));
         float flop = g.Nod * 1.2f * After(0.12f);
-        foreach (var ear in new[] { "ear.L", "ear.R" }) Pose(ear, Euler(-g.EarsBack + flop, 0f, 0f));
+        foreach (var (ear, sign) in new[] { ("ear.L", -1f), ("ear.R", 1f) }) Pose(ear, Euler(-g.EarsBack + flop, 0f, g.EarsOut.X * sign));
 
         // The tail: raised, or streaming behind with a wave that runs down it.
         float[] raised = [52f, 16f, -4f, -30f], streaming = [20f, 4f, 0f, -8f];

@@ -69,6 +69,9 @@ public readonly record struct Gait
     /// <summary>The ears laid back.</summary>
     public float EarsBack { get; init; }
 
+    /// <summary>The ears let down to the sides, their hollows still facing ahead (degrees), and sunk that much into the crown, or their inner corners would lift off it (cm).</summary>
+    public Vector2 EarsOut { get; init; }
+
     /// <summary>How far the tail has come down to stream behind: 0 raised, 1 streaming.</summary>
     public float TailBack { get; init; }
 
@@ -134,7 +137,7 @@ public readonly record struct Gait
 
     /// <summary>
     /// Flat to the floor, under something low: the belly all but on it, the head down between the shoulders and
-    /// reaching ahead, ears laid back, elbows and shoulder blades working high, the tail trailing. It goes back the
+    /// reaching ahead, ears let down to the sides, elbows and shoulder blades working high, the tail trailing. It goes back the
     /// way it came by the same steps, backwards (<see cref="CrawlBack"/>); stopped, it stays down (<see cref="Lie"/>).
     /// </summary>
     public static readonly Gait Crawl = new()
@@ -142,7 +145,7 @@ public readonly record struct Gait
         Rung = 1, Rate = 2.3f, Duty = 0.62f, Lands = WalkOrder, Sweep = 6f, Reach = new(0.7f, 0.5f),
         Lift = new(1f, 0.7f), Out = new(0.55f, 0.5f), Roll = new(18f, 24f),
         Crouch = 2.7f, Bob = new(0.1f, 0f), Sway = 0.35f, Twist = 9f, Tip = 4f,
-        NeckDown = 26f, HeadLow = new(2.6f, 1.4f), EarsBack = 72f, TailBack = 1.5f, TailSwing = 5f,
+        NeckDown = 26f, HeadLow = new(2.6f, 1.4f), EarsOut = new(28f, 0.95f), TailBack = 1.5f, TailSwing = 5f,
         Scapula = 0.55f, Hike = 0.35f, Nod = 1.5f, Bounce = 1.5f, Going = 1f,
     };
 
@@ -171,6 +174,7 @@ public readonly record struct Gait
         Flex = Mathf.Lerp(a.Flex, b.Flex, t),
         NeckDown = Mathf.Lerp(a.NeckDown, b.NeckDown, t),
         EarsBack = Mathf.Lerp(a.EarsBack, b.EarsBack, t),
+        EarsOut = a.EarsOut.Lerp(b.EarsOut, t),
         TailBack = Mathf.Lerp(a.TailBack, b.TailBack, t),
         TailSwing = Mathf.Lerp(a.TailSwing, b.TailSwing, t),
         Scapula = Mathf.Lerp(a.Scapula, b.Scapula, t),

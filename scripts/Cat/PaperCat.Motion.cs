@@ -206,7 +206,7 @@ public partial class PaperCat
         _skeleton.SetBonePoseScale(B("haunch"), Vector3.One * _haunch);
         // Eyes and ears are placed by the face settings, which can change while the cat moves.
         foreach (var ear in new[] { B("ear.L"), B("ear.R") })
-            _skeleton.SetBonePosePosition(ear, _skeleton.GetBoneRest(ear).Origin);
+            _skeleton.SetBonePosePosition(ear, _skeleton.GetBoneRest(ear).Origin + Vector3.Down * (_pose == CatPose.Standing ? _gait.EarsOut.Y * PaperMesh.Cm : 0f));
         Foot(dt); // last: the paws and the body to the floor under them, where it is not level
     }
 

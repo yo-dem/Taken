@@ -133,6 +133,7 @@ public partial class CatController : CharacterBody3D
         var wanted = forward * way.Y + right * way.X;
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         wanted = HeldOut(way, wanted, viewYaw);
+        if ((_rising -= dt) > 0f) (wanted, rung, leap) = (Vector3.Zero, 0, false); // backed out of a passage: up on its legs first
         bool mouth = ToCrawlway(ref wanted, ref rung, way); // a low passage it is led into
         if (mouth) leap = false;
         if (Crawling is not null)

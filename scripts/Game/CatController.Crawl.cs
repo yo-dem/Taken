@@ -29,6 +29,7 @@ public partial class CatController
 
     private Vector3 _mouth, _through;      // where it went in, and the way through
     private float _crawlLong;
+    private float _rising;                 // backed out: getting up, before it turns round
     private int _crawlTo;                  // 1 on, -1 back, 0 lying there
     private Vector2? _crawlHeld;           // the way held as it went in: on, as long as it is
     private (Vector2 Held, float Yaw)? _heldOut; // the way held as it came out, and the way it went, against the view
@@ -100,7 +101,7 @@ public partial class CatController
         Crawling = null;
         _rung = rung;
         Cat.Transition(CatPose.Standing, Asked(along > 0f ? rung : 0), 0.4f);
-        if (along <= 0f) _rung = 0;
+        if (along <= 0f) (_rung, _rising) = (0, 0.42f);
         var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
         _heldOut = way.LengthSquared() > 0.01f ? (way.Normalized(), Mathf.Atan2(CrawlWay.X, CrawlWay.Z) - Mathf.Atan2(forward.X, forward.Z)) : null;
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"OUT OF CRAWL {_time:0.00}s at={GlobalPosition}");
