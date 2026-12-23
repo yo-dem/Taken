@@ -10,7 +10,7 @@ public static class Controls
 {
     public const string Forward = "move_forward", Back = "move_back", Left = "move_left", Right = "move_right";
     public const string StickForward = "stick_forward", StickBack = "stick_back", StickLeft = "stick_left", StickRight = "stick_right";
-    public const string Run = "run", Leap = "leap", Sit = "sit";
+    public const string Run = "run", Leap = "leap", Sit = "sit", Fur = "fur";
     public const string LookLeft = "look_left", LookRight = "look_right", LookUp = "look_up", LookDown = "look_down";
 
     public static void Ensure()
@@ -24,6 +24,7 @@ public static class Controls
         Keys(Run, Key.Shift);
         Keys(Leap, Key.Space);
         Keys(Sit, Key.C);
+        Keys(Fur, Key.F);
 
         Axis(StickForward, JoyAxis.LeftY, -1f);
         Axis(StickBack, JoyAxis.LeftY, 1f);

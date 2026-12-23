@@ -519,60 +519,9 @@ public partial class PaperCat : Node3D
     private readonly System.Collections.Generic.List<ShaderMaterial> _shells = [], _headShells = [];
     private ShaderMaterial _headMaterial = null!;
 
-    /// <summary>
-    /// How much of the cat is drawn: 1 all of it; lower, a ghost of it (a camera close behind it, looking up,
-    /// sees past it): its faces nearly clear, the edges of its paper facets drawn, darker, and no fur.
-    /// </summary>
-    public float Fade = 1f;
+    /// <summary>With its fur or without (then only the paper, its colours and its whiskers): for trying one against the other.</summary>
+    public bool Furry = true;
 
-    private ShaderMaterial? _ghost;
-
-    // The ghost, as Roads draws its trees when they hide the player: first the cat's depth alone (so of
-    // the whole cat only the surface nearest is coloured, no faces behind showing through), then, on
-    // that, its colour: the faces nearly clear, the edges marked. Each corner of a triangle is told
-    // apart by its vertex number (the paper's triangles share no vertices), for how near an edge a
-    // point of it is.
-    private const string GhostDepthShader = """
-        shader_type spatial;
-        render_mode blend_mix, depth_draw_always, cull_back, unshaded;
-        void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }
-        """;
-
-    private ShaderMaterial Ghost()
-    {
-        if (_ghost is not null) return _ghost;
-        string code = PaperShader.Replace("//PATCHES", PatchCode)
-            .Replace("render_mode blend_mix, depth_draw_opaque,", "render_mode blend_mix, depth_draw_never, depth_test_disabled_never_mind,")
-            .Replace("varying float mark;", "varying float mark;\n        varying vec3 corner;\n        uniform float fade = 1.0;")
-            .Replace("rest = CUSTOM0.xyz;", "rest = CUSTOM0.xyz;\n            int k = VERTEX_ID % 3;\n            corner = vec3(k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, k == 2 ? 1.0 : 0.0);")
-            .Replace("ROUGHNESS = 0.9;", """
-                ROUGHNESS = 0.9;
-                            vec3 near_edge = smoothstep(vec3(0.0), fwidth(corner) * 1.4, corner);
-                            float edge = 1.0 - min(min(near_edge.x, near_edge.y), near_edge.z);
-                            ALBEDO = mix(ALBEDO, ALBEDO * 0.55, edge);
-                            ALPHA = mix(mix(0.12, 0.95, edge), 1.0, fade);
-                """)
-            .Replace(" depth_test_disabled_never_mind,", "");
-        var colour = new ShaderMaterial { Shader = new Shader { Code = code }, RenderPriority = 1 };
-        _ghost = new ShaderMaterial { Shader = new Shader { Code = GhostDepthShader }, NextPass = colour };
-        return _ghost;
-    }
-
-    /// <summary>Every frame: the cat drawn whole, or its ghost (see <see cref="Fade"/>).</summary>
-    private void UpdateGhost(Color coat)
-    {
-        Material? over = null;
-        if (Fade < 0.99f)
-        {
-            var depth = Ghost();
-            var colour = (ShaderMaterial)depth.NextPass;
-            Coat(colour, coat);
-            colour.SetShaderParameter("fade", Mathf.Clamp(Fade, 0f, 1f));
-            over = depth;
-        }
-        if (_body is not null) _body.MaterialOverride = over;
-        if (_head is not null) _head.MaterialOverride = over;
-    }
     private Shader? _furShader;
     private Vector4[] _bare = new Vector4[8];
     private Vector4[] _puffs = new Vector4[4];
@@ -594,13 +543,12 @@ public partial class PaperCat : Node3D
         }
         Shells(_material, _shells, "fur", new Vector4[8], new Vector4[4], coat);
         Shells(_headMaterial, _headShells, "furFace", _bare, _puffs, coat);
-        UpdateGhost(coat);
     }
 
     private void Shells(ShaderMaterial skin, System.Collections.Generic.List<ShaderMaterial> shells, string prefix, Vector4[] bare, Vector4[] puffs, Color coat)
     {
         float length = Face[prefix + "Length"];
-        int count = length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
+        int count = !Furry || length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
         if (count != shells.Count)
         {
             _furShader ??= new Shader { Code = FurShader.Replace("//PATCHES", PatchCode) };
