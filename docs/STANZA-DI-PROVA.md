@@ -8,9 +8,9 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 
 | Tastiera e mouse | Gamepad | Cosa fa |
 |---|---|---|
-| WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
-| tasto destro del mouse | | corre avanti, come W |
-| + Shift | levetta spinta in parte, o dorsale destro | trotta |
+| WASD o frecce | levetta sinistra | muove il gatto: trotta |
+| tasto destro del mouse | | va avanti, come W |
+| + Shift (tenuto premuto) | + dorsale destro | corre (circa 0,9 m/s) |
 | Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta giù |
 | C | B | si siede; se sta correndo prima rallenta, poi si siede; seduto o acciambellato, si alza |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
@@ -55,7 +55,7 @@ testa. Le svolte prendono e perdono velocità gradualmente, senza partire e
 fermarsi di colpo. Il codice è in `scripts/Cat/PaperCat.Look.cs` (la testa) e in
 `scripts/Game/CatController.cs` (la svolta del corpo).
 
-Il giocatore usa solo trotto e corsa. Accelerando il gatto parte subito nell'andatura chiesta (da
+Il giocatore usa solo trotto (di norma) e corsa (con Shift). Accelerando il gatto parte subito nell'andatura chiesta (da
 fermo alla corsa in poco più di mezzo secondo, per scappare); rallentando passa per le andature in
 mezzo, e frenando dalla corsa fino a fermarsi fa qualche passo di camminata.
 

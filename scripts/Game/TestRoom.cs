@@ -95,7 +95,7 @@ public partial class TestRoom : Node3D
         var hud = new CanvasLayer();
         _hint = new Label
         {
-            Text = "WASD, tasto destro / levetta: corre    Shift: trotta    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede\n"
+            Text = "WASD, tasto destro / levetta: trotta    Shift: corre    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede\n"
                 + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),
@@ -178,7 +178,7 @@ public partial class TestRoom : Node3D
             // Running at the half block and the lone block behind it, Space held: up both, on running, and down the far side in its stride.
             _player.Position = new Vector3(9.5f, 0f, 1.5f);
             float spaceTo = Shot.Number("spaceto", 8f), spaceAt = Shot.Number("spaceat", -1f); // Space held until; pressed again at
-            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), 3, t < spaceTo || (t > spaceAt && t < spaceAt + 0.05f));
+            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : (new Vector2(0f, 1f), (int)Shot.Number("gait", 3f), t < spaceTo || (t > spaceAt && t < spaceAt + 0.05f));
             _player.View = null;
             view.Yaw = Mathf.DegToRad(Shot.Number("camyaw", 180f));
             view.Distance = Shot.Number("camdist", 1f);

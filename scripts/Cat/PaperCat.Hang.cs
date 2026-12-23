@@ -40,9 +40,9 @@ public partial class PaperCat
 
     /// <summary>
     /// Runs straight on from the haul, never stopping to stand: the hind paws, reaching the edge, push
-    /// it off into its stride, the run gathering speed from a trot's in a moment.
+    /// it off into its stride, the run gathering speed from a trot's in a moment; or it trots on.
     /// </summary>
-    public void EndJump()
+    public void EndJump(bool run = true)
     {
         if (!JumpSettling) return;
         _jumpT = -1f;
@@ -58,6 +58,7 @@ public partial class PaperCat
         if (Descends && InStride)
             while (_gaitBlend < 0.95f && Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend)).Speed < _descOut) _gaitBlend += 0.02f;
         _gait = Gait.Mix(_fromGait, _toGait, Mathf.SmoothStep(0f, 1f, _gaitBlend));
+        if (!run) (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, Trot(), 0f, 0.25f);
     }
 
     /// <summary>Up onto something with a face to it: the jump that barely makes it.</summary>
