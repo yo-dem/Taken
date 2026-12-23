@@ -17,3 +17,7 @@ config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 [dotnet]
 
 project/assembly_name="Taken"
+
+[rendering]
+
+rendering_device/driver.windows="d3d12"
