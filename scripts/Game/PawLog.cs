@@ -1,5 +1,4 @@
 using Godot;
-using Taken.Cat;
 
 namespace Taken.Game;
 

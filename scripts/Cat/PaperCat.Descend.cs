@@ -117,7 +117,7 @@ public partial class PaperCat
     {
         var carried = DescendCarry(t);
         float lean = Face["dropLean"], wall = Face["dropWall"];
-        float hold = t - _descLean, pushed = t - _descLean - _descHold, flown = t - DescOff;
+        float pushed = t - _descLean - _descHold, flown = t - DescOff;
         float leaning = Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t / _descLean));
         float u = Mathf.Clamp(pushed / DescPush, 0f, 1f);                  // through the push
         float s = flown > 0f ? Mathf.Min(1f, flown / _descFall) : 0f;       // through the fall

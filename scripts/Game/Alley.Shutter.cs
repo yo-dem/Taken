@@ -415,7 +415,7 @@ public partial class Alley
 
     // ---- For checking ----
 
-    /// <summary>drive=roll: pushes the cart until letgo= seconds, then lets go (space=<s>: Space then; again=<s>: pushes on again from then); ahead=1 stands before it instead, shoved from afar.</summary>
+    /// <summary>drive=roll: pushes the cart until letgo= seconds, then lets go (space=(s): Space then; again=(s): pushes on again from then); ahead=1 stands before it instead, shoved from afar.</summary>
     private void RollCart()
     {
         float letGo = Shot.Number("letgo", 5f), space = Shot.Number("space", -1f), again = Shot.Number("again", 99f);

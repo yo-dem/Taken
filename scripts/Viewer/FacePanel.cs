@@ -38,38 +38,38 @@ public partial class FacePanel : PanelContainer
         _scroll = scroll;
         list.AddChild(Text("Tab nasconde il pannello, H testa/intero, P pavimento, M naso e bocca, F pelo", 12));
         _group = "trot";
-        Section(list, "Trotto  (lo mostra mentre trotta)", s => s.Trot);
+        Section("Trotto  (lo mostra mentre trotta)", s => s.Trot);
         Add(Reset("Valori iniziali del trotto", s => s.Trot));
         _group = "run";
-        Section(list, "Corsa  (la mostra mentre corre)", s => s.Run);
+        Section("Corsa  (la mostra mentre corre)", s => s.Run);
         Add(Reset("Valori iniziali della corsa", s => s.Run));
         _group = "leap";
-        Section(list, "Salto in corsa  (salta finché regoli)", s => s.Leap);
+        Section("Salto in corsa  (salta finché regoli)", s => s.Leap);
         Add(Reset("Valori iniziali del salto", s => s.Leap));
         _group = "lick";
-        Section(list, "Si lecca  (continua finché regoli)", s => s.Lick);
+        Section("Si lecca  (continua finché regoli)", s => s.Lick);
         Add(Reset("Valori iniziali della leccata", s => s.Lick));
         _group = Sitting;
-        Section(list, "Posa seduta", s => s.Pose);
+        Section("Posa seduta", s => s.Pose);
         Add(Reset("Valori iniziali della posa", s => s.Pose));
         _group = Curled;
-        Section(list, "Acciambellato  (lo mostra mentre dorme)", s => s.Curl);
+        Section("Acciambellato  (lo mostra mentre dorme)", s => s.Curl);
         Add(Reset("Valori iniziali dell'acciambellato", s => s.Curl));
         _group = Jumping;
-        Section(list, "Salto sui blocchi  (B: salta su, N: scende, sul posto finché regoli)", s => s.Jump);
+        Section("Salto sui blocchi  (B: salta su, N: scende, sul posto finché regoli)", s => s.Jump);
         Add(Reset("Valori iniziali del salto sui blocchi", s => s.Jump));
         _group = Turning;
-        Section(list, "Giravolta  (G: si gira, di corsa prima rallenta; si ripete finché regoli)", s => s.About);
+        Section("Giravolta  (G: si gira, di corsa prima rallenta; si ripete finché regoli)", s => s.About);
         Add(Reset("Valori iniziali della giravolta", s => s.About));
         _group = Fur;
-        Section(list, "Pelo  (F: solo questi; prova, sul ramo prova-pelo)", s => s.Fur);
+        Section("Pelo  (F: solo questi; prova, sul ramo prova-pelo)", s => s.Fur);
         Add(Reset("Valori iniziali del pelo", s => s.Fur));
         _group = Muzzle;
-        Section(list, "Naso e bocca  (M: solo questi)", s => s.Muzzle);
+        Section("Naso e bocca  (M: solo questi)", s => s.Muzzle);
         Add(Reset("Valori iniziali di naso e bocca", s => s.Muzzle));
         _group = "face";
-        Section(list, "Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur && !s.Muzzle);
-        Section(list, "Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
+        Section("Viso", s => !s.Pose && !s.Body && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur && !s.Muzzle);
+        Section("Corpo e zampe  (fine appena lasci il cursore)", s => s.Body);
         Add(Reset("Valori iniziali di viso e corpo", s => !s.Pose && !s.Trot && !s.Lick && !s.Leap && !s.Run && !s.Curl && !s.Jump && !s.About && !s.Fur));
         _group = "";
         list.AddChild(Text("Salvato da solo in cat_face.json", 12));
@@ -140,7 +140,7 @@ public partial class FacePanel : PanelContainer
         _scroll.ScrollVertical = 0;
     }
 
-    private void Section(VBoxContainer list, string title, System.Func<Face.Setting, bool> belongs)
+    private void Section(string title, System.Func<Face.Setting, bool> belongs)
     {
         Add(new HSeparator());
         Add(Text(title, 15));

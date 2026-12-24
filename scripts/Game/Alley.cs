@@ -248,7 +248,7 @@ public partial class Alley : Node3D
         Ripples();
         Glimmer();
         OpenUp((float)delta);
-        Section((float)delta);
+        Section();
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         _logT += (float)delta;
         if (Shot.Args.ContainsKey("footlog") && _player.Cat.FootingNow is var (paws, pitch, roll, stretch))
@@ -777,13 +777,6 @@ public partial class Alley : Node3D
     }
 
     // ---- Building blocks ----
-
-    private static readonly StandardMaterial3D Glass = new()
-    {
-        AlbedoColor = new Color(0.05f, 0.06f, 0.09f),
-        Roughness = 0.15f,
-        MetallicSpecular = 0.8f,
-    };
 
     /// <summary>A wall: rough plaster, stained and patched, or bricks; one or the other by chance.</summary>
     private ShaderMaterial Wall(Color color)

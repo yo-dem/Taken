@@ -13,9 +13,6 @@ public sealed class PaperMesh
 {
     public const float Cm = 0.01f;
 
-    /// <summary>One cross-section of a lofted solid: centre, half width (side) and half height.</summary>
-    public readonly record struct Ring(Vector3 Centre, float Rx, float Ry);
-
     private readonly List<Vector3> _vertices = [];
     private readonly List<Vector3> _normals = [];
     private readonly List<Color> _colors = [];
@@ -32,103 +29,10 @@ public sealed class PaperMesh
     /// <summary>Puffs (whisker pads, chin): rest centre (metres) and radius, where the fur is short.</summary>
     public readonly List<Vector4> ShortSpots = [];
     private readonly List<(Vector3 A, Vector3 B, Vector3 C)> _shapes = []; // every triangle, in cm
-    private int _faces, _lofts;
+    private int _faces;
 
     /// <summary>How much each face's shade varies, so the paper reads as facets rather than plastic.</summary>
     public float Jitter = 0.035f;
-
-    /// <summary>How far (a fraction of the radius) each loft point strays from its regular place.</summary>
-    public float Wobble = 0.06f;
-
-    /// <summary>
-    /// A tube through the rings, capped at both ends. <paramref name="sides"/> facets around;
-    /// the cross-section's width follows <paramref name="side"/> (default: the model's X axis).
-    /// <paramref name="capBulge"/> pushes each cap's centre outward by that fraction of its ring.
-    /// </summary>
-    public void Loft(int bone, Color color, int sides, Ring[] rings, float capBulge = 0.25f, Vector3? side = null)
-    {
-        var lateral = side ?? Vector3.Right;
-        int seed = _lofts++;
-        var points = new Vector3[rings.Length][];
-        var axes = new Vector3[rings.Length];
-        for (int i = 0; i < rings.Length; i++)
-        {
-            var a = rings[Math.Max(i - 1, 0)].Centre;
-            var b = rings[Math.Min(i + 1, rings.Length - 1)].Centre;
-            var forward = (b - a).Normalized();
-            axes[i] = forward;
-            var x = (lateral - forward * lateral.Dot(forward)).Normalized();
-            var y = forward.Cross(x);
-            points[i] = new Vector3[sides];
-            for (int k = 0; k < sides; k++)
-            {
-                float t = Mathf.Tau * (k + 0.5f) / sides; // half a step: flat top and bottom
-                // Irregular facets, as cut paper: each point a little in or out (and along the
-                // tube), the same for a point and its mirror image so the cat stays symmetric.
-                int mirror = ((sides / 2 - 1 - k) % sides + sides) % sides;
-                int key = Math.Min(k, mirror) + 97 * i + 7919 * SymmetricSeed(rings, seed);
-                float r = 1f + (Hash(key) - 0.5f) * 2f * Wobble;
-                float along = (Hash(key + 31337) - 0.5f) * Wobble * 2f * Mathf.Min(rings[i].Rx, rings[i].Ry);
-                points[i][k] = rings[i].Centre + forward * along
-                    + x * (rings[i].Rx * r * Mathf.Cos(t)) + y * (rings[i].Ry * r * Mathf.Sin(t));
-            }
-        }
-
-        for (int i = 0; i + 1 < rings.Length; i++)
-        {
-            var mid = (rings[i].Centre + rings[i + 1].Centre) * 0.5f;
-            for (int k = 0; k < sides; k++)
-            {
-                int n = (k + 1) % sides;
-                Quad(bone, color, points[i][k], points[i + 1][k], points[i + 1][n], points[i][n], mid);
-            }
-        }
-
-        Cap(bone, color, points[0], rings[0], -axes[0], capBulge);
-        Cap(bone, color, points[^1], rings[^1], axes[^1], capBulge);
-    }
-
-    /// <summary>
-    /// A solid through cross-sections drawn by hand, each in a plane across the Z axis at its centre:
-    /// the right half's points (x ≥ 0, y up) from the top of the middle line down to its bottom, mirrored
-    /// for the left half. Every section needs the same number of points. The back is closed with a fan
-    /// round a point pushed out by <paramref name="backBulge"/> cm, the front with a fan to <paramref name="tip"/>.
-    /// </summary>
-    public void Sections(int bone, Color color, (Vector3 Centre, Vector2[] Right)[] sections, float backBulge, Vector3 tip)
-    {
-        var rings = new Vector3[sections.Length][];
-        for (int i = 0; i < sections.Length; i++)
-        {
-            var (c, right) = sections[i];
-            var ring = new List<Vector3>();
-            foreach (var p in right) ring.Add(c + new Vector3(p.X, p.Y, 0f));
-            for (int k = right.Length - 2; k >= 1; k--) ring.Add(c + new Vector3(-right[k].X, right[k].Y, 0f));
-            rings[i] = ring.ToArray();
-        }
-        for (int i = 0; i + 1 < rings.Length; i++)
-        {
-            var mid = (sections[i].Centre + sections[i + 1].Centre) * 0.5f;
-            int n = rings[i].Length;
-            for (int k = 0; k < n; k++)
-                Quad(bone, color, rings[i][k], rings[i + 1][k], rings[i + 1][(k + 1) % n], rings[i][(k + 1) % n], mid);
-        }
-        var back = sections[0].Centre + Vector3.Forward * backBulge; // Godot's Forward is -Z: the back
-        var first = rings[0];
-        for (int k = 0; k < first.Length; k++)
-            Tri(bone, color, first[k], first[(k + 1) % first.Length], back, sections[0].Centre + Vector3.Back);
-        var last = rings[^1];
-        var inside = sections[^1].Centre + Vector3.Forward * 2f;
-        for (int k = 0; k < last.Length; k++)
-            Tri(bone, color, last[k], last[(k + 1) % last.Length], tip, inside);
-    }
-
-    /// <summary>The same number for a loft and its mirror image (left and right legs), from its first ring.</summary>
-    private static int SymmetricSeed(Ring[] rings, int fallback)
-    {
-        var c = rings[0].Centre;
-        return Mathf.RoundToInt(Mathf.Abs(c.X) * 10f) * 73856093 ^ Mathf.RoundToInt(c.Y * 10f) * 19349663
-            ^ Mathf.RoundToInt(c.Z * 10f) * 83492791 ^ rings.Length;
-    }
 
     /// <summary>
     /// The nearest point where a ray (centimetres) meets the triangles from <paramref name="first"/>
@@ -159,14 +63,6 @@ public sealed class PaperMesh
             normal = _normals[f * 3];
         }
         return best < float.MaxValue;
-    }
-
-    private void Cap(int bone, Color color, Vector3[] ring, Ring r, Vector3 outward, float bulge)
-    {
-        var tip = r.Centre + outward * (Mathf.Min(r.Rx, r.Ry) * bulge);
-        var inside = r.Centre - outward;
-        for (int k = 0; k < ring.Length; k++)
-            Tri(bone, color, ring[k], ring[(k + 1) % ring.Length], tip, inside, faceted: true);
     }
 
     /// <summary>Two triangles; split along the shorter diagonal, as a paper fold would be.</summary>
@@ -201,7 +97,7 @@ public sealed class PaperMesh
         bool bare = Bare;
         Bare = true;
         for (int k = 1; k + 1 < sides; k++)
-            Tri(bone, color, ring[0], ring[k], ring[k + 1], c - normal, faceted: true, jitter: false);
+            Tri(bone, color, ring[0], ring[k], ring[k + 1], c - normal, jitter: false);
         Bare = bare;
     }
 
@@ -289,18 +185,6 @@ public sealed class PaperMesh
         foreach (var (a, b, c) in Hull.Of(points)) Tri(bone, color, a, b, c, centre);
     }
 
-    /// <summary>A closed solid from a few points (ears): every face of their hull that contains the points.</summary>
-    public void Pyramid(int bone, Color color, Vector3 apex, Vector3[] baseRing, Color? front = null, int frontFace = -1)
-    {
-        var centre = apex;
-        foreach (var p in baseRing) centre += p;
-        centre /= baseRing.Length + 1;
-        for (int k = 0; k < baseRing.Length; k++)
-            Tri(bone, k == frontFace && front is { } f ? f : color, baseRing[k], baseRing[(k + 1) % baseRing.Length], apex, centre);
-        for (int k = 1; k + 1 < baseRing.Length; k++)
-            Tri(bone, color, baseRing[0], baseRing[k], baseRing[k + 1], centre);
-    }
-
     /// <summary>
     /// A hollow ear: a three-sided pyramid whose front face (base[0], base[1], apex) is open, with a thin
     /// paper rim round a cavity that sinks <paramref name="depth"/> of the way toward base[2] (the back).
@@ -334,7 +218,7 @@ public sealed class PaperMesh
     /// One triangle (in centimetres), facing away from <paramref name="inside"/>. Godot's front faces
     /// wind clockwise seen from outside.
     /// </summary>
-    public void Tri(int bone, Color color, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, bool faceted = true, bool jitter = true)
+    public void Tri(int bone, Color color, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, bool jitter = true)
     {
         var cross = (b - a).Cross(c - a);
         if (cross.LengthSquared() < 1e-10f) return;

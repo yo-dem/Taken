@@ -53,34 +53,6 @@ public sealed class Sculpture
         }
     }
 
-    /// <summary>The convex hull of four points (a pointed ear): the largest distance to its face planes.</summary>
-    public sealed record Tetra(int Bone, Vector3[] Points) : Shape(Bone)
-    {
-        private readonly (Vector3 N, Vector3 P)[] _planes = Planes(Points);
-
-        private static (Vector3, Vector3)[] Planes(Vector3[] v)
-        {
-            int[][] faces = [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]];
-            var planes = new (Vector3, Vector3)[4];
-            for (int f = 0; f < 4; f++)
-            {
-                var (a, b, c) = (v[faces[f][0]], v[faces[f][1]], v[faces[f][2]]);
-                var other = v[6 - faces[f][0] - faces[f][1] - faces[f][2]];
-                var n = (b - a).Cross(c - a).Normalized();
-                if (n.Dot(other - a) > 0f) n = -n;
-                planes[f] = (n, a);
-            }
-            return planes;
-        }
-
-        public override float Distance(Vector3 p)
-        {
-            float d = float.MinValue;
-            foreach (var (n, a) in _planes) d = Mathf.Max(d, n.Dot(p - a));
-            return d;
-        }
-    }
-
     /// <summary>A half-space: everything behind a plane (a flat cut when intersected).</summary>
     public sealed record Plane(int Bone, Vector3 Point, Vector3 Normal) : Shape(Bone)
     {
@@ -137,9 +109,6 @@ public sealed class Sculpture
         }
         return Mathf.Max(d, Floor - p.Y);
     }
-
-    /// <summary>The distance to a single part (for colouring a region such as an ear's hollow).</summary>
-    public float PartDistance(Shape shape, Vector3 p) => shape.Distance(p);
 
     /// <summary>
     /// Which bones a point of the surface follows, and how much: the shapes it is on or near, the

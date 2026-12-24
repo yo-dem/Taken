@@ -145,7 +145,7 @@ public partial class PaperCat
         ReadPaws(_standPaws);
         var carried = HangCarry(t);
         float noseUp = -Face["jumpNoseUp"], hang = -Face["jumpHangPitch"];
-        float reach = Face["jumpReach"], tuck = Face["jumpTuck"];
+        float tuck = Face["jumpTuck"];
         bool flying = t < _flight;
         float s = flying ? t / _flight : 1f;
         float h = flying ? 0f : Mathf.Min(1f, (t - _flight) / _haul);
@@ -204,7 +204,7 @@ public partial class PaperCat
         // paws' holds on the face, from where they meet it up to just under the edge; where all four
         // stand in the end.
         var edge = new Vector3(0f, _jumpUp, _jumpFace + 1.5f);
-        float low = _hangUp + 2f, top = _jumpUp - 2.5f;
+        float low = _hangUp + 2f;
         for (int i = 0; i < 4; i++)
         {
             bool isFront = i is 1 or 3, right = i >= 2;

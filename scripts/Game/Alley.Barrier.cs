@@ -198,7 +198,7 @@ public partial class Alley
     /// The cat in the gap seen from the side: the view glides over there, and the heap is cut through just in front of
     /// the cat, all behind the cut staying as it is; back behind the cat once it is well out.
     /// </summary>
-    private void Section(float dt)
+    private void Section()
     {
         // Dimmed while one looks into it from the side.
         _gapGlow.LightEnergy = Mathf.Lerp(0.3f, 0.12f, _view.AsideShare);
@@ -238,7 +238,7 @@ public partial class Alley
 
     /// <summary>
     /// drive=drain: runs up the lane at the heap and through (x= from there across, gait=, turn=1 turns back inside,
-    /// hop=1 with Space all the way, led=<z> only forward held from there (far=1: from beyond it, back), stop=1 lies still inside a while, view=1 with the controls read against the camera
+    /// hop=1 with Space all the way, led=(z) only forward held from there (far=1: from beyond it, back), stop=1 lies still inside a while, view=1 with the controls read against the camera
     /// as when playing; with stop=1 key=d it goes on holding D).
     /// </summary>
     private void ThroughDrain()

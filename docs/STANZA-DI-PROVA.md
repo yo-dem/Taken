@@ -1,6 +1,6 @@
 # La stanza di prova
 
-Premendo **F5** in Godot parte la scena principale, `scenes/test_room.tscn`: il gattino in una stanza
+La scena `scenes/test_room.tscn` (aprila e premi **F6**; con **F5** parte il gioco, cioè il vicolo) è il gattino in una stanza
 grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è sempre
 `scenes/cat_viewer.tscn`: aprilo e premi **F6** (avvia la scena aperta).
 

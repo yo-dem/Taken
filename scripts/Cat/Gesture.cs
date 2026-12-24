@@ -102,7 +102,7 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
         return d0 * d1 <= 0f ? 0f : 2f * d0 * d1 / (d0 + d1);
     }
 
-    private const int LH = GestureKey.LeftHind, LF = GestureKey.LeftFront, RH = GestureKey.RightHind, RF = GestureKey.RightFront;
+    private const int LF = GestureKey.LeftFront, RH = GestureKey.RightHind, RF = GestureKey.RightFront;
 
     /// <summary>
     /// A long stretch: one front paw and then the other step forward and the chest sinks toward the floor, the rump
