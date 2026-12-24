@@ -5,9 +5,9 @@ using Taken.Tools;
 namespace Taken.Game;
 
 /// <summary>
-/// Between the box one can go into and the barrier: cartons left about the lane. Single ones the cat can jump onto, and
-/// stacks it cannot; they stand in three loose groups, open now at one side and now at the other, so that one winds
-/// (or climbs) through them, and comes round the last one upon the barrier and its gap.
+/// Cartons that have come down off the barrier's heap, on both sides of it: one alone the furthest off, more the nearer.
+/// Single ones the cat can jump onto, and stacks it cannot; the last stack stands before the gap and hides it until one
+/// is round it. Few, and none in a row.
 /// </summary>
 public partial class Alley
 {
@@ -41,22 +41,17 @@ public partial class Alley
             Firm(about, cartons.Length, new Vector3(x, (floor + y) / 2f, z), new Vector3(foot.X, y - floor, foot.Z), yaw + cartons[0].Yaw, climbed: false);
         }
 
-        // Side by side they all but touch: never a slot that the cat could squeeze into and not turn round in.
-        // The first: from the right wall, open on the left, by the pavement.
-        Stack(2.76f, 10.62f, 10f, (new(0.6f, 0.52f, 0.5f), 0f), (new(0.52f, 0.46f, 0.46f), -13f));
-        Low(2.17f, 10.46f, new(0.56f, 0.44f, 0.52f), -8f, label: true);
-        Stack(1.6f, 10.27f, 14f, (new(0.54f, 0.5f, 0.52f), 0f), (new(0.46f, 0.4f, 0.44f), 16f), (new(0.36f, 0.26f, 0.34f), -9f));
-        Low(0.34f, 10.78f, new(0.5f, 0.4f, 0.46f), 21f);
-        // The second: from the left wall, open on the right.
-        Stack(0.38f, 11.42f, -5f, (new(0.72f, 0.54f, 0.5f), 0f), (new(0.56f, 0.44f, 0.46f), 11f));
-        Stack(1.08f, 11.54f, 9f, (new(0.56f, 0.5f, 0.54f), 0f), (new(0.5f, 0.48f, 0.46f), -14f));
-        Low(1.65f, 11.66f, new(0.54f, 0.46f, 0.52f), -11f);
-        Low(2.74f, 11.78f, new(0.5f, 0.42f, 0.48f), 19f, label: true);
-        // The last: across from the right again, hiding the gap until one is round it.
-        Stack(2.74f, 12.74f, -6f, (new(0.62f, 0.5f, 0.5f), 0f), (new(0.5f, 0.42f, 0.44f), 12f));
-        Low(2.15f, 12.84f, new(0.54f, 0.45f, 0.5f), 8f);
-        Stack(1.57f, 12.98f, -10f, (new(0.56f, 0.52f, 0.52f), 0f), (new(0.5f, 0.44f, 0.46f), 15f));
-        Stack(0.34f, 12.72f, 17f, (new(0.5f, 0.46f, 0.48f), 0f), (new(0.42f, 0.42f, 0.42f), -12f));
+        // Either all but touching or well apart: never a slot that the cat could squeeze into and not turn round in.
+        Low(2.15f, 10.55f, new(0.56f, 0.44f, 0.52f), -14f, label: true);
+        Stack(2.72f, 11.6f, 8f, (new(0.6f, 0.52f, 0.5f), 0f), (new(0.52f, 0.46f, 0.46f), -13f));
+        Stack(0.4f, 12.05f, -5f, (new(0.66f, 0.54f, 0.5f), 0f), (new(0.54f, 0.44f, 0.46f), 11f));
+        Low(1.22f, 12.2f, new(0.54f, 0.46f, 0.52f), 17f);
+        // Before the gap.
+        Stack(1.86f, 13.02f, -9f, (new(0.58f, 0.52f, 0.52f), 0f), (new(0.5f, 0.44f, 0.46f), 15f));
+        Low(2.45f, 12.96f, new(0.52f, 0.42f, 0.48f), 6f);
+        // Beyond.
+        Stack(2.7f, 16.75f, 7f, (new(0.58f, 0.5f, 0.52f), 0f), (new(0.48f, 0.42f, 0.44f), -16f));
+        Low(2.2f, 17.3f, new(0.52f, 0.43f, 0.5f), -12f, label: true);
     }
 
     /// <summary>What is solid of the last cartons drawn: a box turned as they are; or a wall, never climbed. They can vanish.</summary>
@@ -129,8 +124,8 @@ public partial class Alley
     private void RoundCartons()
     {
         Vector2[] way = Shot.Args.ContainsKey("over")
-            ? [new(2.17f, 10.46f), new(2.1f, 11.05f), new(1.65f, 11.66f), new(1.95f, 12.25f), new(2.15f, 12.84f), new(1.95f, 13.5f), new(GapMid, 14.1f)]
-            : [new(1.02f, 9.9f), new(1f, 10.9f), new(2.1f, 11.05f), new(2.2f, 11.7f), new(2.1f, 12.25f), new(0.98f, 12.25f), new(0.98f, 13.3f), new(1.5f, 13.8f)];
+            ? [new(2.15f, 10.55f), new(1.9f, 11.4f), new(1.22f, 12.2f), new(1.7f, 12.5f), new(2.45f, 12.96f), new(2.3f, 13.6f), new(GapMid, 14.1f)]
+            : [new(1.5f, 10.3f), new(1.9f, 11.5f), new(1.72f, 12.35f), new(1.3f, 12.85f), new(1.35f, 13.6f)];
         int next = 0;
         _player.View = null;
         _player.Position = new Vector3(1.8f, 0.01f, 9f);

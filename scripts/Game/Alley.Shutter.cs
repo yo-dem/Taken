@@ -447,7 +447,7 @@ public partial class Alley
         if (Shot.Args.ContainsKey("cart")) _cart.Push(_cart.Line, 9f);
         // Now and then set down somewhere: before the heap, on it, on its top, on the tray, in the room.
         Vector3[] places = [new(1.6f, 0.01f, 1f), new(2.6f, 1.01f, 0.3f), new(2.7f, 1.51f, -0.25f), new(2f, 0.86f, 0f), new(2.6f, 0.51f, 1f), new(0.8f, 0.02f, -1.5f)];
-        if (among) places = [new(1f, 0.01f, 10.95f), new(2.17f, 0.46f, 10.46f), new(2.2f, 0.01f, 12.2f), new(1.65f, 0.48f, 11.66f), new(1f, 0.01f, 12.2f), new(2.15f, 0.47f, 12.84f), new(1.2f, 0.01f, 13.7f), new(2.74f, 0.44f, 11.78f)];
+        if (among) places = [new(1.4f, 0.01f, 11.2f), new(2.15f, 0.46f, 10.55f), new(2f, 0.01f, 12.3f), new(1.22f, 0.48f, 12.2f), new(1f, 0.01f, 12.9f), new(2.45f, 0.44f, 12.96f), new(1.5f, 0.01f, 16.3f), new(2.2f, 0.45f, 17.3f)];
         int place = 0;
         float until = 0f, said = 0f, moved = 0f;
         int ways = 0;
@@ -462,7 +462,7 @@ public partial class Alley
             {
                 until = t + random.RandfRange(0.5f, 1.8f);
                 way = Vector2.Up.Rotated(random.Randf() * Mathf.Tau);
-                if (((among ? at.Z is < 9f or > 15.7f : at.Z > 4f) || t > moved + 12f) && _player.Settled)
+                if (((among ? at.Z is < 9f or > 18.3f : at.Z > 4f) || t > moved + 12f) && _player.Settled)
                 {
                     do place = (place + 1) % places.Length; while (!among && ((place == 4 && _cart.At < 1f) || (place == 3 && _potDown)));
                     (_player.Position, spot, ways, moved) = (where.ToGlobal(places[place]), Vector3.Zero, 0, t);

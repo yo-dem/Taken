@@ -51,10 +51,14 @@ public partial class CatController
                 var off = Level(GlobalPosition - from);
                 float along = off.Dot(on);
                 var aside = off - on * along;
-                if (along is < -LedFrom or > -0.05f || aside.Length() > LedFrom || Mathf.Abs(GlobalPosition.Y - from.Y) > 0.09f || wanted.Normalized().Dot(on) < 0.6f) continue;
+                // (In already, by a turn that took it past the mouth: it goes down there, never through on its legs.)
+                bool within = along > 0f && along < Level(to - from).Length() - 0.05f && aside.Length() < 0.2f;
+                if (along < -LedFrom || along > 0f && !within || aside.Length() > LedFrom || Mathf.Abs(GlobalPosition.Y - from.Y) > 0.09f || wanted.Normalized().Dot(on) < 0.6f) continue;
+                // Lined up near enough: the less, the nearer it is (creeping in, it is drawn to the middle).
+                float near = within ? 0.12f : Mathf.Clamp(-along * 0.6f, 0.05f, 0.09f);
                 bool close = along > -0.55f && aside.Length() < 0.32f;
                 float turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(on.X, on.Z)));
-                if (Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing && along > -CrawlFrom && aside.Length() < 0.05f && turn < 0.35f)
+                if (Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing && along > -CrawlFrom && aside.Length() < near && turn < 0.35f)
                 {
                     (Crawling, CrawlWay, _through, _mouth, _crawlLong) = (crawlway, on, on, from, Level(to - from).Length());
                     (_crawlTo, _crawlHeld, _spin, _braking, _edgeBraking, _stuck) = (0, way, 0f, false, false, null);
@@ -63,7 +67,7 @@ public partial class CatController
                 }
                 // To the line, and along it: aimed at a point of it a little ahead, but not in before it is lined up.
                 // (Close by the wall it goes along it, hardly drawing back.)
-                float aim = aside.Length() < 0.05f ? along + 0.2f
+                float aim = aside.Length() < near ? along + 0.2f
                     : Mathf.Max(Mathf.Min(along + 0.35f, -0.16f - Mathf.Min(0.2f, aside.Length() * 0.4f)), along - aside.Length() * 0.35f);
                 wanted = (from + on * aim - GlobalPosition) with { Y = 0f };
                 wanted = wanted.Normalized();

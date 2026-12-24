@@ -210,7 +210,7 @@ public partial class Alley
             // Only forward held, from x= z=: it must find its own way in.
             float way = Shot.Args.ContainsKey("far") ? -1f : 1f;
             _player.Position = new Vector3(x, x < 0.8f ? 0.1f : 0.01f, Shot.Number("led", 13.7f));
-            _player.Rotation = new Vector3(0f, way > 0f ? 0f : Mathf.Pi, 0f);
+            _player.Rotation = new Vector3(0f, (way > 0f ? 0f : Mathf.Pi) + Mathf.DegToRad(Shot.Number("facing", 0f)), 0f); // facing=<degrees> askew
             // seen=<degrees>: with the view from that far round the cat (90: from its right), the key held that leads in from there.
             float seen = Mathf.DegToRad(Shot.Number("seen", 0f));
             var held = Vector2.Down.Rotated(-seen);
