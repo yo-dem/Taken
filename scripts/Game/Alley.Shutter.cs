@@ -207,7 +207,7 @@ public partial class Alley
         _cart = new Pushable { Name = "Cart", Position = new Vector3(X, 0f, From), Axis = Vector3.Forward, Most = From - Long / 2f - HeapFace }; // right up to it: a gap would be an edge
         // On its wheels it rolls on a while once let go of; and nearly at the heap, the last of the way by itself: never left a paw's breadth short.
         (_cart.Rolls, _cart.Drawn) = (0.14f, 0.15f);
-        _cart.Face = (Long / 2f, Wide / 2f, Wide / 2f, 0.1f, High);
+        _cart.Face = (Long / 2f, Wide / 2f);
         _cart.Clear = way =>
         {
             var cat = _player.GlobalPosition - _cart.GlobalPosition;
@@ -260,7 +260,7 @@ public partial class Alley
     private void Pot()
     {
         const float High = 0.2f, Edge = 2.29f;
-        _pot = new Pushable { Name = "Pot", Position = new Vector3(2.47f, 1.5f, EndWall + 0.22f), Axis = Vector3.Left, Most = 2.47f - Edge + 0.012f, Face = (0.09f, 0.073f, 0.094f, 0.006f, 0.19f), Round = true };
+        _pot = new Pushable { Name = "Pot", Position = new Vector3(2.47f, 1.5f, EndWall + 0.22f), Axis = Vector3.Left, Most = 2.47f - Edge + 0.012f, Face = (0.09f, 0.073f) };
         _end.AddChild(_pot);
         _pot.SetMeta(CatController.NoClimb, true);
         _pot.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.16f, High, 0.16f) }, Position = new Vector3(0f, High / 2f, 0f) });
@@ -440,18 +440,21 @@ public partial class Alley
     {
         var random = new RandomNumberGenerator { Seed = (ulong)Shot.Number("seed", 1f) };
         _player.View = null;
-        _player.Position = _end.ToGlobal(new Vector3(1.6f, 0f, 1f));
+        bool among = Shot.Args.ContainsKey("cartons"); // cartons=1: there instead
+        var where = among ? this : _end;
+        _player.Position = where.ToGlobal(new Vector3(1.6f, 0f, among ? 9.5f : 1f));
         if (Shot.Args.ContainsKey("pot")) _pot.Push(_pot.Line, 9f);
         if (Shot.Args.ContainsKey("cart")) _cart.Push(_cart.Line, 9f);
         // Now and then set down somewhere: before the heap, on it, on its top, on the tray, in the room.
         Vector3[] places = [new(1.6f, 0.01f, 1f), new(2.6f, 1.01f, 0.3f), new(2.7f, 1.51f, -0.25f), new(2f, 0.86f, 0f), new(2.6f, 0.51f, 1f), new(0.8f, 0.02f, -1.5f)];
+        if (among) places = [new(1f, 0.01f, 10.95f), new(2.17f, 0.46f, 10.46f), new(2.2f, 0.01f, 12.2f), new(1.65f, 0.48f, 11.66f), new(1f, 0.01f, 12.2f), new(2.15f, 0.47f, 12.84f), new(1.2f, 0.01f, 13.7f), new(2.74f, 0.44f, 11.78f)];
         int place = 0;
         float until = 0f, said = 0f, moved = 0f;
         int ways = 0;
         var (way, gait, spot) = (Vector2.Zero, 3, Vector3.Zero);
         _player.Driver = t =>
         {
-            var at = _end.ToLocal(_player.GlobalPosition);
+            var at = where.ToLocal(_player.GlobalPosition);
             if (at.DistanceTo(spot) > 0.3f) (spot, ways) = (at, 0);
             if (at.Y < -0.05f || at.Y > 2.5f || at.X < 0f || at.X > Width) GD.Print($"OUT {t:0.0}s at={at:0.00}");
             if (t > said) GD.Print($"AT {said = t + 5f:0} {at:0.00} sunk={_sunk:0.00} cart={_cart.At:0.00} pot={_potDown}");
@@ -459,10 +462,10 @@ public partial class Alley
             {
                 until = t + random.RandfRange(0.5f, 1.8f);
                 way = Vector2.Up.Rotated(random.Randf() * Mathf.Tau);
-                if ((at.Z > 4f || t > moved + 12f) && _player.Settled)
+                if (((among ? at.Z is < 9f or > 15.7f : at.Z > 4f) || t > moved + 12f) && _player.Settled)
                 {
-                    do place = (place + 1) % places.Length; while ((place == 4 && _cart.At < 1f) || (place == 3 && _potDown));
-                    (_player.Position, spot, ways, moved) = (_end.ToGlobal(places[place]), Vector3.Zero, 0, t);
+                    do place = (place + 1) % places.Length; while (!among && ((place == 4 && _cart.At < 1f) || (place == 3 && _potDown)));
+                    (_player.Position, spot, ways, moved) = (where.ToGlobal(places[place]), Vector3.Zero, 0, t);
                 }
                 gait = random.Randf() < 0.3f ? 2 : 3;
                 if (++ways > 9) GD.Print($"STUCK {t:0.0}s at={at:0.000} ways={ways}");

@@ -105,6 +105,13 @@ public partial class Alley
     {
         var last = GetChild(GetChildCount() - 1);
         var mesh = last as MeshInstance3D ?? (MeshInstance3D)last.GetChild(last.GetChildCount() - 1);
+        _den.Sides.Add((Vanishing(mesh), out_));
+        if (last is StaticBody3D body) _den.Bodies.Add(body);
+    }
+
+    /// <summary>Gives a piece of paper a look of its own that can go (its "gone", 0 to 1).</summary>
+    private ShaderMaterial Vanishing(MeshInstance3D mesh)
+    {
         var look = (ShaderMaterial)mesh.MaterialOverride.Duplicate();
         // The paper, with holes in it as it goes; a shader of its own, as holes cost a little everywhere.
         _vanishingPaper ??= new Shader
@@ -113,8 +120,7 @@ public partial class Alley
         };
         look.Shader = _vanishingPaper;
         mesh.MaterialOverride = look;
-        _den.Sides.Add((look, out_));
-        if (last is StaticBody3D body) _den.Bodies.Add(body);
+        return look;
     }
 
     private void OpenUp(float dt)

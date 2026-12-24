@@ -53,6 +53,7 @@ public partial class Alley : Node3D
         Lines();
         Mist();
         Drains();
+        Cartons();
         Barrier();
 
         // What the wet ground gives back: the lane seen once from its middle, kept.
@@ -73,11 +74,7 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
         AddChild(_player);
         _player.Crawlways.AddRange(_crawlways);
-        foreach (var thing in new[] { _cart, _pot })
-        {
-            thing.Cat = _player;
-            _player.Pushables.Add(thing);
-        }
+        _player.Pushables.AddRange([_cart, _pot]);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
         AddChild(_view);
         _view.Ignore(_player);
@@ -179,6 +176,7 @@ public partial class Alley : Node3D
         }
         if (drive == "puzzle") SolveShutter();
         if (drive == "drain") ThroughDrain();
+        if (drive == "cartons") RoundCartons();
         if (drive == "roll") RollCart();
         if (drive == "roam") Roam();
         if (drive == "bin")
@@ -247,6 +245,7 @@ public partial class Alley : Node3D
         Sway();
         Ripples();
         Glimmer();
+        SeePast((float)delta);
         OpenUp((float)delta);
         Section();
         // For checking: poslog=1 prints where the cat is, how high, how fast.
@@ -350,7 +349,8 @@ public partial class Alley : Node3D
             var cloth = _random.Randf() < 0.5f ? new Color(0.55f, 0.12f, 0.1f) : new Color(0.1f, 0.35f, 0.33f);
             Awning(side, front, mid, long_ - 0.8f, cloth);
             // Low, so it lights the lane and not the underside of the awning above it.
-            Night.Lamp(this, new Vector3(Out(0.3f), 0.5f, mid), glow, 1f, 1.8f);
+            // (Where the cartons stand close before it, a faint one: it would dazzle on them.)
+            Night.Lamp(this, new Vector3(Out(0.3f), 0.5f, mid), glow, mid is > 9.5f and < 13.4f ? 0.25f : 1f, 1.8f);
         }
         else if (pick < 0.75f)
         {

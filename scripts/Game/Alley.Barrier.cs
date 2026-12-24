@@ -25,36 +25,11 @@ public partial class Alley
         var random = new RandomNumberGenerator { Seed = 31 }; // its own, so the rest stays as it was
         var heap = new Node3D { Name = "Heap" };
         AddChild(heap);
-        Color[] cards = [new(0.62f, 0.47f, 0.34f), new(0.55f, 0.41f, 0.3f), new(0.68f, 0.54f, 0.4f), new(0.5f, 0.39f, 0.31f), new(0.6f, 0.52f, 0.44f)];
         int n = 0;
 
-        // A carton, by its middle: turned a little; a band of tape round it, on some a label, or flaps standing open.
-        void Carton(Vector3 at, Vector3 size, float yaw, float roll = 0f, int flaps = 0, bool label = false)
-        {
-            var carton = new Node3D { Position = at, RotationDegrees = new Vector3(0f, yaw, roll) };
-            heap.AddChild(carton);
-            var card = cards[n++ % cards.Length];
-            Part(carton, Vector3.Zero, size, card);
-            var tape = new Color(0.76f, 0.68f, 0.55f);
-            float off = random.RandfRange(-0.04f, 0.04f);
-            Part(carton, new Vector3(off, size.Y / 2f, 0f), new Vector3(0.05f, 0.003f, size.Z + 0.002f), tape);
-            foreach (float way in new[] { -1f, 1f })
-            {
-                float face = way * size.Z / 2f;
-                Part(carton, new Vector3(off, size.Y / 2f - 0.045f, face), new Vector3(0.05f, 0.09f, 0.003f), tape);
-                if (!label) continue;
-                Part(carton, new Vector3(-size.X * 0.22f, -size.Y * 0.1f, face), new Vector3(0.12f, 0.08f, 0.003f), new Color(0.8f, 0.78f, 0.72f));
-                foreach (float x in new[] { 0.24f, 0.31f }) // this way up
-                    Part(carton, new Vector3(size.X * x, 0f, face), new Vector3(0.012f, 0.07f, 0.003f), new Color(0.2f, 0.17f, 0.16f));
-            }
-            foreach (float way in new[] { -1f, 1f })
-            {
-                if (flaps == 0 || (flaps == 1 && way > 0f)) continue;
-                var hinge = new Node3D { Position = new Vector3(0f, size.Y / 2f, way * size.Z / 2f), RotationDegrees = new Vector3(way * random.RandfRange(18f, 50f), 0f, 0f) };
-                carton.AddChild(hinge);
-                Part(hinge, new Vector3(0f, 0.07f, 0f), new Vector3(size.X - 0.01f, 0.14f, 0.006f), card * 1.08f);
-            }
-        }
+        void Carton(Vector3 at, Vector3 size, float yaw, float roll = 0f, int flaps = 0, bool label = false) =>
+            this.Carton(heap, random, n++, at, size, yaw, roll, flaps, label);
+
         // By its corners across and up, and how far along: near the front or the back.
         void Set(float x0, float x1, float y0, float y1, float z0, float z1, float yaw, float roll = 0f, int flaps = 0, bool label = false) =>
             Carton(new Vector3((x0 + x1) / 2f, (y0 + y1) / 2f, (z0 + z1) / 2f), new Vector3(x1 - x0, y1 - y0, z1 - z0), yaw, roll, flaps, label);
@@ -135,22 +110,8 @@ public partial class Alley
         AddChild(roof);
         _crawlways.Add(new CatController.Crawlway(new Vector3(GapMid, 0f, HeapFrom), new Vector3(GapMid, 0f, HeapTo), Vector3.Back));
 
-        // What shows where to go, from either side: a gleam round the gap's edges, and a little light within.
-        // (Kept for passages: nothing else in the game gleams so.)
-        const float QuadWide = 0.8f, QuadHigh = 0.42f;
-        var middle = new Vector2((GapLeft + GapRight) / 2f, QuadHigh / 2f - 0.06f);
-        foreach (float z in new[] { HeapFrom - 0.024f, HeapTo + 0.024f })
-        {
-            _gleam.SetShaderParameter("a", new Vector2(GapLeft, 0.004f) - middle);
-            _gleam.SetShaderParameter("b", new Vector2(GapLeft, GapHigh) - middle);
-            _gleam.SetShaderParameter("c", new Vector2(GapRight, 0.004f) - middle);
-            AddChild(new MeshInstance3D
-            {
-                Mesh = new QuadMesh { Size = new Vector2(QuadWide, QuadHigh) }, MaterialOverride = _gleam,
-                Position = new Vector3(middle.X, middle.Y, z), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
-        }
-        Night.Lamp(this, new Vector3(GapMid - 0.03f, 0.06f, Mid), Warm, 0.3f, 0.9f);
+        // A faint light within, more to see by than to be seen.
+        Night.Lamp(this, new Vector3(GapMid - 0.03f, 0.06f, Mid), Warm, 0.08f, 0.9f);
         _gapGlow = (OmniLight3D)GetChild(GetChildCount() - 1);
 
         // The cut itself, shown only with the cat in there: plain dark, as the heap were solid, the cartons' walls
@@ -200,12 +161,10 @@ public partial class Alley
     /// </summary>
     private void Section()
     {
-        // Dimmed while one looks into it from the side.
-        _gapGlow.LightEnergy = Mathf.Lerp(0.3f, 0.12f, _view.AsideShare);
-        // Stronger as the cat comes near.
-        float away = new Vector2(_player.GlobalPosition.X - GapMid, Mathf.Max(0f, Mathf.Max(HeapFrom - _player.GlobalPosition.Z, _player.GlobalPosition.Z - HeapTo))).Length();
-        _gleam.SetShaderParameter("strength", Gleam * Mathf.Lerp(1f, 0.45f, Mathf.SmoothStep(1f, 5f, away)) * (1f - _view.AsideShare));
         var cat = _player.GlobalPosition;
+        // (Faint as the cat goes right by it, or it would burn its fur white.)
+        float by = Mathf.SmoothStep(0.1f, 0.45f, cat.DistanceTo(_gapGlow.GlobalPosition));
+        _gapGlow.LightEnergy = Mathf.Lerp(0.08f, 0.12f, _view.AsideShare) * Mathf.Lerp(0.12f, 1f, by);
         if (_player.Crawling is not null)
         {
             if (!_section) _view.AsideBy = cat.Z < (HeapFrom + HeapTo) / 2f ? Vector3.Forward : Vector3.Back;
@@ -232,9 +191,7 @@ public partial class Alley
 
     private float _cutAt = -9f;
     private Node3D _cutFace = null!;
-    private readonly ShaderMaterial _gleam = new() { Shader = GD.Load<Shader>("res://scenes/alley/gleam.gdshader") };
     private OmniLight3D _gapGlow = null!;
-    private static readonly float Gleam = Shot.Number("gleam", 1f); // gleam=<how strong>
 
     /// <summary>
     /// drive=drain: runs up the lane at the heap and through (x= from there across, gait=, turn=1 turns back inside,
@@ -247,12 +204,12 @@ public partial class Alley
         int gait = (int)Shot.Number("gait", 3f);
         bool view = Shot.Args.ContainsKey("view");
         if (!view) _player.View = null;
-        _player.Position = new Vector3(x, x < 0.8f ? 0.1f : 0.01f, 12.6f);
+        _player.Position = new Vector3(x, x < 0.8f ? 0.1f : 0.01f, 13.7f);
         if (Shot.Args.ContainsKey("led"))
         {
             // Only forward held, from x= z=: it must find its own way in.
             float way = Shot.Args.ContainsKey("far") ? -1f : 1f;
-            _player.Position = new Vector3(x, x < 0.8f ? 0.1f : 0.01f, Shot.Number("led", 13.6f));
+            _player.Position = new Vector3(x, x < 0.8f ? 0.1f : 0.01f, Shot.Number("led", 13.7f));
             _player.Rotation = new Vector3(0f, way > 0f ? 0f : Mathf.Pi, 0f);
             // seen=<degrees>: with the view from that far round the cat (90: from its right), the key held that leads in from there.
             float seen = Mathf.DegToRad(Shot.Number("seen", 0f));
@@ -283,7 +240,7 @@ public partial class Alley
             }
             bool hop = Shot.Args.ContainsKey("hop") && t % 0.5f < 0.02f;
             if (Shot.Args.ContainsKey("turn") && at.Z > HeapFrom + 0.4f) back = true;
-            if (back) return at.Z < 13.4f ? (Vector2.Zero, 0, false) : (Vector2.Up, gait, hop);
+            if (back) return at.Z < 13.8f ? (Vector2.Zero, 0, false) : (Vector2.Up, gait, hop);
             if (Shot.Args.ContainsKey("stop") && at.Z > HeapFrom + 0.4f && (lain += dt) < 2f) return (Vector2.Zero, 0, false);
             if (at.Z > 17f) return (Vector2.Zero, 0, false);
             if (view) return (_player.Crawling is not null && lain > 0f && Shot.Args.TryGetValue("key", out var key) && key == "d" ? Vector2.Right : Vector2.Down, gait, hop);

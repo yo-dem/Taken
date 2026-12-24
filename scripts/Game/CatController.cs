@@ -445,7 +445,7 @@ public partial class CatController : CharacterBody3D
         {
             if (thing.WayFor(thing.Line * (push.Dot(thing.Line) < 0f ? -1f : 1f)) is not { } way || push.Dot(way) < PushAlong) continue;
             var off = Level(GlobalPosition - thing.FaceFor(way));
-            float along = off.Dot(way), wide = Mathf.Min(thing.Face.Foot, thing.Face.Top);
+            float along = off.Dot(way), wide = thing.Face.Wide;
             var aside = off - way * along;
             if (along is < -PushFrom or > -0.05f || aside.Length() > wide + PushAside || Mathf.Abs(GlobalPosition.Y - thing.GlobalPosition.Y) > 0.09f) continue;
             if (_pushing) { wanted = way; return; }
