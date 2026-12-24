@@ -23,11 +23,16 @@ public partial class FollowCamera : Node3D
     /// </summary>
     public Transform3D? Aside;
 
+    /// <summary>The open side (level) to go round by, to a view aside that lies across the cat: out of the passage it goes into.</summary>
+    public Vector3 AsideBy = Vector3.Back;
+
     /// <summary>How far over to that view it is, 0 to 1.</summary>
     public float AsideShare => Mathf.SmoothStep(0f, 1f, _aside);
 
     private float _aside;
     private Transform3D _asideAt;
+    private Vector3 _ownLook, _ownOff; // the view gliding over from, or back to: where it looks, and its place from the pivot, unturned
+    private float _asideTurn; // how far round it is from the view behind the cat to the one aside, and which way
 
     // The opening glide: from this far off, this much higher and turned this much aside (seconds,
     // metres, degrees); turning the wheel or the view takes over at once.
@@ -154,10 +159,34 @@ public partial class FollowCamera : Node3D
         // Aside: over from behind the cat, or back, in an even glide; the arm goes on meanwhile where it would be.
         if (Aside is { } at) _asideAt = _aside <= 0f ? at : _asideAt.InterpolateWith(at, 1f - Mathf.Exp(-dt * 9f));
         bool was = _aside > 0f;
-        _aside = Mathf.MoveToward(_aside, Aside is null ? 0f : 1f, dt / AsideSeconds);
-        if (!was && _aside <= 0f) return;
+        if (!was && Aside is null) return;
         var own = GlobalTransform * new Transform3D(Basis.FromEuler(_camera.Rotation), Vector3.Back * _reach);
-        _camera.GlobalTransform = _aside <= 0f ? own : own.InterpolateWith(_asideAt, AsideShare);
+        // Round the cat, never straight across: from its other side the view would pass right over its back, looking away.
+        Basis Round(float yaw) => Basis.FromEuler(new Vector3(0f, yaw, 0f));
+        var pivot = GlobalPosition;
+        Vector3 look0 = own.Basis.GetEuler(), look1 = _asideAt.Basis.GetEuler(), off0 = Round(-look0.Y) * (own.Origin - pivot);
+        // Gliding over, it goes from where it was: whatever now comes behind the cat (the cartons it goes in under)
+        // must not make it jump; gliding back, it is soon where it would be again.
+        if (!was || _aside >= 1f) (_ownLook, _ownOff) = (look0, off0);
+        else if (Aside is null)
+        {
+            float soon = 1f - Mathf.Exp(-dt * 4f / Mathf.Max(_aside, 0.01f)); // all the way there as the glide ends
+            _ownLook += new Vector3(look0.X - _ownLook.X, Mathf.AngleDifference(_ownLook.Y, look0.Y), 0f) * soon;
+            _ownOff = _ownOff.Lerp(off0, soon);
+        }
+        float turn = Mathf.AngleDifference(_ownLook.Y, look1.Y);
+        if (!was || _aside >= 1f)
+        {
+            // The short way; from nearly opposite, by the open side.
+            var half = Basis.FromEuler(new Vector3(0f, _ownLook.Y + turn / 2f, 0f)) * Vector3.Back;
+            _asideTurn = Mathf.Abs(turn) > 2f && half.Dot(AsideBy) < 0f ? turn - Mathf.Sign(turn) * Mathf.Tau : turn;
+        }
+        else _asideTurn += Mathf.AngleDifference(_asideTurn, turn); // on the same way round
+        _aside = Mathf.MoveToward(_aside, Aside is null ? 0f : 1f, dt / (AsideSeconds + 0.2f * Mathf.Max(0f, Mathf.Abs(_asideTurn) - Mathf.Pi / 2f)));
+        float share = AsideShare;
+        var off = _ownOff.Lerp(Round(-look1.Y) * (_asideAt.Origin - pivot), share);
+        float at1 = _ownLook.Y + _asideTurn * share;
+        _camera.GlobalTransform = _aside <= 0f ? own : new Transform3D(Basis.FromEuler(new Vector3(Mathf.Lerp(_ownLook.X, look1.X, share), at1, 0f)), pivot + Round(at1) * off);
     }
 
     private const float AsideSeconds = 0.8f;

@@ -208,6 +208,7 @@ public partial class Alley
         var cat = _player.GlobalPosition;
         if (_player.Crawling is not null)
         {
+            if (!_section) _view.AsideBy = cat.Z < (HeapFrom + HeapTo) / 2f ? Vector3.Forward : Vector3.Back;
             _section = true;
             // Meanwhile the view it will go back to is turned the way the cat goes.
             if (_view.AsideShare >= 1f) (_view.Yaw, _view.Pitch) = (Mathf.Atan2(-_player.CrawlWay.X, -_player.CrawlWay.Z), Mathf.DegToRad(-14f));
@@ -253,8 +254,14 @@ public partial class Alley
             float way = Shot.Args.ContainsKey("far") ? -1f : 1f;
             _player.Position = new Vector3(x, x < 0.8f ? 0.1f : 0.01f, Shot.Number("led", 13.6f));
             _player.Rotation = new Vector3(0f, way > 0f ? 0f : Mathf.Pi, 0f);
-            if (view) _view.Yaw = way > 0f ? Mathf.Pi : 0f;
-            _player.Driver = t => t < 0.6f || (_player.GlobalPosition.Z - (HeapFrom + HeapTo) / 2f) * way > 1.4f ? (Vector2.Zero, 0, false) : (view ? Vector2.Down : new Vector2(0f, way), gait, false);
+            // seen=<degrees>: with the view from that far round the cat (90: from its right), the key held that leads in from there.
+            float seen = Mathf.DegToRad(Shot.Number("seen", 0f));
+            var held = Vector2.Down.Rotated(-seen);
+            if (view) _view.Yaw = (way > 0f ? Mathf.Pi : 0f) + seen;
+            if (view) _view.Intro = false;
+            _player.Driver = t => t < 0.6f || (_player.GlobalPosition.Z - (HeapFrom + HeapTo) / 2f) * way > 1.4f ? (Vector2.Zero, 0, false) : (view ? held : new Vector2(0f, way), gait, false);
+            if (Shot.Args.ContainsKey("camlog"))
+                RenderingServer.FramePostDraw += () => GD.Print($"CAM {_player.GlobalPosition:0.00} from={_view.Camera.GlobalPosition - _player.GlobalPosition:0.00} looks={-_view.Camera.GlobalBasis.Z:0.00} up={_view.Camera.GlobalBasis.Y.Y:0.00} share={_view.AsideShare:0.00} {(_player.Crawling is null ? "" : "IN")}");
             return;
         }
         bool back = false;
