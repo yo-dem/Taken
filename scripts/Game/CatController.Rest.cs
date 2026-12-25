@@ -9,6 +9,63 @@ namespace Taken.Game;
 /// </summary>
 public partial class CatController
 {
+    private (Vector3 At, float Yaw, float View)? _began; // where the level began
+    private (Vector3 At, float Yaw)? _slept;             // where it last slept, on a cushion
+    private float _fainted = -1f;                        // since its health ran out
+    private const float DarkFrom = 1.2f, DarkBy = 2.6f, WakesAt = 3.3f, LightBy = 4.5f;
+
+    /// <summary>
+    /// Its health gone: it curls up where it is, it grows dark, and it wakes on the last cushion it slept on, or where the
+    /// level began. False when there is nothing of the kind.
+    /// </summary>
+    private bool Faint(float dt)
+    {
+        _began ??= (GlobalPosition, Rotation.Y, (View as FollowCamera)?.Yaw ?? 0f);
+        if (_fainted < 0f)
+        {
+            if (Life.Health > 0f || Cat.Turning || _turned || !(Settled || Crawling is not null)) return false;
+            if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"FAINT {_time:0.00}s at={GlobalPosition:0.00}");
+            if (_batting) LetBe();
+            (_bed, _overTo, Crawling, _heldOut) = (null, null, null, null);
+            (_pushing, _backing, _leapAfter, _sitWanted, _sitHold, _runUp, _pushShare) = (false, false, false, false, false, 0f, 0f);
+            Cat.PushOn(0f, PaperCat.PushNear);
+            Cat.SlowTo(Gait.Still, 0.3f);
+            Idle.Sleep();
+            (_fainted, _rung, _spin, Cat.LookYaw, Cat.Alert) = (0f, 0, 0f, null, false);
+        }
+        float was = _fainted;
+        _fainted += dt;
+        if (_fainted < DarkBy && Cat.CurrentPose != CatPose.Curled && (Cat.Speed < 0.02f || _fainted > 0.6f)) Cat.Transition(CatPose.Curled, null, 1.2f);
+        Life.Dark = Mathf.SmoothStep(DarkFrom, DarkBy, _fainted) * (1f - Mathf.SmoothStep(WakesAt, LightBy, _fainted));
+        if (_fainted >= LightBy - 0.5f)
+        {
+            // Awake as soon as it is asked to go; the last of the dark goes by itself.
+            if (_fainted >= LightBy) (_fainted, Life.Dark) = (-1f, 0f);
+            return false;
+        }
+        if (was < DarkBy + 0.1f && _fainted >= DarkBy + 0.1f)
+        {
+            var (at, yaw) = _slept ?? (_began.Value.At, _began.Value.Yaw);
+            GlobalPosition = at + Vector3.Up * 0.003f;
+            Rotation = new Vector3(0f, yaw, 0f);
+            _stoodAt = null; // (no fall, that)
+            (_noticed, _drawnTo) = (null, null);
+            Life.Again();
+            if (View is FollowCamera view)
+            {
+                if (_slept is null) view.Yaw = _began.Value.View;
+                view.Follow();
+            }
+            if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"WAKES {_time:0.00}s at={GlobalPosition:0.00} cushion={_slept is not null}");
+        }
+        // Losing its last speed as it goes down, never over an edge.
+        var on = GlobalBasis.Z * Cat.Speed;
+        if (!Supported(GlobalPosition + on * dt, Rotation.Y)) on = Vector3.Zero;
+        Velocity = on with { Y = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt };
+        Slide();
+        return true;
+    }
+
     /// <summary>What it can sleep on: the middle of each one's top.</summary>
     public readonly System.Collections.Generic.List<Vector3> Cushions = [];
 
@@ -39,7 +96,11 @@ public partial class CatController
             _weak = Life.Weak;
             if (_rung == 3) _rung = -1;
         }
-        if (Idle.Asleep && Cat.CurrentPose == CatPose.Curled && CushionNear(0.13f) is not null) Life.Heal(Life.Most / RestFull * dt);
+        if (Idle.Asleep && Cat.CurrentPose == CatPose.Curled && CushionNear(0.13f) is not null && Life.Health > 0f)
+        {
+            Life.Heal(Life.Most / RestFull * dt);
+            _slept = (GlobalPosition, Rotation.Y);
+        }
     }
 
     /// <summary>The gait for what is asked: too hungry, it only trots.</summary>

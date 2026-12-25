@@ -54,10 +54,12 @@ Due barre in alto a destra: il cuore è la salute, il pesciolino il cibo. Le reg
 - Il cibo scende con la fatica: correre, saltare, spingere. Camminare, trottare e stare fermi non costano nulla. Prima si
   consuma una riserva che non si vede (la saturazione, che il latte ricarica), poi la barra.
 - Con il cibo quasi pieno (18 o più) la salute torna da sola, piano, consumando cibo. Con 6 o meno il gatto non corre
-  più, trotta. A zero la salute cala fino all'ultimo punto; per ora lì si ferma.
+  più, trotta. A zero cala la salute.
 - La salute scende anche cadendo da più di 60 cm: un punto ogni 10 cm in più.
 - E vicino alla ciotola: beve, fino a mezza barra di cibo. E vicino al cuscino: ci sale, si acciambella e dorme, e la
   salute torna tutta in un quarto di minuto; si sveglia appena lo si muove.
+- Finita la salute il gatto si accuccia, si fa buio e si risveglia sull'ultimo cuscino usato, o all'inizio del livello se
+  non ne ha ancora usati. Enigmi e disegni restano come erano.
 
 Nel gioco non compare mai nessuna scritta.
 

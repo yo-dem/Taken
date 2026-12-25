@@ -115,6 +115,15 @@ public partial class Alley
         _player.View = null;
         _player.Position = bed + new Vector3(Mathf.Sin(from), 0f, Mathf.Cos(from)) * Shot.Number("off", 0.45f);
         _player.Rotation = new Vector3(0f, from + Mathf.Pi + Mathf.DegToRad(Shot.Number("facing", 0f)), 0f);
+        if (Shot.Args.ContainsKey("across"))
+        {
+            // across=<cm aside of its middle>: over it instead, on and off again, and back.
+            var on = -new Vector3(Mathf.Sin(from), 0f, Mathf.Cos(from));
+            _player.Position += on.Cross(Vector3.Up) * Shot.Number("across", 0f) / 100f;
+            var way = new Vector2(-on.X, on.Z);
+            _player.Driver = t => t % 3f is > 1f and < 2.6f ? (way * (t % 6f < 3f ? 1f : -1f), (int)Shot.Number("gait", 3f), false) : (Vector2.Zero, 0, false);
+            return;
+        }
         bool pressed = false;
         _player.Driver = t =>
         {

@@ -78,6 +78,7 @@ public partial class CatController : CharacterBody3D
         float dt = (float)delta;
         _time += dt;
         Live(dt);
+        if (Faint(dt)) return;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
         if (Driver is null && Input.IsActionJustPressed(Controls.Sit)) Sit();
         if (Driver is null)
@@ -546,11 +547,11 @@ public partial class CatController : CharacterBody3D
         if (speed < 0.01f) return;
         var way = ahead / speed;
         var from = GlobalPosition + Vector3.Up * 0.012f;
-        var hit = Ray(from, from + way * (0.12f + speed * dt));
+        var hit = Ray(from, from + way * (0.12f + speed * dt), body: true);
         if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-way) < 0.25f) return; // going at it, or slanting on
         if (((Vector3)hit["normal"]).Y > 0.3f) return; // a slope: walked up as it is
         var over = (Vector3)hit["position"] + way * 0.03f;
-        var top = Ray(over + Vector3.Up * (SmallStep + 0.02f), new Vector3(over.X, GlobalPosition.Y, over.Z));
+        var top = Ray(over + Vector3.Up * (SmallStep + 0.02f), new Vector3(over.X, GlobalPosition.Y, over.Z), body: true);
         if (top.Count == 0) return;
         float rise = ((Vector3)top["position"]).Y - GlobalPosition.Y;
         if (rise > 0.004f && rise < SmallStep) GlobalPosition += Vector3.Up * (rise + 0.002f);
@@ -601,11 +602,12 @@ public partial class CatController : CharacterBody3D
     private static Vector3 Flat(Vector3 v) => new Vector3(v.X, 0f, v.Z).Normalized();
 
     /// <param name="solid">Only what is solid (not the unseen slopes), met from inside it too, with no normal.</param>
-    private Godot.Collections.Dictionary Ray(Vector3 from, Vector3 to, bool solid = false)
+    private Godot.Collections.Dictionary Ray(Vector3 from, Vector3 to, bool solid = false, bool body = false)
     {
         using var query = PhysicsRayQueryParameters3D.Create(from, to); // freed at once: many a frame
         query.Exclude = [GetRid()];
         if (solid) (query.HitFromInside, query.CollisionMask) = (true, uint.MaxValue ^ SlopeLayer);
+        if (body) query.CollisionMask = uint.MaxValue ^ PawLayer; // only what the body itself meets
         return GetWorld3D().DirectSpaceState.IntersectRay(query);
     }
 

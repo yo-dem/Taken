@@ -8,18 +8,18 @@ namespace Taken.Game;
 /// them, at the top right: cut out of paper as the drawings are, a heart and a little fish at their ends, no words.
 /// <para>What it does tires it (<see cref="Tire"/>): every four points of that cost one of saturation, a reserve that is
 /// not shown, and that gone, one of food. Well fed, its health comes back by itself, slowly, for food; with little food it
-/// cannot run; with none its health goes, down to the last point.</para>
+/// cannot run; with none its health goes. That gone, it faints and wakes elsewhere (CatController.Rest.cs).</para>
 /// </summary>
 public partial class Life : CanvasLayer
 {
     public const float Most = 20f;
 
     /// <summary>In points, 0 to 20; kept from one place to the next.</summary>
-    public static float Health { get; private set; } = 14f;
-    public static float Food { get; private set; } = 14f;
+    public static float Health { get; private set; } = Begins;
+    public static float Food { get; private set; } = Begins;
 
     /// <summary>The reserve that goes before the food does; never more than there is food.</summary>
-    public static float Saturation { get; private set; } = 5f;
+    public static float Saturation { get; private set; } = BeginsSaturation;
 
     private static float _tired, _beat; // toward the next point; toward the next one healed or starved
     private static bool _on;            // only where the bars are: in the test room nothing wears it down
@@ -31,7 +31,13 @@ public partial class Life : CanvasLayer
     // Down from higher than this (metres) it is hurt: a point for each so much more.
     private const float SafeFall = 0.6f, FallPoint = 0.1f;
 
-    private const float Least = 1f; // never dead of it, for now
+    private const float Begins = 14f, BeginsSaturation = 5f;
+
+    /// <summary>How dark it is, 0 to 1: it has fainted.</summary>
+    public static float Dark;
+
+    /// <summary>Come to again: as at the beginning.</summary>
+    public static void Again() => (Health, Food, Saturation, _tired, _beat) = (Begins, Mathf.Max(Food, Begins), Mathf.Max(Saturation, BeginsSaturation), 0f, 0f);
 
     /// <summary>Too hungry to run.</summary>
     public static bool Weak => Food <= RunFrom;
@@ -51,7 +57,7 @@ public partial class Life : CanvasLayer
     public static void Hurt(float by)
     {
         if (!_on || by <= 0f) return;
-        Health = Mathf.Max(Mathf.Min(Least, Health), Health - by);
+        Health = Mathf.Max(0f, Health - by);
         _tired += 0.1f;
         _shake = 1f;
         if (Shot.Args.ContainsKey("jumplog")) GD.Print($"HURT by={by:0.0} health={Health:0.0}");
@@ -64,6 +70,7 @@ public partial class Life : CanvasLayer
     private float _time;
     private readonly float[] _seen = new float[2], _glow = new float[2]; // the bars as shown, going after the truth; brighter as they fill
     private readonly Bar _bars = new();
+    private readonly ColorRect _dark = new() { Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
 
     public override void _Ready()
     {
@@ -78,6 +85,9 @@ public partial class Life : CanvasLayer
         _bars.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _bars.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(_bars);
+        Dark = 0f;
+        _dark.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_dark);
     }
 
     public override void _ExitTree() => _on = false;
@@ -89,7 +99,7 @@ public partial class Life : CanvasLayer
         for (; _tired >= Point; _tired -= Point)
             if (Saturation > 0f) Saturation = Mathf.Max(0f, Saturation - 1f);
             else Food = Mathf.Max(0f, Food - 1f);
-        bool heals = Food >= HealFrom && Health < Most, starves = Food <= 0f && Health > Least;
+        bool heals = Food >= HealFrom && Health < Most, starves = Food <= 0f && Health > 0f;
         _beat = heals || starves ? _beat + dt : 0f;
         if (_beat >= Every)
         {
@@ -107,6 +117,8 @@ public partial class Life : CanvasLayer
             _glow[i] = Mathf.MoveToward(_glow[i], filling ? 1f : 0f, dt / (filling ? 0.2f : 0.8f));
         }
         _bars.QueueRedraw();
+        _dark.Visible = Dark > 0f;
+        _dark.Color = new Color(0.02f, 0.015f, 0.03f, Dark);
     }
 
     private void Draw(Bar on)

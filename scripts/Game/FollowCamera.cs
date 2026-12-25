@@ -211,6 +211,13 @@ public partial class FollowCamera : Node3D
         _camera.GlobalTransform = _aside <= 0f ? own : new Transform3D(Basis.FromEuler(new Vector3(Mathf.Lerp(_ownLook.X, look1.X, share), at1, 0f)), pivot + Round(at1) * off);
     }
 
+    /// <summary>The cat is somewhere else all at once: the view with it, no gliding over there.</summary>
+    public void Follow()
+    {
+        GlobalPosition = Aim();
+        (_rise, _aside) = (0f, 0f);
+    }
+
     private const float AsideSeconds = 0.8f;
 
     /// <summary>Zoomed in, the view turns as much slower as it is nearer.</summary>

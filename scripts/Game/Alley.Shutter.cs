@@ -296,19 +296,7 @@ public partial class Alley
         Solid(new Vector3(1.56f, 0f, Back), new Vector3(Right - 1.56f, 0.46f, 0.69f)); // and the corner behind it
 
         var bed = new Vector3(1.98f, 0f, -1.75f); // along the side wall, clear of the drawings
-        void Cushion(float y, float high, float low, float top, Color colour) => room.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { BottomRadius = low, TopRadius = top, Height = high, RadialSegments = 11, Rings = 1 },
-            MaterialOverride = Plain(colour),
-            Position = bed + new Vector3(0f, y + high / 2f, 0f),
-        });
-        Cushion(0f, 0.022f, 0.2f, 0.22f, Rust);
-        Cushion(0.022f, 0.018f, 0.22f, 0.19f, Rust * 1.1f);
-        Cushion(0.036f, 0.006f, 0.15f, 0.15f, Sheet_);
-        var soft = new StaticBody3D { Position = bed + new Vector3(0f, Floor + 0.021f, 0f) };
-        soft.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.2f, Height = 0.042f } });
-        _end.AddChild(soft);
-        _cushions.Add(_end.ToGlobal(soft.Position + new Vector3(0f, 0.021f, 0f)));
+        Cushion(room, bed, 0.2f);
 
         var bowl = new Bowl { Name = "Bowl", Position = new Vector3(2.0f, 0f, -1.05f), Clay = Plain(new Color(0.45f, 0.62f, 0.72f)), Dark = Plain(new Color(0.2f, 0.27f, 0.32f)), White = Plain(new Color(0.96f, 0.95f, 0.9f)) };
         room.AddChild(bowl);
@@ -316,6 +304,41 @@ public partial class Alley
 
         Picture(room, new Vector3(0.56f, 0.6f, Back + 0.006f), Drawing.Together);
         Picture(room, new Vector3(1.22f, 0.62f, Back + 0.006f), Drawing.Leaving);
+    }
+
+    /// <summary>
+    /// A cushion to sleep on: a round step like the kerb, upright at its edge, flat on top, an unseen slope all round it
+    /// carrying the body up while each paw steps onto it.
+    /// </summary>
+    private void Cushion(Node3D into, Vector3 at, float radius)
+    {
+        const float High = 0.042f, Out = 0.11f;
+        const int Sides = 12;
+        void Round(float low, float top, float y, float high, Color colour) => into.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { BottomRadius = low, TopRadius = top, Height = high, RadialSegments = Sides, Rings = 1 },
+            MaterialOverride = Plain(colour),
+            Position = at + new Vector3(0f, y + high / 2f, 0f),
+        });
+        Round(radius + 0.004f, radius + 0.004f, 0f, 0.02f, Rust * 0.8f);
+        Round(radius, radius, 0.02f, High - 0.0215f, Rust * 1.1f);
+        Round(radius * 0.76f, radius * 0.76f, High - 0.004f, 0.004f, Sheet_);
+
+        void Body(float low, uint layer)
+        {
+            var points = new Vector3[2 * Sides];
+            for (int i = 0; i < Sides; i++)
+            {
+                var way = Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / Sides);
+                (points[2 * i], points[2 * i + 1]) = (way * low, way * radius + Vector3.Up * High);
+            }
+            var body = new StaticBody3D { Position = at, CollisionLayer = layer };
+            body.AddChild(new CollisionShape3D { Shape = new ConvexPolygonShape3D { Points = points } });
+            into.AddChild(body);
+        }
+        Body(radius, 1u);
+        Body(radius + Out, CatController.SlopeLayer);
+        _cushions.Add(into.ToGlobal(at + Vector3.Up * High));
     }
 
     private readonly System.Collections.Generic.List<Bowl> _bowls = [];
