@@ -20,7 +20,7 @@ public partial class Memory : CanvasLayer
     private static Drawing? _last;
 
     // How near the cat must come to the wall it hangs on, how far aside of it at most (metres), and for how long it must look.
-    private const float SeenFrom = 0.6f, SeenAside = 0.25f, Looking = 0.25f;
+    private const float SeenFrom = 1.2f, SeenAside = 0.28f, Looking = 0.25f;
     private const float FlyFor = 1.6f;
 
     private readonly Page _page = new();

@@ -281,7 +281,7 @@ public partial class Alley
         _roomLight = new OmniLight3D { Position = lamp - Vector3.Up * 0.1f, LightColor = new Color(1f, 0.66f, 0.36f), LightEnergy = 1.7f, OmniRange = 2.3f, OmniAttenuation = 1.1f };
         room.AddChild(_roomLight);
 
-        // Someone's chair, and under the lamp the cat's things: a cushion, worn hollow, and a bowl of milk.
+        // Someone's chair, and by the side wall the cat's things: a cushion, worn hollow, and a bowl of milk.
         Color seat = new(0.5f, 0.36f, 0.25f);
         var chair = new Node3D { Position = new Vector3(1.8f, 0f, -2.45f), RotationDegrees = new Vector3(0f, -28f, 0f) };
         room.AddChild(chair);
@@ -295,7 +295,7 @@ public partial class Alley
         Part(chair, new Vector3(0.02f, 0.63f, -0.15f), new Vector3(0.26f, 0.44f, 0.012f), Slate, new Vector3(-3f, 0f, 2f)); // a shawl left over its back
         Solid(new Vector3(1.56f, 0f, Back), new Vector3(Right - 1.56f, 0.46f, 0.69f)); // and the corner behind it
 
-        var bed = new Vector3(1.12f, 0f, -2.45f);
+        var bed = new Vector3(1.98f, 0f, -1.75f); // along the side wall, clear of the drawings
         void Cushion(float y, float high, float low, float top, Color colour) => room.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { BottomRadius = low, TopRadius = top, Height = high, RadialSegments = 11, Rings = 1 },
@@ -309,12 +309,12 @@ public partial class Alley
         soft.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.2f, Height = 0.042f } });
         _end.AddChild(soft);
 
-        var bowl = new Bowl { Name = "Bowl", Position = new Vector3(0.62f, 0f, -2.5f), Clay = Plain(new Color(0.45f, 0.62f, 0.72f)), Dark = Plain(new Color(0.2f, 0.27f, 0.32f)), White = Plain(new Color(0.96f, 0.95f, 0.9f)) };
+        var bowl = new Bowl { Name = "Bowl", Position = new Vector3(2.0f, 0f, -1.05f), Clay = Plain(new Color(0.45f, 0.62f, 0.72f)), Dark = Plain(new Color(0.2f, 0.27f, 0.32f)), White = Plain(new Color(0.96f, 0.95f, 0.9f)) };
         room.AddChild(bowl);
         _bowls.Add(bowl);
 
-        Picture(room, new Vector3(1.22f, 0.62f, Back + 0.006f), Drawing.Together);
-        Picture(room, new Vector3(0.56f, 0.6f, Back + 0.006f), Drawing.Leaving);
+        Picture(room, new Vector3(0.56f, 0.6f, Back + 0.006f), Drawing.Together);
+        Picture(room, new Vector3(1.22f, 0.62f, Back + 0.006f), Drawing.Leaving);
     }
 
     private readonly System.Collections.Generic.List<Bowl> _bowls = [];
