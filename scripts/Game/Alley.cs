@@ -177,6 +177,7 @@ public partial class Alley : Node3D
         if (drive == "puzzle") SolveShutter();
         if (drive == "drain") ThroughDrain();
         if (drive == "cartons") RoundCartons();
+        if (drive == "hop") HopCartons();
         if (drive == "roll") RollCart();
         if (drive == "roam") Roam();
         if (drive == "bin")

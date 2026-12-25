@@ -54,6 +54,13 @@ public partial class Alley
         var card = Plain(new Color(0.66f, 0.5f, 0.36f));
         var inner = Plain(new Color(0.56f, 0.42f, 0.31f));
         _dens.Add(_den = new Den(new Aabb(min, new Vector3(Deep, High, Wide))));
+        // (A hair larger than its sides, not to flicker with those that stay.)
+        var whole = new Vector3(Deep, High, Wide) + Vector3.One * 0.004f;
+        AddChild(_den.Edges = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = whole }, Position = _den.Room.GetCenter(), Visible = false,
+            MaterialOverride = Veil(whole, new Color(0.66f, 0.5f, 0.36f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
         Box(min, new Vector3(Deep, T, Wide), inner);
         Box(min + new Vector3(0f, High - T, 0f), new Vector3(Deep, T, Wide), card);
         Vanishes(Vector3.Up);
@@ -94,6 +101,7 @@ public partial class Alley
         public readonly List<(ShaderMaterial Look, Vector3 Out)> Sides = [];
         public readonly List<StaticBody3D> Bodies = [];
         public bool Open;
+        public MeshInstance3D? Edges; // drawn when a side is gone
     }
 
     private readonly List<Den> _dens = [];
@@ -105,12 +113,12 @@ public partial class Alley
     {
         var last = GetChild(GetChildCount() - 1);
         var mesh = last as MeshInstance3D ?? (MeshInstance3D)last.GetChild(last.GetChildCount() - 1);
-        _den.Sides.Add((Vanishing(mesh), out_));
+        _den.Sides.Add((Vanishing(mesh, edges: false), out_)); // its edges are drawn all at once, as one box
         if (last is StaticBody3D body) _den.Bodies.Add(body);
     }
 
     /// <summary>Gives a piece of paper a look of its own that can go (its "gone", 0 to 1).</summary>
-    private ShaderMaterial Vanishing(MeshInstance3D mesh)
+    private ShaderMaterial Vanishing(MeshInstance3D mesh, bool edges = true)
     {
         var look = (ShaderMaterial)mesh.MaterialOverride.Duplicate();
         // The paper, with holes in it as it goes; a shader of its own, as holes cost a little everywhere.
@@ -120,16 +128,18 @@ public partial class Alley
         };
         look.Shader = _vanishingPaper;
         mesh.MaterialOverride = look;
-        // Tape and labels go for good; of the card itself the edges stay.
+        // Tape, labels and flaps go for good; of the box itself the edges stay.
         var size = mesh.Mesh.GetAabb().Size;
-        if (size.X + size.Y + size.Z - size[(int)size.MinAxisIndex()] - size[(int)size.MaxAxisIndex()] > 0.1f)
-        {
-            var veil = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/veil.gdshader") };
-            veil.SetShaderParameter("extent", size / 2f);
-            veil.SetShaderParameter("colour", look.GetShaderParameter("colour"));
-            _veils[look] = veil;
-        }
+        if (edges && size[(int)size.MinAxisIndex()] > 0.1f) _veils[look] = Veil(size, look.GetShaderParameter("colour"));
         return look;
+    }
+
+    private static ShaderMaterial Veil(Vector3 size, Variant colour)
+    {
+        var veil = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/veil.gdshader") };
+        veil.SetShaderParameter("extent", size / 2f);
+        veil.SetShaderParameter("colour", colour);
+        return veil;
     }
 
     private readonly Dictionary<ShaderMaterial, ShaderMaterial> _veils = [];
@@ -158,13 +168,18 @@ public partial class Alley
                 den.Open = open;
                 foreach (var body in den.Bodies) _view.Ignore(body, open);
             }
+            float most = 0f;
             foreach (var (look, out_) in den.Sides)
             {
                 // Between them: the camera on one side of it and the cat on the other, or the camera all but in it.
                 float side = den.Room.GetCenter().Dot(out_) + Mathf.Abs(den.Room.Size.Dot(out_)) / 2f;
                 bool beyond = cat.Dot(out_) > side, hides = beyond ? eye.Dot(out_) < side + 0.06f : eye.Dot(out_) > side - 0.06f;
                 Gone(look, open && hides, dt);
+                most = Mathf.Max(most, (float)look.GetShaderParameter("gone").AsDouble());
             }
+            if (den.Edges is null) continue;
+            den.Edges.Visible = most > 0f;
+            ((ShaderMaterial)den.Edges.MaterialOverride).SetShaderParameter("gone", most);
         }
     }
 
