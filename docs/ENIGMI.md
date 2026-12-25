@@ -1,5 +1,13 @@
 # Gli enigmi
 
+## Lo scavo (all'inizio del vicolo)
+
+Il gatto parte in fondo al vicolo, all'asciutto. Davanti la strada è scavata da muro a muro: troppo larga per un salto
+solo, e troppo profonda per uscirne saltando. Si passa solo con tre salti e l'ultimo sulla strada: una cassa, una pila di
+mattoni, un'altra cassa. Al bordo il gatto si ferma da solo, Spazio lo fa saltare sul prossimo appoggio. Se cade non si fa
+male: una cassa bassa contro la parete da cui è venuto lo riporta su, a riprovare. È il primo posto in cui si impara a saltare
+da una cosa all'altra; due transenne con la lampada fanno luce.
+
 ## 0. Lo sbarramento (a metà vicolo)
 
 Un mucchio di scatoloni da muro a muro, troppo alto per saltarlo. Uno, scivolando, si è appoggiato a uno scatolone

@@ -5,7 +5,7 @@ using Taken.Tools;
 namespace Taken.Game;
 
 /// <summary>
-/// A lane in a city at night, low poly, lit as in <see cref="Night"/>: 3 m wide and 25 m long
+/// A lane in a city at night, low poly, lit as in <see cref="Night"/>: 3 m wide and 33 m long
 /// between buildings of plain boxes, a kerb along the left, a shutter shut for good behind the cat and, at the
 /// far end, a wall with the puzzle before it (Alley.Shutter.cs). The lights are still on but nobody is
 /// there: lit shop windows under awnings, a few lit windows up the walls, signs, bulbs strung across, a
@@ -43,6 +43,7 @@ public partial class Alley : Node3D
         Ground();
         Buildings();
         DeadEnd();
+        Beginning();
         LastHouses();
         FarEnd();
         Strings();
@@ -61,15 +62,16 @@ public partial class Alley : Node3D
         AddChild(new ReflectionProbe
         {
             Name = "Reflections",
-            Position = new Vector3(Width / 2f, 2f, End / 2f),
-            Size = new Vector3(Width + 2f, 8f, End + 4f),
+            Position = new Vector3(Width / 2f, 2f, (End - Before) / 2f),
+            OriginOffset = new Vector3(0f, 0f, Before / 2f), // seen from the old middle, over the road
+            Size = new Vector3(Width + 2f, 8f, End + Before + 4f),
             BoxProjection = true,
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
             Intensity = 0.5f,
             CullMask = 0xFFFFF & ~(1u << 18), // but not the steam
         });
 
-        _player = new CatController { Name = "Player", Position = new Vector3(1.8f, 0f, 2.5f) };
+        _player = new CatController { Name = "Player", Position = Shot.Args.ContainsKey("drive") ? new Vector3(1.8f, 0f, 2.5f) : Beginning_ };
         if (Shot.Args.TryGetValue("at", out var place) && place.Split(',') is [var px, var pz]) // at=x,z puts the cat there
             _player.Position = new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0.1f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture));
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
@@ -108,6 +110,7 @@ public partial class Alley : Node3D
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
         if (drive == "paw") PawPlant();
+        if (drive == "trench") CrossTrench();
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();
         if (drive == "fall")
@@ -288,7 +291,7 @@ public partial class Alley : Node3D
         _road = asphalt;
         // A yellow line painted along the lane, 40 cm off the kerb.
         asphalt.SetShaderParameter("stripe", new Vector4(1.25f, 0.05f, 0.6f, Length));
-        Box(new Vector3(-12f, -1f, -2f), new Vector3(Width + 24f, 1f, End + 5f), asphalt);
+        Road(asphalt);
         const float Kerb = 0.06f;
         var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
         slabs.SetShaderParameter("slab", 0.6f);
@@ -472,15 +475,15 @@ public partial class Alley : Node3D
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/mist.gdshader") };
         material.SetShaderParameter("noise", Night.Noise);
         material.SetShaderParameter("amount", amount);
-        material.SetShaderParameter("lane", new Vector4(0f, Width, -0.5f, End));
+        material.SetShaderParameter("lane", new Vector4(0f, Width, -0.5f - Before, End));
         material.SetShaderParameter("mouth", End + 2f);
         const float High = 1.4f;
         AddChild(new FogVolume
         {
             Name = "Mist",
             Shape = RenderingServer.FogVolumeShape.Box,
-            Size = new Vector3(Width + 5f, High, End + 0.5f),
-            Position = new Vector3(Width / 2f, High / 2f - 0.05f, (End - 0.5f) / 2f),
+            Size = new Vector3(Width + 5f, High, End + 0.5f + Before),
+            Position = new Vector3(Width / 2f, High / 2f - 0.05f, (End - 0.5f - Before) / 2f),
             Material = material,
         });
     }

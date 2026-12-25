@@ -101,7 +101,7 @@ public partial class CatController
         if (_overTo is not { } to) return;
         var way = Level(to - GlobalPosition).Normalized();
         _overFor += dt;
-        if (_overFor > 3.5f || !IsOnFloor() || (!still && wanted.Normalized().Dot(way) < 0f)) { if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTOVER {_time:0.00}s for={_overFor:0.00} floor={IsOnFloor()} at={GlobalPosition}"); _overTo = null; return; }
+        if (_overFor > 3.5f || Level(to - GlobalPosition).Length() > 2f || !IsOnFloor() || (!still && wanted.Normalized().Dot(way) < 0f)) { if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTOVER {_time:0.00}s for={_overFor:0.00} floor={IsOnFloor()} at={GlobalPosition}"); _overTo = null; return; }
         (wanted, rung, still) = (way, 3, false);
     }
 

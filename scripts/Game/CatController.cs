@@ -253,7 +253,7 @@ public partial class CatController : CharacterBody3D
         // A low step down (a terrace) needs no Space: down it goes, as it comes to it.
         bool lowDown = edge && Drop(edgeAt!.Value + 0.03f) is { } fall0 && fall0 >= -LowStep;
         if (edge && toward && (leap || lowDown) && Cat.Speed > 0.05f) _runOff = true;
-        if (!toward || still) _runOff = false;
+        if (!toward || still || !edge) _runOff = false; // (an edge only glimpsed past a corner: else Space would do nothing from then on)
         if (_runOff || (edge && toward && wanted.Normalized().Dot(facing) > 0.85f && rung != 2 && !reversing && !_pushing && CanDown(facing, Mathf.Max(0f, edgeAt!.Value - 0.19f))))
         {
             if (IsOnFloor() && Drop(0.25f) is not null)
