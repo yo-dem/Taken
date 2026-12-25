@@ -5,8 +5,8 @@ using Taken.Tools;
 namespace Taken.Game;
 
 /// <summary>
-/// What the kitten remembers: the drawings it has seen. One it comes to look at flies off the wall (a copy: the
-/// drawing stays there) into the corner of the screen; TAB or I opens them all, one after the other, the game
+/// What the kitten remembers: the drawings it has seen. One it comes right up to, and the player takes (Memory.Look.cs),
+/// flies off the wall (a copy: the drawing stays there) into the corner of the screen; TAB or I opens them all, one after the other, the game
 /// standing still meanwhile.
 /// </summary>
 public partial class Memory : CanvasLayer
@@ -20,8 +20,8 @@ public partial class Memory : CanvasLayer
     private static Drawing? _last;
 
     // How near the cat must come to the wall it hangs on, how far aside of it at most (metres), and for how long it must look.
-    private const float SeenFrom = 0.6f, SeenAside = 0.25f, Looking = 0.5f;
-    private const float FlyFor = 2.4f;
+    private const float SeenFrom = 0.6f, SeenAside = 0.25f, Looking = 0.25f;
+    private const float FlyFor = 1.6f;
 
     private readonly Page _page = new();
     private readonly CanvasGroup _whole = new(); // it fades as one, never a piece showing through another
@@ -42,6 +42,7 @@ public partial class Memory : CanvasLayer
         ProcessMode = ProcessModeEnum.Always; // it goes on while the game stands still
         _page.Draws = Draw;
         _page.MouseFilter = Control.MouseFilterEnum.Ignore;
+        ReadyLook();
         AddChild(_whole);
         _whole.AddChild(_page);
         // For checking: gallery=<n> has the first n in it already, and opens it.
@@ -55,6 +56,7 @@ public partial class Memory : CanvasLayer
     public override void _ExitTree()
     {
         if (_open) GetTree().Paused = false;
+        if (_looking is not null) Input.MouseMode = _mouseWas;
     }
 
     private static void Remember(Drawing drawing)
@@ -84,7 +86,11 @@ public partial class Memory : CanvasLayer
     public override void _Input(InputEvent e)
     {
         if (e.IsActionPressed(Controls.Memory)) Open(!_open);
-        else if (!_open) return;
+        else if (!_open)
+        {
+            if (LookInput(e)) GetViewport().SetInputAsHandled();
+            return;
+        }
         else if (e is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape }) Open(false);
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } || Way(Controls.Right, Controls.StickRight)) Turn(1);
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } || Way(Controls.Left, Controls.StickLeft)) Turn(-1);
@@ -103,10 +109,11 @@ public partial class Memory : CanvasLayer
         if (!_open)
         {
             Watch(dt);
+            StepLook(dt);
             if (_flying is not null && (_flown += dt / FlyFor) >= 1f) (_flying, _corner) = (null, 5f);
             _corner = Mathf.Max(0f, _corner - dt);
         }
-        _page.Visible = _shown > 0f || _flying is not null || _corner > 0f;
+        _page.Visible = _shown > 0f || _flying is not null || _corner > 0f || _look > 0f;
         _page.Size = GetViewport().GetVisibleRect().Size; // (in a group it has no anchors to go by)
         _whole.Visible = _page.Visible;
         _whole.SelfModulate = Colors.White with { A = _shown > 0f ? Mathf.SmoothStep(0f, 1f, _shown) : 1f };
@@ -135,7 +142,15 @@ public partial class Memory : CanvasLayer
     /// <summary>The cat before a drawing, near enough, nothing between, and the drawing on the screen: it is seen.</summary>
     private void Watch(float dt)
     {
-        if (_flying is not null) return; // one at a time
+        if (_flying is not null || _tap >= 0f) return; // one at a time
+        if (_looking is { } it)
+        {
+            // Still before it, more or less; else it is let be.
+            Vector3 to = Player.GlobalPosition - it.On.GlobalPosition, out1 = it.On.GlobalBasis.Z;
+            if (to.Dot(out1) > SeenFrom + 0.12f || Mathf.Abs(to.Dot(it.On.GlobalBasis.X.Normalized())) > SeenAside + 0.08f || Player.GlobalBasis.Z.Dot(out1) > -0.3f) Look(null);
+            return;
+        }
+        if (_look > 0f) return; // the view on its way back
         foreach (var (drawing, on) in Hung)
         {
             if (Seen.Contains(drawing)) continue;
@@ -149,11 +164,8 @@ public partial class Memory : CanvasLayer
             _looked[drawing] = now;
             if (sees && was == 0f) Player.Behold(at);
             if (now < Looking) continue;
-            Remember(drawing);
-            (_flying, _flown) = (drawing, 0f);
-            _from = camera.UnprojectPosition(at);
-            _fromScale = _from.DistanceTo(camera.UnprojectPosition(at + Vector3.Up * 0.1f)) / 0.1f;
-            if (Shot.Args.ContainsKey("jumplog")) GD.Print($"SEEN {drawing.Id} cat={Player.GlobalPosition:0.00}");
+            _looked[drawing] = 0f;
+            Look((drawing, on));
             return;
         }
     }
@@ -177,13 +189,17 @@ public partial class Memory : CanvasLayer
         if (_corner > 0f && _shown <= 0f) Corner(on, corner, unit, Mathf.Min(1f, Mathf.Min(_corner, 5f - _corner + 0.4f) / 0.4f));
         if (_flying is { } flying)
         {
-            // Off the wall to the middle of the screen, a moment there to look at it, then small into the corner.
-            float t = _flown, rise = Mathf.SmoothStep(0f, 0.28f, t), go = Mathf.SmoothStep(0.68f, 1f, t);
+            // Off the wall toward one, then small into the corner.
+            float t = _flown, rise = Mathf.SmoothStep(0f, 0.25f, t), go = Mathf.SmoothStep(0.35f, 1f, t);
             float large = 0.62f * size.Y / Drawing.Size.Y, scale = Mathf.Lerp(Mathf.Lerp(_fromScale, large, rise), 34f * unit / Drawing.Size.X, go);
             var at = _from.Lerp(size / 2f, rise).Lerp(corner, go) + Vector2.Up * 40f * unit * Mathf.Sin(Mathf.Pi * go);
             Sheet(on, flying, at, scale, flying.Tilt * (1f - rise) + 10f * Mathf.Sin(Mathf.Pi * go), 0f);
         }
-        if (_shown <= 0f) return;
+        if (_shown <= 0f)
+        {
+            DrawPaw(on, unit); // over the drawing it takes
+            return;
+        }
 
         float open = Mathf.SmoothStep(0f, 1f, _shown); // (how far it has come up into its place; the fading is the whole's)
         on.DrawRect(new Rect2(Vector2.Zero, size), Night_ with { A = 0.9f });

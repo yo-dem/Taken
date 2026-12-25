@@ -29,9 +29,13 @@ public partial class CatController
     private int _hits;
     private float _drinkFor;
 
+    /// <summary>Before a drawing the player looks at closely: the paw key is for taking it.</summary>
+    public bool Beholding;
+
     /// <summary>The paw key pressed.</summary>
     public void Paw()
     {
+        if (Beholding) return;
         if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null || _backing || _pushing || !IsOnFloor()) return;
         if (_batting) { _batAgain = true; return; }
         (_plant, _bowl) = (null, null);

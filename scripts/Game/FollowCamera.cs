@@ -27,7 +27,14 @@ public partial class FollowCamera : Node3D
     public Vector3 AsideBy = Vector3.Back;
 
     /// <summary>How far over to that view it is, 0 to 1.</summary>
-    public float AsideShare => Mathf.SmoothStep(0f, 1f, _aside);
+    public float AsideShare => _studied ? 0f : Share;
+
+    /// <summary>The same, close up to something the player looks at (a drawing): it goes before the other.</summary>
+    public Transform3D? Study;
+
+    private Transform3D? Other => Study ?? Aside;
+    private bool _studied; // the view it glides to, or back from, is that one
+    private float Share => Mathf.SmoothStep(0f, 1f, _aside);
 
     // Zoomed in, while the right button is held: from this many times, the wheel then nearer or further; the next time
     // it begins afresh. The view rises a little then, so that the cat is not in the way of what is looked at.
@@ -148,7 +155,7 @@ public partial class FollowCamera : Node3D
                 Distance = Mathf.Min(3f, Distance / 0.9f);
                 break;
             case InputEventMouseMotion m when Input.MouseMode == Input.MouseModeEnum.Captured:
-                if (Aside is not null) break;
+                if (Other is not null) break;
                 Yaw -= m.Relative.X * 0.004f * Finer;
                 Pitch -= m.Relative.Y * 0.003f * Finer;
                 break;
@@ -160,7 +167,7 @@ public partial class FollowCamera : Node3D
         float dt = (float)delta;
         _dt = dt;
         var look = Input.GetVector(Controls.LookLeft, Controls.LookRight, Controls.LookUp, Controls.LookDown);
-        if (Aside is not null) look = Vector2.Zero;
+        if (Other is not null) look = Vector2.Zero;
         Zoom(dt);
         Yaw -= look.X * 2.5f * dt * Finer;
         Pitch -= look.Y * 1.8f * dt * Finer;
@@ -170,9 +177,11 @@ public partial class FollowCamera : Node3D
         if (_intro < 0f && IsInsideTree()) Rise(dt, Mathf.Min(Pitch, 0f), Yaw, Distance * Closer());
         Place();
         // Aside: over from behind the cat, or back, in an even glide; the arm goes on meanwhile where it would be.
-        if (Aside is { } at) _asideAt = _aside <= 0f ? at : _asideAt.InterpolateWith(at, 1f - Mathf.Exp(-dt * 9f));
+        if (Other is { } at) _asideAt = _aside <= 0f ? at : _asideAt.InterpolateWith(at, 1f - Mathf.Exp(-dt * 9f));
         bool was = _aside > 0f;
-        if (!was && Aside is null) return;
+        if (Study is not null) _studied = true;
+        else if (!was || Aside is not null) _studied = false;
+        if (!was && Other is null) return;
         var own = GlobalTransform * new Transform3D(Basis.FromEuler(_camera.Rotation), Vector3.Back * _reach);
         // Round the cat, never straight across: from its other side the view would pass right over its back, looking away.
         Basis Round(float yaw) => Basis.FromEuler(new Vector3(0f, yaw, 0f));
@@ -181,7 +190,7 @@ public partial class FollowCamera : Node3D
         // Gliding over, it goes from where it was: whatever now comes behind the cat (the cartons it goes in under)
         // must not make it jump; gliding back, it is soon where it would be again.
         if (!was || _aside >= 1f) (_ownLook, _ownOff) = (look0, off0);
-        else if (Aside is null)
+        else if (Other is null)
         {
             float soon = 1f - Mathf.Exp(-dt * 4f / Mathf.Max(_aside, 0.01f)); // all the way there as the glide ends
             _ownLook += new Vector3(look0.X - _ownLook.X, Mathf.AngleDifference(_ownLook.Y, look0.Y), 0f) * soon;
@@ -195,8 +204,8 @@ public partial class FollowCamera : Node3D
             _asideTurn = Mathf.Abs(turn) > 2f && half.Dot(AsideBy) < 0f ? turn - Mathf.Sign(turn) * Mathf.Tau : turn;
         }
         else _asideTurn += Mathf.AngleDifference(_asideTurn, turn); // on the same way round
-        _aside = Mathf.MoveToward(_aside, Aside is null ? 0f : 1f, dt / (AsideSeconds + 0.2f * Mathf.Max(0f, Mathf.Abs(_asideTurn) - Mathf.Pi / 2f)));
-        float share = AsideShare;
+        _aside = Mathf.MoveToward(_aside, Other is null ? 0f : 1f, dt / (AsideSeconds + 0.2f * Mathf.Max(0f, Mathf.Abs(_asideTurn) - Mathf.Pi / 2f)));
+        float share = Share;
         var off = _ownOff.Lerp(Round(-look1.Y) * (_asideAt.Origin - pivot), share);
         float at1 = _ownLook.Y + _asideTurn * share;
         _camera.GlobalTransform = _aside <= 0f ? own : new Transform3D(Basis.FromEuler(new Vector3(Mathf.Lerp(_ownLook.X, look1.X, share), at1, 0f)), pivot + Round(at1) * off);
