@@ -21,6 +21,7 @@ public partial class CatController
     public void Low()
     {
         if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null || _backing || _bed is not null || _batting) return;
+        EndFond();
         Idle.Wake(); // a gesture under way stops
         _low = !_low;
         if (_low && Cat.CurrentPose != CatPose.Standing) Cat.Transition(CatPose.Standing, Gait.Cower, 0.6f);

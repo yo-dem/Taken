@@ -42,6 +42,9 @@ public partial class CatController : CharacterBody3D
 
     private int _rung; // the gait last asked for: 0 still, 1 walk, 2 trot, 3 run
     private float _time, _spin;
+
+    /// <summary>The time its <see cref="Driver"/> is told.</summary>
+    public float Clock => _time;
     private const float Gravity = 9.8f;
 
     public override void _Ready()
@@ -88,7 +91,9 @@ public partial class CatController : CharacterBody3D
         {
             Live(dt);
             if (Faint(dt)) return;
+            if (_leaving is { } left && left.Left(dt)) _leaving = null;
         }
+        if (_isHeld) return;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
         if (Driver is null && Input.IsActionJustPressed(Controls.Low)) Low();
         if (Driver is null)
@@ -147,6 +152,7 @@ public partial class CatController : CharacterBody3D
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         wanted = HeldOut(way, wanted, viewYaw);
         wanted = HeldPushing(way, wanted);
+        if (_cuddle is not null && BeingFond(dt, way, wanted, leap)) return;
         if (_batting && Bat(dt, wanted, leap)) return;
         if (_bed is { } bed && GoToBed(bed, dt, wanted, leap)) return;
         if ((_rising -= dt) > 0f) (wanted, rung, leap) = (Vector3.Zero, 0, false); // backed out of a passage: up on its legs first

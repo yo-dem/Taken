@@ -26,6 +26,7 @@ public partial class CatController
             if (Life.Health > 0f || Cat.Turning || _turned || !(Settled || Crawling is not null)) return false;
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"FAINT {_time:0.00}s at={GlobalPosition:0.00}");
             if (_batting) LetBe();
+            EndFond();
             (_bed, _overTo, Crawling, _heldOut, _pushHeld) = (null, null, null, null, null);
             (_pushing, _backing, _leapAfter, _low, _runUp, _pushShare) = (false, false, false, false, 0f, 0f);
             Cat.PushOn(0f, PaperCat.PushNear);

@@ -28,7 +28,47 @@ public partial class ShyCat : StaticBody3D
     private float _time, _shiver;
     private bool _afraid;
 
-    private bool Tame => _trust >= Trusts;
+    /// <summary>Used to the kitten.</summary>
+    public bool Tame => _trust >= Trusts;
+
+    /// <summary>The kitten has shut its eyes at it, slowly: that much more used to it.</summary>
+    public void Reassure()
+    {
+        bool was = Tame;
+        _trust = Mathf.Min(Trusts, _trust + 3.5f);
+        Say(Tame && !was ? "used to it" : "reassured");
+    }
+
+    private bool _held;
+    private Walker? _home; // on its way back to its place
+
+    /// <summary>Taken up with the kitten: whoever holds it moves it. Left again, it goes back to its place.</summary>
+    public bool Held
+    {
+        set
+        {
+            _idle.Wake();
+            _held = value;
+            if (value) CollisionLayer = 0;
+            _home = value ? null : new Walker(this, Cat);
+        }
+    }
+
+    private void GoHome(float dt, Vector3 to)
+    {
+        var way = Outside - Inside;
+        float yaw = Mathf.Atan2(way.X, way.Z);
+        // The kitten in its way: it waits.
+        var on = (Outside - GlobalPosition) with { Y = 0f };
+        if (on.Length() > 0.03f && to.Length() < 0.24f && to.Normalized().Dot(on.Normalized()) > 0.3f) { _home!.Legs(0); return; }
+        Walker.Carry(this, _home!.Go(Outside, yaw, dt) * dt, Watched.GetRid());
+        (Cat.LookYaw, Cat.LookPitch) = (GlobalRotation.Y, 0f);
+        if (!_home.Stands) return;
+        _home = null;
+        (Position, Rotation) = (Outside, new Vector3(0f, yaw, 0f));
+        Cat.Transition(CatPose.Sitting, null, 0.8f);
+        Say("home");
+    }
 
     public override void _Ready()
     {
@@ -38,6 +78,7 @@ public partial class ShyCat : StaticBody3D
         _long = way.Length();
         Position = Outside;
         Rotation = new Vector3(0f, Mathf.Atan2(way.X, way.Z), 0f);
+        if (Taken.Tools.Shot.Args.ContainsKey("tame")) _trust = Trusts;
         AddChild(Cat);
         Cat.LooksSitting = true;
         Cat.Transition(CatPose.Sitting);
@@ -58,6 +99,9 @@ public partial class ShyCat : StaticBody3D
         _time += dt;
         var to = Watched.GlobalPosition - GlobalPosition;
         float far = to.Length();
+        if (_held) return;
+        if (far > 0.28f) CollisionLayer = 1;
+        if (_home is not null) { GoHome(dt, to); return; }
         if (!Tame && _in > 0.6f * _long && far < Stays && Watched.Cat.Speed < Quiet)
         {
             _trust += dt;

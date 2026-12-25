@@ -32,6 +32,19 @@ public partial class Alley
         _friend.Driver = ComeAlong;
         foreach (var body in new CollisionObject3D[] { (CollisionObject3D)_boxCat, _friend }) _view.Ignore(body);
 
+        // Fond of the kitten, both of them (the frightened one once it is used to it).
+        var timid = (ShyCat)_boxCat;
+        _player.Companions.Add(new Companion { Body = timid, Cat = shy, Willing = () => timid.Tame, Reassured = timid.Reassure, Held = held => timid.Held = held });
+        _player.Companions.Add(new Companion
+        {
+            Body = _friend, Cat = friend, Held = held =>
+            {
+                _friend.Held = held;
+                if (held) _friend.CollisionLayer = 0;
+                else if (_friendDoes == 4) (_friendDoes, _friendSince, _friend.Idle.Washes) = (3, _friend.Clock, false); // back to its place
+            },
+        });
+
         PaperCat Coated(Color coat, Color patches, float cover, float seed, float eyes)
         {
             var cat = new PaperCat { Name = "Cat", Like = _player.Cat };
@@ -205,12 +218,53 @@ public partial class Alley
             ? [(new(1.45f, 0f, 9.1f), 9f), (new(2.5f, 0f, 7f), 19f), (new(1.4f, 0f, 9.1f), 42f), (new(2.5f, 0f, 7f), 46f), (new(1.3f, 0f, 9.4f), 60f)]
             : rest <= 0f ? [(new(1.6f, 0f, -1.9f), 99f), (new(1.9f, 0f, 1.9f), 99f)]
             : [(new(8.5f, 0f, -1.9f), 5f + rest), (new(1.5f, 0f, -1.6f), 13f + 2f * rest), (new(1.9f, 0f, 1.9f), 99f)];
+        float fondAt = Shot.Number("fondat", 999f); // fondat=(s): E then, and on again nine seconds after
         _player.Driver = t =>
         {
+            if (t >= fondAt) { fondAt = 999f; _player.Paw(); GD.Print($"FONDAT {t:0.0}s {_player.Cuddling}"); }
+            if (_player.Cuddling && t < Shot.Number("fondat", 999f) + 16f) return (Vector2.Zero, 0, false);
             int leg = 0;
             while (leg < way.Length - 1 && (t > way[leg].Until || (rest <= 0f && _player.GlobalPosition.DistanceTo(way[leg].To) < 0.7f))) leg++;
             var to = (way[leg].To - _player.GlobalPosition) with { Y = 0f };
             return t < 0.5f || to.Length() < 0.12f ? (Vector2.Zero, 0, false) : (new Vector2(-to.X, to.Z).Normalized(), to.Length() < 0.6f ? 2 : (int)Shot.Number("gait", 3f), false);
+        };
+    }
+
+    /// <summary>
+    /// drive=fond: E near another cat: the one that washes at the corner, or with=shy the one by the box (tame=1 used to the
+    /// kitten already), the kitten off= metres from it, round from= degrees (0 before it), turned facing= from it; away=(s)
+    /// runs off then (again and again, once every so long, with round=1: from all round it).
+    /// </summary>
+    private void BeFond()
+    {
+        bool shy = Shot.Args.TryGetValue("with", out var with) && with == "shy";
+        _player.View = null;
+        if (!shy)
+        {
+            _friend.Position = WashAt with { Y = 0.07f };
+            _friend.Rotation = new Vector3(0f, Mathf.Pi / 4f, 0f);
+            (_friendDoes, _friend.Idle.Washes) = (4, true);
+        }
+        Node3D other = shy ? _boxCat : _friend;
+        float off = Shot.Number("off", 0.45f), away = Shot.Number("away", 99f), said = 0f, began = 0f;
+        bool pressed = false;
+        int n = 0;
+        void Place(float from)
+        {
+            var side = other.GlobalRotation.Y + Mathf.DegToRad(from);
+            var at = other.GlobalPosition + new Vector3(Mathf.Sin(side), 0f, Mathf.Cos(side)) * off;
+            at.Y = Walker.Floor(this, at, _player.GetRid(), default) ?? at.Y;
+            (_player.Position, _player.Rotation) = (at + Vector3.Up * 0.005f, new Vector3(0f, side + Mathf.Pi + Mathf.DegToRad(Shot.Number("facing", 0f)), 0f));
+        }
+        bool set = false;
+        _player.Driver = t =>
+        {
+            if (!set) { set = true; Place(Shot.Number("from", 0f)); }
+            if (t - began > 1f && !pressed) { pressed = true; _player.Paw(); if (!_player.Cuddling) GD.Print($"NOFOND {t:0.0}s n={n} at={_player.GlobalPosition:0.00}"); }
+            if (t > said && Shot.Args.ContainsKey("fondlog")) { said = t + 0.5f; GD.Print($"AT {t:0.0}s cat={_player.GlobalPosition:0.000} other={other.GlobalPosition:0.000} fond={_player.Cuddling}"); }
+            if (Shot.Args.ContainsKey("round") && t - began > away + 9f) (began, pressed) = (t, false);
+            if (began == t && t > 1f) Place(++n * 50f);
+            return t - began > away && t - began < away + 1.5f ? (Vector2.Down, 2, false) : (Vector2.Zero, 0, false);
         };
     }
 }

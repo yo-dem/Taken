@@ -6,6 +6,7 @@ namespace Taken.Game;
 /// <summary>
 /// The paw key: near a potted plant the cat goes up to it, squarely, and bats at it with a front paw, a few
 /// quick taps that send it along; held, or pressed again, it goes on after it. With nothing near it bats at the air.
+/// Near another cat they are fond of each other (<see cref="Cuddle"/>).
 /// Near a bowl with milk in it, it goes up to that instead and drinks. Steered away, or Space, and it lets it be.
 /// </summary>
 public partial class CatController
@@ -37,6 +38,7 @@ public partial class CatController
     {
         if (Beholding) return;
         if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null || _backing || _pushing || !IsOnFloor()) return;
+        if (_cuddle is not null) { _cuddle.Again(); return; }
         if (_batting) { _batAgain = true; return; }
         if (_bed is not null || Idle.Asleep && CushionNear(0.13f) is not null) return;
         (_plant, _bowl) = (null, null);
@@ -64,6 +66,12 @@ public partial class CatController
             if (far > BatFrom || (turn > 2f && far > 0.35f) || (Mathf.Abs(cushion.Y - GlobalPosition.Y) > SmallStep && !CanGetUp(cushion))) continue;
             // (It is wide: from its edge, not its middle.)
             if (Mathf.Max(0f, far - 0.15f) + 0.15f * turn < best) (best, _plant, _bowl, _bed, _bedFor) = (Mathf.Max(0f, far - 0.15f) + 0.15f * turn, null, null, cushion, 0f);
+        }
+        // Another cat, before anything else as near.
+        if (CompanionNear() is { Who: { } friend } near && near.Far < best && BeFond(friend))
+        {
+            (_plant, _bowl, _bed) = (null, null, null);
+            return;
         }
         if (_bed is not null)
         {
