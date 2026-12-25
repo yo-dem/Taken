@@ -69,6 +69,13 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
         Doing = "";
     }
 
+    /// <summary>Put to bed: it sleeps from now on, until woken.</summary>
+    public void Sleep()
+    {
+        _story.Clear();
+        (_wasBusy, _asleep, Doing) = (false, true, "dorme sul cuscino");
+    }
+
     /// <summary>A frame with nobody moving it.</summary>
     public void Step(float dt)
     {

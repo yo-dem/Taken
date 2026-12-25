@@ -107,6 +107,23 @@ public partial class Alley
         };
     }
 
+    /// <summary>drive=bed: the same by the cushion, to sleep on it.</summary>
+    private void GoSleep()
+    {
+        var bed = _cushions[0];
+        float from = Mathf.DegToRad(Shot.Number("from", 270f)), said = 0f;
+        _player.View = null;
+        _player.Position = bed + new Vector3(Mathf.Sin(from), 0f, Mathf.Cos(from)) * Shot.Number("off", 0.45f);
+        _player.Rotation = new Vector3(0f, from + Mathf.Pi + Mathf.DegToRad(Shot.Number("facing", 0f)), 0f);
+        bool pressed = false;
+        _player.Driver = t =>
+        {
+            if (t > 1f && !pressed) { pressed = true; _player.Paw(); }
+            if (t > said) { said = t + 1f; GD.Print($"SLEEP {t:0.0}s health={Life.Health:0.0} asleep={_player.Idle.Asleep} at={_player.GlobalPosition - bed:0.000}"); }
+            return t > Shot.Number("away", 99f) ? (Vector2.Left, 3, false) : (Vector2.Zero, 0, false);
+        };
+    }
+
     /// <summary>drive=drink: before the bowl of milk (from=&lt;degrees&gt; round it, off=&lt;metres&gt;), the key pressed; away=&lt;s&gt; walks off then.</summary>
     private void DrinkMilk()
     {
@@ -119,7 +136,7 @@ public partial class Alley
         _player.Driver = t =>
         {
             if (t > 1f && !pressed) { pressed = true; _player.Paw(); }
-            if (t > said) { said = t + 1f; GD.Print($"DRINK {t:0.0}s energy={Life.Energy:0.00} milk={bowl.Milk:0.00} far={(_player.GlobalPosition - bowl.GlobalPosition).Length():0.000}"); }
+            if (t > said) { said = t + 1f; GD.Print($"DRINK {t:0.0}s food={Life.Food:0.0} milk={bowl.Milk:0.00} far={(_player.GlobalPosition - bowl.GlobalPosition).Length():0.000}"); }
             return t > Shot.Number("away", 99f) ? (Vector2.Up, 3, false) : (Vector2.Zero, 0, false);
         };
     }

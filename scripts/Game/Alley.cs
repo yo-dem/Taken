@@ -78,6 +78,7 @@ public partial class Alley : Node3D
         _player.Pushables.Add(_cart);
         _player.Plants.AddRange(_plants);
         _player.Bowls.AddRange(_bowls);
+        _player.Cushions.AddRange(_cushions);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
         AddChild(_view);
         _view.Ignore(_player);
@@ -108,6 +109,15 @@ public partial class Alley : Node3D
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
         if (drive == "paw") PawPlant();
         if (drive == "drink") DrinkMilk();
+        if (drive == "bed") GoSleep();
+        if (drive == "fall")
+        {
+            // Down off the tall crate by the shutter, a metre: it must be hurt.
+            _player.View = null;
+            _player.Position = _end.ToGlobal(new Vector3(2.6f, 1.02f, 0.45f));
+            _player.Rotation = new Vector3(0f, Mathf.Pi, 0f);
+            _player.Driver = t => t > 1f && t < 3.5f ? (Vector2.Up, 3, false) : (Vector2.Zero, 0, false);
+        }
         if (drive == "along")
         {
             // Running up the lane close by the kerb, weaving a little toward it and away, never onto it; then onto it.

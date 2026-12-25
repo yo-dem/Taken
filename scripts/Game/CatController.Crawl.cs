@@ -110,7 +110,7 @@ public partial class CatController
         // Out: up on its legs, and off as it is asked; the way held goes on meaning the way it was going, until let go of.
         Crawling = null;
         _rung = rung;
-        Cat.Transition(CatPose.Standing, Asked(along > 0f ? rung : 0), 0.4f);
+        Cat.Transition(CatPose.Standing, Able(along > 0f ? rung : 0), 0.4f);
         if (along <= 0f) (_rung, _rising) = (0, 0.42f);
         var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
         _heldOut = way.LengthSquared() > 0.01f ? (way.Normalized(), Mathf.Atan2(CrawlWay.X, CrawlWay.Z) - Mathf.Atan2(forward.X, forward.Z)) : null;
@@ -150,6 +150,8 @@ public partial class CatController
                     See(plant.GlobalPosition + Vector3.Up * 0.08f - toPlant.Normalized() * (Plant.Radius + 0.02f), toPlant);
             foreach (var bowl in Bowls)
                 if (bowl.Milk > 0f) See(bowl.GlobalPosition + Vector3.Up * 0.045f, Level(bowl.GlobalPosition - GlobalPosition));
+            if (Life.Health < 0.8f * Life.Most)
+                foreach (var cushion in Cushions) See(cushion + Vector3.Up * 0.02f, Level(cushion - GlobalPosition));
             foreach (var crawlway in Crawlways)
                 foreach (var (mouth, inside) in new[] { (crawlway.From, crawlway.To), (crawlway.To, crawlway.From) })
                     See(mouth + Vector3.Up * 0.07f, inside - mouth);
@@ -187,6 +189,7 @@ public partial class CatController
         {
             // Washing, asleep: let be, and to it at once when that is done.
             (_drawn, _drawnTo, Cat.LooksSitting) = (0f, null, false);
+            if (Idle.Asleep) Cat.Alert = false;
             return Idle.Asleep;
         }
         _drawn += dt;

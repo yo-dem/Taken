@@ -38,6 +38,7 @@ public partial class CatController
         if (Beholding) return;
         if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null || _backing || _pushing || !IsOnFloor()) return;
         if (_batting) { _batAgain = true; return; }
+        if (_bed is not null || Idle.Asleep && CushionNear(0.13f) is not null) return;
         (_plant, _bowl) = (null, null);
         float best = float.MaxValue;
         foreach (var plant in Plants)
@@ -53,8 +54,22 @@ public partial class CatController
         {
             var to = Level(bowl.GlobalPosition - GlobalPosition);
             float far = to.Length(), turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z)));
-            if (bowl.Milk <= 0f || far > BatFrom || turn > 2f || Mathf.Abs(bowl.GlobalPosition.Y - GlobalPosition.Y) > SmallStep) continue;
+            if (bowl.Milk <= 0f || Life.Food > Life.Most - 0.1f || far > BatFrom || turn > 2f || Mathf.Abs(bowl.GlobalPosition.Y - GlobalPosition.Y) > SmallStep) continue;
             if (far + 0.15f * turn < best) (best, _plant, _bowl) = (far + 0.15f * turn, null, bowl);
+        }
+        foreach (var cushion in Cushions)
+        {
+            var to = Level(cushion - GlobalPosition);
+            float far = to.Length(), turn = far < 0.1f ? 0f : Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z)));
+            if (far > BatFrom || (turn > 2f && far > 0.35f) || Mathf.Abs(cushion.Y - GlobalPosition.Y) > SmallStep) continue;
+            // (It is wide: from its edge, not its middle.)
+            if (Mathf.Max(0f, far - 0.15f) + 0.15f * turn < best) (best, _plant, _bowl, _bed, _bedFor) = (Mathf.Max(0f, far - 0.15f) + 0.15f * turn, null, null, cushion, 0f);
+        }
+        if (_bed is not null)
+        {
+            Idle.Wake();
+            (_sitWanted, _sitHold, _runUp, _rung) = (false, false, 0f, -1);
+            return;
         }
         if (_plant is null && _bowl is null && (Cat.Speed > 0.05f || Cat.CurrentPose == CatPose.Curled)) return;
         Idle.Wake();
@@ -81,7 +96,7 @@ public partial class CatController
         {
             // Drinking, for as long as there is milk.
             _batFor = 0f;
-            if (Cat.GestureAt > Gesture.DrinkDown && Cat.GestureAt < _drinkFor + Gesture.DrinkDown) Life.Feed(_bowl.Drink(dt));
+            if (Cat.GestureAt > Gesture.DrinkDown && Cat.GestureAt < _drinkFor + Gesture.DrinkDown) Feed(_bowl.Drink(dt));
             if (!Cat.Gesturing) return LetBe();
         }
         else if (_tapping)
@@ -121,7 +136,7 @@ public partial class CatController
             if (!Supported(GlobalPosition + ahead * dt, Rotation.Y)) ahead = Vector3.Zero;
             if (rung == 0 && !back && speed < 0.02f && Cat.CurrentPose == CatPose.Standing)
             {
-                if (_bowl is not null) _drinkFor = _bowl.Milk * Bowl.Lasts;
+                if (_bowl is not null) _drinkFor = Mathf.Max(1f, Mathf.Min(_bowl.Milk, (Life.Most - Life.Food) / Bowl.Food) * Bowl.Lasts); // as much as it has room for
                 Cat.Play(_bowl is not null ? Gesture.DrinkOf(_drinkFor) : Gesture.BatOf(face / PaperMesh.Cm, _batLeft));
                 (_tapping, _hits, _spin, _batFor) = (true, 0, 0f, 0f);
                 _batLeft = !_batLeft;
@@ -132,6 +147,8 @@ public partial class CatController
         Slide();
         return true;
     }
+
+    private static void Feed(float share) => Life.Feed(share * Bowl.Food, share * Bowl.Saturation);
 
     private bool LetBe()
     {

@@ -2,13 +2,13 @@ using Godot;
 
 namespace Taken.Game;
 
-/// <summary>A bowl of milk: the cat drinks from it (the paw key, near it), and gets its strength back. Drunk up, it stays empty.</summary>
+/// <summary>A bowl of milk: the cat drinks from it (the paw key, near it), and its food goes up. Drunk up, it stays empty.</summary>
 public partial class Bowl : Node3D
 {
     public const float Radius = 0.065f, High = 0.035f;
 
-    /// <summary>How much strength a full one gives; how long it takes to drink it up (seconds).</summary>
-    public const float Gives = 0.5f, Lasts = 7f;
+    /// <summary>How much food a full one gives (points), and how much of the reserve; how long it takes to drink it up (seconds).</summary>
+    public const float Food = 10f, Saturation = 6f, Lasts = 7f;
 
     /// <summary>How much milk is left, from 1 to 0.</summary>
     public float Milk { get; private set; } = 1f;
@@ -42,13 +42,13 @@ public partial class Bowl : Node3D
         Level();
     }
 
-    /// <summary>So long of drinking; gives how much strength it was worth.</summary>
+    /// <summary>So long of drinking; gives how much of a full bowl that was.</summary>
     public float Drink(float dt)
     {
         float had = Milk;
         Milk = Mathf.Max(0f, Milk - dt / Lasts);
         Level();
-        return (had - Milk) * Gives;
+        return had - Milk;
     }
 
     private void Level()

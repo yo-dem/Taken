@@ -308,6 +308,7 @@ public partial class Alley
         var soft = new StaticBody3D { Position = bed + new Vector3(0f, Floor + 0.021f, 0f) };
         soft.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.2f, Height = 0.042f } });
         _end.AddChild(soft);
+        _cushions.Add(_end.ToGlobal(soft.Position + new Vector3(0f, 0.021f, 0f)));
 
         var bowl = new Bowl { Name = "Bowl", Position = new Vector3(2.0f, 0f, -1.05f), Clay = Plain(new Color(0.45f, 0.62f, 0.72f)), Dark = Plain(new Color(0.2f, 0.27f, 0.32f)), White = Plain(new Color(0.96f, 0.95f, 0.9f)) };
         room.AddChild(bowl);
@@ -318,6 +319,7 @@ public partial class Alley
     }
 
     private readonly System.Collections.Generic.List<Bowl> _bowls = [];
+    private readonly System.Collections.Generic.List<Vector3> _cushions = [];
 
     /// <summary>Drawings hung in the lane: the memory watches for the cat to see them.</summary>
     private readonly System.Collections.Generic.List<(Drawing Drawing, Node3D On)> _drawings = [];

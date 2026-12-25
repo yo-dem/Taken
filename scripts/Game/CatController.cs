@@ -77,6 +77,7 @@ public partial class CatController : CharacterBody3D
     {
         float dt = (float)delta;
         _time += dt;
+        Live(dt);
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
         if (Driver is null && Input.IsActionJustPressed(Controls.Sit)) Sit();
         if (Driver is null)
@@ -105,7 +106,7 @@ public partial class CatController : CharacterBody3D
         if (Cat.Turning || _turned)
         {
             // Nearly round: off at once if still asked to go, no pause; if not, its walk dies away.
-            if (Cat.Turning && Cat.EndAbout(way.LengthSquared() < 0.01f ? Gait.Still : Asked(rung)))
+            if (Cat.Turning && Cat.EndAbout(way.LengthSquared() < 0.01f ? Gait.Still : Able(rung)))
             {
                 _turned = false;
                 _rung = rung;
@@ -142,6 +143,7 @@ public partial class CatController : CharacterBody3D
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         wanted = HeldOut(way, wanted, viewYaw);
         if (_batting && Bat(dt, wanted, leap)) return;
+        if (_bed is { } bed && GoToBed(bed, dt, wanted, leap)) return;
         if ((_rising -= dt) > 0f) (wanted, rung, leap) = (Vector3.Zero, 0, false); // backed out of a passage: up on its legs first
         bool mouth = ToCrawlway(ref wanted, ref rung, way); // a low passage it is led into
         if (mouth) leap = false;
@@ -363,7 +365,7 @@ public partial class CatController : CharacterBody3D
             // Let go of, it runs on a while, slowing; stopping at an edge or short of a wall, it stops in time.
             bool letGo = still && rung == 0 && !_braking && !edge && !(wall - stopAt < Cat.Speed * Cat.Face["runStop"] * 0.6f);
             float seconds = _quick ? 0.1f : _gentle ? 0.3f : letGo ? Cat.Face["runStop"] : 0.6f;
-            Cat.Transition(CatPose.Standing, Asked(rung), seconds);
+            Cat.Transition(CatPose.Standing, Able(rung), seconds);
         }
         // Let go of, and running on toward a wall: it stops in time for it.
         else if (still && wall - stopAt < Stopping(Cat.Speed) && Cat.Speed > 0.1f)
@@ -374,7 +376,7 @@ public partial class CatController : CharacterBody3D
         if (!still || wall is null) _stopShort = false;
         _quick = _gentle = false;
         if (still) _slowing = false;
-        if (leap) Cat.Leap();
+        if (leap && Cat.Leap()) Life.Tire(Life.Leapt);
         // Asked to sit, and stopped: it sits; left alone, the idle goes on from there.
         if (_sitWanted && Cat.Speed < 0.02f && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
         {
@@ -823,6 +825,7 @@ public partial class CatController : CharacterBody3D
         float near = face >= 0f ? face - Cat.Face["jumpTakeoff"] * PaperMesh.Cm : ahead - 0.25f;
         float coming = up < 0f ? Cat.Speed : Mathf.Min(Cat.Speed, Mathf.Max(0f, near) * 2f / 0.5f); // down, it goes on with its speed
         Cat.Jump(up, ahead, coming, face, goOn: _held);
+        Life.Tire(coming > 0.5f ? Life.Leapt : Life.Jumped);
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"JUMP {_time:0.00}s up={up:0.00} ahead={ahead:0.00} coming={coming:0.00} aside={_jumpAside.Length():0.00} from={GlobalPosition}");
         _rung = -1; // after the landing it takes up whatever gait is asked for
         _spin = 0f;
@@ -852,7 +855,7 @@ public partial class CatController : CharacterBody3D
     {
         // Up on top and asked to go on: it goes, rather than settle first.
         bool down = Cat.JumpGoal.Up < 0f || Cat.JumpingOver;
-        if (going) Cat.EndJump(Asked(rung));
+        if (going) Cat.EndJump(Able(rung));
         else if (Cat.JumpingOver && Cat.JumpSettling && RunOut() is { } stop)
         {
             // Over a gap and nothing more asked: it does not stop dead, its way carries it on a few steps, slower and slower.

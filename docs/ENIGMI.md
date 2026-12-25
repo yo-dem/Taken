@@ -44,14 +44,22 @@ rompe. Non servono a nessun enigma.
 ## I disegni
 
 Raccontano la storia. Nella stanza dietro la saracinesca ce ne sono due: il padrone col gatto, e il padrone che sale su
-una nave mentre il gatto resta sul molo. Quando il gatto va proprio davanti a uno (a circa un metro dal muro), uno alla volta, la visuale si avvicina da sola, attorno si fa buio e sfocato: con un click in qualsiasi punto, o con E, il disegno vola nella memoria, che si Finché un disegno non è preso, il gattino lì vicino volta la testa verso di lui più e più volte.
-apre con TAB o I. I posti sono dodici: quelli vuoti, tratteggiati, fanno capire quanti disegni mancano. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.
+una nave mentre il gatto resta sul molo. Quando il gatto va proprio davanti a uno (a circa un metro dal muro), uno alla volta, la visuale si avvicina da sola, attorno si fa buio e sfocato: con un click in qualsiasi punto, o con E, il disegno vola nella memoria, che si
+apre con TAB o I. I posti sono dodici: quelli vuoti, tratteggiati, fanno capire quanti disegni mancano. Finché un disegno non è preso, il gattino lì vicino volta la testa verso di lui più e più volte. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.
 
-## L'energia
+## Salute e fame
 
-La barra in alto a destra, col pesciolino. La fame la svuota piano (un quarto d'ora per tutta); a zero per ora non
-succede nulla. Nella stanza dietro la saracinesca c'è una ciotola di latte: con E il gatto va a bere e recupera fino a
-metà barra. Nel gioco non compare mai nessuna scritta.
+Due barre in alto a destra: il cuore è la salute, il pesciolino il cibo. Le regole sono quelle di Minecraft, venti punti l'una.
+
+- Il cibo scende con la fatica: correre, saltare, spingere. Camminare, trottare e stare fermi non costano nulla. Prima si
+  consuma una riserva che non si vede (la saturazione, che il latte ricarica), poi la barra.
+- Con il cibo quasi pieno (18 o più) la salute torna da sola, piano, consumando cibo. Con 6 o meno il gatto non corre
+  più, trotta. A zero la salute cala fino all'ultimo punto; per ora lì si ferma.
+- La salute scende anche cadendo da più di 60 cm: un punto ogni 10 cm in più.
+- E vicino alla ciotola: beve, fino a mezza barra di cibo. E vicino al cuscino: ci sale, si acciambella e dorme, e la
+  salute torna tutta in un quarto di minuto; si sveglia appena lo si muove.
+
+Nel gioco non compare mai nessuna scritta.
 
 ## I rifugi
 

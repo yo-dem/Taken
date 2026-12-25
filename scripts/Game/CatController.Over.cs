@@ -186,6 +186,7 @@ public partial class CatController
         _jumpAside = Vector3.Zero;
         float up = to.Y - GlobalPosition.Y, ahead = Level(to - GlobalPosition).Length();
         Cat.JumpOver(up, ahead, off, speed);
+        Life.Tire(Life.Leapt);
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"OVER {_time:0.00}s up={up:0.00} ahead={ahead:0.00} edge={edge:0.00} coming={speed:0.00} from={GlobalPosition} to={to}");
         (_rung, _spin, _runUp, _runOff, _edgeBraking) = (-1, 0f, 0f, false, false);
     }
