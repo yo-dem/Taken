@@ -6,29 +6,35 @@ namespace Taken.Game;
 /// <summary>
 /// The paw key: near a potted plant the cat goes up to it, squarely, and bats at it with a front paw, a few
 /// quick taps that send it along; held, or pressed again, it goes on after it. With nothing near it bats at the air.
-/// Steered away, or Space, and it lets it be.
+/// Near a bowl with milk in it, it goes up to that instead and drinks. Steered away, or Space, and it lets it be.
 /// </summary>
 public partial class CatController
 {
     /// <summary>What it can bat at.</summary>
     public readonly System.Collections.Generic.List<Plant> Plants = [];
 
+    /// <summary>What it can drink from.</summary>
+    public readonly System.Collections.Generic.List<Bowl> Bowls = [];
+
     /// <summary>The key is held down.</summary>
     public bool PawHeld;
 
     private const float BatFrom = 0.6f;                       // how near a plant must be (its middle to the cat's)
     private const float BatNear = 0.105f, BatFar = 0.12f;     // how far before its face it stands; no further
+    private const float DrinkNear = 0.106f, DrinkFar = 0.116f; // the same before a bowl's middle
     private bool _batting, _tapping, _batAgain, _batLeft;     // at it; the paw going; asked again meanwhile; which paw next
     private Plant? _plant;
+    private Bowl? _bowl;
     private float _batFor;
     private int _hits;
+    private float _drinkFor;
 
     /// <summary>The paw key pressed.</summary>
     public void Paw()
     {
         if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null || _backing || _pushing || !IsOnFloor()) return;
         if (_batting) { _batAgain = true; return; }
-        _plant = null;
+        (_plant, _bowl) = (null, null);
         float best = float.MaxValue;
         foreach (var plant in Plants)
         {
@@ -39,7 +45,14 @@ public partial class CatController
             if (Ray(eyes, eyes + to, solid: true) is { Count: > 0 } hit && (Node)hit["collider"] != plant) continue;
             if (far + 0.15f * turn < best) (best, _plant) = (far + 0.15f * turn, plant);
         }
-        if (_plant is null && (Cat.Speed > 0.05f || Cat.CurrentPose == CatPose.Curled)) return;
+        foreach (var bowl in Bowls)
+        {
+            var to = Level(bowl.GlobalPosition - GlobalPosition);
+            float far = to.Length(), turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z)));
+            if (bowl.Milk <= 0f || far > BatFrom || turn > 2f || Mathf.Abs(bowl.GlobalPosition.Y - GlobalPosition.Y) > SmallStep) continue;
+            if (far + 0.15f * turn < best) (best, _plant, _bowl) = (far + 0.15f * turn, null, bowl);
+        }
+        if (_plant is null && _bowl is null && (Cat.Speed > 0.05f || Cat.CurrentPose == CatPose.Curled)) return;
         Idle.Wake();
         (_sitWanted, _sitHold, _runUp) = (false, false, 0f);
         (_batting, _tapping, _batAgain, _batFor) = (true, false, false, 0f);
@@ -49,16 +62,25 @@ public partial class CatController
     /// <summary>A frame of it; false once it has let it be (the controls take over from there).</summary>
     private bool Bat(float dt, Vector3 wanted, bool leap)
     {
-        var to = _plant is null ? Flat(GlobalBasis.Z) : Level(_plant.GlobalPosition - GlobalPosition);
-        bool away = wanted.LengthSquared() > 0.01f && (_plant is null || wanted.Normalized().Dot(to.Normalized()) < 0.5f);
+        Node3D? goal = _bowl is null ? _plant : _bowl;
+        var to = goal is null ? Flat(GlobalBasis.Z) : Level(goal.GlobalPosition - GlobalPosition);
+        bool away = wanted.LengthSquared() > 0.01f && (goal is null || wanted.Normalized().Dot(to.Normalized()) < 0.5f);
         _batFor += dt;
         if (leap || away || !IsOnFloor() || _batFor > 4f) return LetBe();
 
         float yaw = Mathf.Atan2(to.X, to.Z), turn = Mathf.AngleDifference(Rotation.Y, yaw);
-        float face = _plant is null ? BatNear : to.Length() - Plant.Radius;
+        var (near, most) = _bowl is null ? (BatNear, BatFar) : (DrinkNear, DrinkFar);
+        float face = goal is null ? near : to.Length() - (_bowl is null ? Plant.Radius : 0f);
         (Cat.LookYaw, Cat.LookPitch, Cat.Alert) = (yaw, -8f, true);
         var ahead = Vector3.Zero;
-        if (_tapping)
+        if (_tapping && _bowl is not null)
+        {
+            // Drinking, for as long as there is milk.
+            _batFor = 0f;
+            if (Cat.GestureAt > Gesture.DrinkDown && Cat.GestureAt < _drinkFor + Gesture.DrinkDown) Life.Feed(_bowl.Drink(dt));
+            if (!Cat.Gesturing) return LetBe();
+        }
+        else if (_tapping)
         {
             for (; _hits < Gesture.BatHits.Length && Cat.GestureAt >= Gesture.BatHits[_hits].At; _hits++)
                 if (_plant is { Stands: true } && face < BatFar + 0.03f)
@@ -76,7 +98,8 @@ public partial class CatController
         {
             // Up to it, turning first if it is beside it, and stopping a paw's reach short.
             float speed = Cat.Speed;
-            int rung = Mathf.Abs(turn) > 0.12f || face > (_rung == 1 ? BatNear + speed * 0.06f : BatFar) ? 1 : 0;
+            bool back = false;
+            int rung = Mathf.Abs(turn) > 0.12f || face > (_rung == 1 ? near + speed * 0.06f : most) ? 1 : 0;
             if (rung == 1 && face > (_rung == 2 ? 0.2f : 0.25f) && Mathf.Abs(turn) < 0.5f) rung = 2; // a walk is very slow
             if (rung != _rung)
             {
@@ -84,15 +107,18 @@ public partial class CatController
                 else Cat.SlowTo(Gait.Still, 0.15f);
                 _rung = rung;
             }
-            if (Mathf.Abs(turn) < 0.5f && face > BatNear) ahead = GlobalBasis.Z * speed;
+            if (_bowl is not null && face < near - 0.012f && Mathf.Abs(turn) < 0.5f) back = true; // right over it: a little back first
+            if (Mathf.Abs(turn) < 0.5f && face > near) ahead = GlobalBasis.Z * speed;
+            if (back) ahead = -Flat(to) * 0.06f;
             float spin = speed > 0.005f ? Mathf.Clamp(turn * 5f, -2.2f, 2.2f) : 0f;
             _spin += (spin - _spin) * (1f - Mathf.Exp(-dt * 10f));
             if (Supported(GlobalPosition, Rotation.Y + _spin * dt)) Rotation = Rotation with { Y = Rotation.Y + _spin * dt };
             else _spin = 0f;
             if (!Supported(GlobalPosition + ahead * dt, Rotation.Y)) ahead = Vector3.Zero;
-            if (rung == 0 && speed < 0.02f && Cat.CurrentPose == CatPose.Standing)
+            if (rung == 0 && !back && speed < 0.02f && Cat.CurrentPose == CatPose.Standing)
             {
-                Cat.Play(Gesture.BatOf(face / PaperMesh.Cm, _batLeft));
+                if (_bowl is not null) _drinkFor = _bowl.Milk * Bowl.Lasts;
+                Cat.Play(_bowl is not null ? Gesture.DrinkOf(_drinkFor) : Gesture.BatOf(face / PaperMesh.Cm, _batLeft));
                 (_tapping, _hits, _spin, _batFor) = (true, 0, 0f, 0f);
                 _batLeft = !_batLeft;
             }
@@ -108,7 +134,7 @@ public partial class CatController
         if (Cat.Gesturing) Cat.Interrupt(0.2f);
         // It has gone over: it looks after it a moment.
         if (_plant is { Stands: false } gone) (_noticed, _noticing, _noticePitch) = (gone.GlobalPosition, 0f, -8f);
-        (_batting, _plant) = (false, null);
+        (_batting, _plant, _bowl) = (false, null, null);
         return false;
     }
 }

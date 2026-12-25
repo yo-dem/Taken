@@ -46,3 +46,9 @@ rompe. Non servono a nessun enigma.
 Raccontano la storia. Nella stanza dietro la saracinesca ce ne sono due: il padrone col gatto, e il padrone che sale su
 una nave mentre il gatto resta sul molo. Quando il gatto ne guarda uno da vicino, il disegno vola nella memoria, che si
 apre con TAB o I. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.
+
+## L'energia
+
+La barra in alto a destra, col pesciolino. La fame la svuota piano (un quarto d'ora per tutta); a zero per ora non
+succede nulla. Nella stanza dietro la saracinesca c'è una ciotola di latte: con E il gatto va a bere e recupera fino a
+metà barra. Nel gioco non compare mai nessuna scritta.

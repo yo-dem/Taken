@@ -77,6 +77,7 @@ public partial class Alley : Node3D
         _player.Crawlways.AddRange(_crawlways);
         _player.Pushables.Add(_cart);
         _player.Plants.AddRange(_plants);
+        _player.Bowls.AddRange(_bowls);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
         AddChild(_view);
         _view.Ignore(_player);
@@ -96,18 +97,8 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("top")) // for checking: top=<z> looks straight down on the lane there, from under the awnings (a map: up the lane to the right)
             AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 3.4f, Current = true, Position = new Vector3(Width / 2f, 1.95f, Shot.Number("top", 3f)), Basis = new Basis(Vector3.Back, Vector3.Right, Vector3.Up) });
 
-        var hud = new CanvasLayer();
-        var hint = new Label
-        {
-            Text = "WASD, tasto destro / levetta: corre    Shift: trotta, e si ferma sui bordi    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede    E (X): zampata\n"
-                + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano    TAB o I (Y): i disegni trovati",
-            Position = new Vector2(16f, 12f),
-            Modulate = new Color(0.75f, 0.75f, 0.75f),
-            Visible = !Shot.Args.ContainsKey("drive"),
-        };
-        hint.AddThemeFontSizeOverride("font_size", 14);
-        hud.AddChild(hint);
-        AddChild(hud);
+        // (No words on the screen, ever: the game tells what it has to tell by its drawings.)
+        AddChild(new Life { Name = "Life" });
         AddChild(new Memory { Player = _player, View = _view, Hung = _drawings });
 
         if (Shot.Args.ContainsKey("coplanar")) CallDeferred(MethodName.PrintCoplanar);
@@ -116,6 +107,7 @@ public partial class Alley : Node3D
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
         if (drive == "paw") PawPlant();
+        if (drive == "drink") DrinkMilk();
         if (drive == "along")
         {
             // Running up the lane close by the kerb, weaving a little toward it and away, never onto it; then onto it.
@@ -223,30 +215,19 @@ public partial class Alley : Node3D
     private float _logT;
 
     private Godot.Environment _environment = null!;
-    private Label? _saturation;
-    private float _saturationShown;
 
-    /// <summary>To try how strong the colours are while playing: comma less, full stop more; the number shows a moment.</summary>
+    /// <summary>To try how strong the colours are while playing: comma less, full stop more; the number is printed.</summary>
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, PhysicalKeycode: Godot.Key.Comma or Godot.Key.Period } key) return;
         float now = _environment.AdjustmentSaturation + (key.PhysicalKeycode == Godot.Key.Comma ? -0.05f : 0.05f);
         _environment.AdjustmentSaturation = Mathf.Clamp(Mathf.Snapped(now, 0.05f), 0f, 1.5f);
-        if (_saturation is null)
-        {
-            var layer = new CanvasLayer();
-            _saturation = new Label { Position = new Vector2(16f, 90f) };
-            layer.AddChild(_saturation);
-            AddChild(layer);
-        }
-        _saturation.Text = $"Saturazione {_environment.AdjustmentSaturation * 100f:0}%";
-        _saturationShown = 2.5f;
+        GD.Print($"Saturation {_environment.AdjustmentSaturation * 100f:0}%");
     }
 
     public override void _Process(double delta)
     {
         // For checking: poslog=1 prints where the cat is, how high, how fast.
-        if (_saturation is not null) _saturation.Visible = (_saturationShown -= (float)delta) > 0f;
         Sway();
         Ripples();
         Glimmer();

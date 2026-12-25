@@ -147,6 +147,8 @@ public partial class CatController
             foreach (var plant in Plants)
                 if (plant.Stands && Level(plant.GlobalPosition - GlobalPosition) is var toPlant)
                     See(plant.GlobalPosition + Vector3.Up * 0.08f - toPlant.Normalized() * (Plant.Radius + 0.02f), toPlant);
+            foreach (var bowl in Bowls)
+                if (bowl.Milk > 0f) See(bowl.GlobalPosition + Vector3.Up * 0.045f, Level(bowl.GlobalPosition - GlobalPosition));
             foreach (var crawlway in Crawlways)
                 foreach (var (mouth, inside) in new[] { (crawlway.From, crawlway.To), (crawlway.To, crawlway.From) })
                     See(mouth + Vector3.Up * 0.07f, inside - mouth);

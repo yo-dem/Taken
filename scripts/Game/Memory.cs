@@ -166,7 +166,7 @@ public partial class Memory : CanvasLayer
     {
         var size = on.Size;
         float unit = size.Y / 648f; // as on a window that high
-        var corner = new Vector2(size.X - 58f * unit, 52f * unit);
+        var corner = new Vector2(size.X - 58f * unit, 86f * unit);
         if (_corner > 0f && _shown <= 0f) Corner(on, corner, unit, Mathf.Min(1f, Mathf.Min(_corner, 5f - _corner + 0.4f) / 0.4f));
         if (_flying is { } flying)
         {
@@ -201,10 +201,18 @@ public partial class Memory : CanvasLayer
         }
         for (int i = 0; i < Seen.Count && Seen.Count > 1; i++) // one dot each
             on.DrawCircle(new Vector2(size.X / 2f + (i - (Seen.Count - 1) / 2f) * 20f * unit, size.Y * 0.885f), (i == _at ? 5f : 3.5f) * unit, Pale with { A = (i == _at ? 0.95f : 0.35f) * open }, true, -1f, true);
-        Words(on, new Vector2(0f, size.Y * 0.95f), size.X, (Seen.Count > 1 ? "A / D: scorri      " : "") + "TAB o I: chiudi", 14f * unit, Pale with { A = 0.6f * open });
+        // Where there are more, a paper arrow that way.
+        foreach (int way in new[] { -1, 1 })
+            if (_at + way >= 0 && _at + way < Seen.Count)
+            {
+                var tip = new Vector2(size.X / 2f + way * (size.X / 2f - 26f * unit), size.Y * 0.47f);
+                Vector2[] arrow = [tip, tip + new Vector2(-way * 20f, -17f) * unit, tip + new Vector2(-way * 14f, 0f) * unit, tip + new Vector2(-way * 20f, 17f) * unit];
+                on.DrawColoredPolygon(arrow, Pale with { A = 0.7f * open });
+                on.DrawPolyline([.. arrow, arrow[0]], Pale with { A = 0.7f * open }, unit, true);
+            }
     }
 
-    /// <summary>The corner's sign: two small sheets, and the key that opens them.</summary>
+    /// <summary>The corner's sign: two small sheets, under the bar of its strength.</summary>
     private static void Corner(Page on, Vector2 at, float unit, float shown)
     {
         foreach (var (turn, shade) in new[] { (-11f, 0.62f), (5f, 0.95f) })
@@ -214,11 +222,7 @@ public partial class Memory : CanvasLayer
             on.DrawRect(new Rect2(-14.5f * unit, -11.5f * unit, 29f * unit, 23f * unit), new Color(0.8f * shade, 0.76f * shade, 0.6f * shade, shown));
         }
         on.DrawSetTransform(Vector2.Zero);
-        Words(on, new Vector2(at.X - 50f * unit, at.Y + 34f * unit), 100f * unit, "TAB", 13f * unit, Pale with { A = 0.8f * shown });
     }
-
-    private static void Words(Page on, Vector2 at, float wide, string text, float high, Color colour) =>
-        on.DrawString(ThemeDB.FallbackFont, at, text, HorizontalAlignment.Center, wide, Mathf.Max(8, (int)high), colour);
 
     /// <summary>A drawing laid flat on the screen: every piece with a little shadow under it and a paler cut edge; so many pixels a metre.</summary>
     private static void Sheet(Page on, Drawing drawing, Vector2 at, float scale, float tilt, float dim)

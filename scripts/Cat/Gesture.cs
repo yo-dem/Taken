@@ -336,6 +336,30 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
         ], Steady: true);
     }
 
+    /// <summary>How long it takes to get its mouth down to a bowl (seconds).</summary>
+    public const float DrinkDown = 0.7f;
+
+    /// <summary>
+    /// Drinking from a bowl before it, for so many seconds: its front lowered, elbows out behind, the chin over the
+    /// rim, and quick small laps; then up again, content.
+    /// </summary>
+    public static Gesture DrinkOf(float seconds)
+    {
+        static GestureKey Down(float at, float lick, float shut = 0.35f) => new(at)
+        {
+            Lift = new(0f, -1.1f, 0.7f), Pelvis = new(15f, 0f, 0f), Chest = new(9f, 0f, 0f), Neck = new(24f, 0f, 0f), Head = new(7f, 0f, 0f),
+            Ears = new(-5f, 0f, 0f), Tail = new(-10f, 0f, 0f), Shut = shut, Lick = lick,
+        };
+        var keys = new System.Collections.Generic.List<GestureKey> { new(0f), Down(DrinkDown, 0f, 0.1f), Down(DrinkDown + 0.15f, 3.2f) };
+        float end = DrinkDown + Mathf.Max(0.4f, seconds);
+        keys.Add(Down(end - 0.1f, 3.2f, 0.5f));
+        keys.Add(Down(end, 0f));
+        // Up again, a lick of its lips.
+        keys.Add(new(end + 0.5f) { Lift = new(0f, -0.2f, 0f), Pelvis = new(2f, 0f, 0f), Neck = new(-3f, 0f, 0f), Head = new(-5f, 0f, 0f), Shut = 0.7f });
+        keys.Add(new(end + 1f));
+        return new("Beve", CatPose.Standing, [.. keys], LickRate: 3.6f, Steady: true);
+    }
+
     /// <summary>It looks far to its left, then far to its right, then up for a moment, the ears turning first.</summary>
     public static readonly Gesture LookAround = new("Si guarda intorno", null,
     [

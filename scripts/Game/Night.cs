@@ -194,7 +194,7 @@ public static class Night
 
 /// <summary>
 /// Goes with a night scene: a soft light that lights only the cat (it would be lost in the dark), and,
-/// on screen, how long a frame takes the graphics card (gpulog=1 prints it too).
+/// on screen once F3 is pressed, how long a frame takes the graphics card (gpulog=1 shows and prints it).
 /// </summary>
 public partial class NightWatch : Node
 {
@@ -224,6 +224,13 @@ public partial class NightWatch : Node
         _gpu.AddThemeFontSizeOverride("font_size", 12);
         hud.AddChild(_gpu);
         AddChild(hud);
+        _gpu.Visible = Shot.Args.ContainsKey("gpulog");
+    }
+
+    /// <summary>F3 shows or hides it: for whoever makes the game, not whoever plays it.</summary>
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F3 }) _gpu.Visible = !_gpu.Visible;
     }
 
     public override void _Process(double delta)
