@@ -200,6 +200,9 @@ public partial class NightWatch : Node
 {
     public CatController Player = null!;
 
+    /// <summary>The other cats about.</summary>
+    public System.Collections.Generic.List<Taken.Cat.PaperCat> Others = [];
+
     private Label _gpu = null!;
     private float _logT, _layersT;
 
@@ -242,6 +245,7 @@ public partial class NightWatch : Node
         {
             _layersT = 0.5f;
             OnCatLayer(Player.Cat);
+            foreach (var other in Others) OnCatLayer(other);
         }
 
         var rid = GetViewport().GetViewportRid();

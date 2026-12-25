@@ -51,7 +51,7 @@ public partial class Alley : Node3D
         Props();
         Plants();
         Suitcase(17.1f);
-        OpenBox(new Vector3(0.02f, Pavement, 8.97f));
+        OpenBox(BoxAt);
         Lines();
         Mist();
         Drains();
@@ -108,7 +108,8 @@ public partial class Alley : Node3D
         }
         Mirror();
         AddChild(_wetPaws = new WetPaws { Player = _player, Wet = Wetness, Splash = Ripple });
-        AddChild(new NightWatch { Player = _player });
+        AddChild(new NightWatch { Player = _player, Others = _others });
+        if (!Shot.Args.ContainsKey("nocats")) OtherCats();
         if (Shot.Args.ContainsKey("top")) // for checking: top=<z> looks straight down on the lane there, from under the awnings (a map: up the lane to the right)
             AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 3.4f, Current = true, Position = new Vector3(Width / 2f, 1.95f, Shot.Number("top", 3f)), Basis = new Basis(Vector3.Back, Vector3.Right, Vector3.Up) });
 
@@ -151,7 +152,7 @@ public partial class Alley : Node3D
             // Square at the kerb: gait= 2 trots, 3 runs; stops at stop= seconds (paws half way up), then goes on; down= starts on the pavement.
             float dir = Shot.Args.ContainsKey("down") ? -1f : 1f, stop = Shot.Number("stop", 99f), slant = Shot.Number("slant", 0f);
             int gait = (int)Shot.Number("gait", 2f);
-            if (Shot.Args.ContainsKey("sit")) GetTree().CreateTimer(stop + 0.05f).Timeout += _player.Sit; // sit=1: sits down there
+            if (Shot.Args.ContainsKey("sit")) GetTree().CreateTimer(stop + 0.05f).Timeout += _player.Low; // sit=1: sits down there
             _player.Position = new Vector3(dir > 0f ? 1.5f : 0.3f, dir > 0f ? 0f : 0.06f, 4.2f);
             _player.Rotation = new Vector3(0f, -dir * Mathf.Pi / 2f, 0f);
             _player.Driver = t => t < 1f || (t > stop && t < stop + 3f) || t > (dir > 0f ? 8f : 9f) ? (Vector2.Zero, 0, false) : (Way(new Vector3(-dir, 0f, slant)), gait, false);
@@ -225,7 +226,7 @@ public partial class Alley : Node3D
             int keys = 0;
             _player.Driver = t =>
             {
-                if (t >= Shot.Number(keys == 0 ? "low" : "up", 999f) && keys < 2) { keys++; _player.Sit(); }
+                if (t >= Shot.Number(keys == 0 ? "low" : "up", 999f) && keys < 2) { keys++; _player.Low(); }
                 return plain(t);
             };
         }
@@ -280,6 +281,7 @@ public partial class Alley : Node3D
         Glimmer();
         SeePast((float)delta);
         Shelter();
+        RestFarCats();
         Section();
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         _logT += (float)delta;

@@ -89,11 +89,15 @@ public partial class PaperCat : Node3D
         _skin = skin;
         _material = new ShaderMaterial { Shader = new Shader { Code = PaperShader.Replace("//PATCHES", PatchCode) } };
         _headMaterial = new ShaderMaterial { Shader = _material.Shader }; // the same paper, its own fur
-        RebuildBody();
+        if (Like?._paper is { } shape) ShowBody(shape); else RebuildBody();
         RebuildHead();
     }
 
     private PaperMesh? _paper;
+
+    /// <summary>Another cat it is built like: the same body, sculpted once; its colours and face its own, set before it is in the scene, and kept.</summary>
+    public PaperCat? Like;
+    private int _dressed;
 
     private int B(string name) => _index[name];
 
@@ -548,7 +552,7 @@ public partial class PaperCat : Node3D
         int count = length <= 0.001f ? 0 : Mathf.Clamp(Mathf.RoundToInt(Face["furShells"]), 1, 64);
         if (count != shells.Count)
         {
-            _furShader ??= new Shader { Code = FurShader.Replace("//PATCHES", PatchCode) };
+            _furShader ??= Like?._furShader ?? new Shader { Code = FurShader.Replace("//PATCHES", PatchCode) };
             shells.Clear();
             for (int i = 0; i < count; i++)
                 shells.Add(new ShaderMaterial { Shader = _furShader, RenderPriority = i + 1 });

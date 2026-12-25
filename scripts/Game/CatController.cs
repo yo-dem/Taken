@@ -22,6 +22,12 @@ public partial class CatController : CharacterBody3D
 
     public PaperCat Cat { get; private set; } = null!;
 
+    /// <summary>The cat to be, if not the player's kitten; it goes about by itself (<see cref="Driver"/>), neither hungry nor hurt, and notices nothing but what it is told to look at.</summary>
+    public PaperCat? Other;
+
+    /// <summary>What it looks at, one of those.</summary>
+    public System.Func<Vector3?>? Regards;
+
     /// <summary>What the cat does by itself while the player leaves it alone.</summary>
     public CatIdle Idle { get; private set; } = null!;
 
@@ -41,7 +47,8 @@ public partial class CatController : CharacterBody3D
     public override void _Ready()
     {
         Controls.Ensure();
-        Cat = new PaperCat { Name = "Cat" };
+        Cat = Other ?? new PaperCat { Name = "Cat" };
+        SetMeta(NoClimb, true); // no cat jumps onto another
         AddChild(Cat);
         Cat.Transition(CatPose.Sitting); // sits, in its pose, from the first frame
         Idle = new CatIdle(Cat, IdleSeed)
@@ -77,10 +84,13 @@ public partial class CatController : CharacterBody3D
     {
         float dt = (float)delta;
         _time += dt;
-        Live(dt);
-        if (Faint(dt)) return;
+        if (Other is null)
+        {
+            Live(dt);
+            if (Faint(dt)) return;
+        }
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
-        if (Driver is null && Input.IsActionJustPressed(Controls.Sit)) Sit();
+        if (Driver is null && Input.IsActionJustPressed(Controls.Low)) Low();
         if (Driver is null)
         {
             PawHeld = Input.IsActionPressed(Controls.Paw);
@@ -165,13 +175,9 @@ public partial class CatController : CharacterBody3D
             }
         }
         else if (_runUp < 0f) _runUp = Mathf.Min(0f, _runUp + dt);
-        if (_sitWanted || (_low && still && Cat.CurrentPose == CatPose.Standing)) { } // about to sit, or lying low: the idle waits
+        if (_low && still) { } // lying low: the idle waits
         else if (still && !leap)
-        {
-            bool sat = Cat.CurrentPose == CatPose.Sitting;
             Idle.Step(_drawnTo is null ? dt : dt * 0.4f); // with a drawing to look at, the rest comes seldom
-            if (sat && Cat.CurrentPose != CatPose.Sitting) _low = false; // gone on to something else by itself
-        }
         else Idle.Wake();
 
         // Another top across a gap: with Space, over to it, turning round first if need be.
@@ -356,7 +362,13 @@ public partial class CatController : CharacterBody3D
         Cat.LookYaw = lookRound ?? (still ? viewYaw : Mathf.Atan2(asked.X, asked.Z));
         if (_pushing) (Cat.LookYaw, Cat.LookPitch) = (Rotation.Y, 0f);
         else if (View is not null) Cat.LookPitch = Mathf.RadToDeg(View.GlobalRotation.X) + 14f;
-        if (lookRound is null && !_pushing) Notice(dt, still);
+        if (Other is not null)
+        {
+            var eyes = GlobalPosition + Vector3.Up * 0.1f;
+            if (Regards?.Invoke() is { } it) (Cat.LookYaw, Cat.LookPitch) = (Mathf.Atan2(it.X - eyes.X, it.Z - eyes.Z), Mathf.RadToDeg(Mathf.Atan2(it.Y - eyes.Y, Level(it - eyes).Length())));
+            else if (still) (Cat.LookYaw, Cat.LookPitch) = (Rotation.Y, 0f);
+        }
+        else if (lookRound is null && !_pushing) Notice(dt, still);
         else Cat.Alert = false;
 
         if (rung != _rung)
@@ -378,14 +390,6 @@ public partial class CatController : CharacterBody3D
         _quick = _gentle = false;
         if (still) _slowing = false;
         if (leap && Cat.Leap()) Life.Tire(Life.Leapt);
-        // Asked to sit, and stopped: it sits; left alone, the idle goes on from there.
-        if (_sitWanted && Cat.Speed < 0.02f && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
-        {
-            Idle.Wake();
-            Cat.Transition(CatPose.Sitting, null, 0.8f);
-            _sitWanted = false;
-        }
-
         // Turning toward the way wanted, faster when slow: a cat turns on the spot more easily. The
         // turn gathers and eases off, never a fixed rate started and stopped at once.
         float speed = Cat.Speed, spin = 0f;
@@ -570,7 +574,6 @@ public partial class CatController : CharacterBody3D
         return null;
     }
 
-    private bool _sitWanted; // asked to sit: slowing to sit down
     private float _runUp;            // walking up to a block to jump onto it: how long it may still take
     private bool _held;              // a way asked for this frame
     private bool _braking;           // slowing to stop short of a wall ahead

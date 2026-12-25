@@ -157,6 +157,9 @@ public readonly record struct Gait
     /// <summary>The paws come down where they are, none of them sliding.</summary>
     public static readonly Gait Lie = Crawl with { Rate = 0f, Lift = Vector2.Zero, Roll = Vector2.Zero, Bob = Vector2.Zero, Nod = 0f, Bounce = 0f };
 
+    /// <summary>The same, looking about: the head free to turn, the breath showing.</summary>
+    public static readonly Gait Cower = Lie with { Going = 0.16f };
+
     /// <summary>The gait a share <paramref name="t"/> of the way from one to another.</summary>
     public static Gait Mix(in Gait a, in Gait b, float t) => new()
     {

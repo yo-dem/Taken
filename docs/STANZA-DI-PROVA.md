@@ -11,7 +11,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
 | + Shift (tenuto premuto) | levetta spinta in parte, o + dorsale destro | trotta (circa 0,35 m/s) e si ferma sui bordi |
 | Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta su un altro ripiano vicino (fino a 68 cm) o, se non c'è, giù |
-| C | B | sta basso: da fermo si siede, e se poi cammina striscia; premuto mentre va, si abbassa subito; di nuovo C, Spazio o E e si rialza |
+| C | B | si accuccia: giù a terra subito, da fermo o in corsa, e se cammina striscia; di nuovo C, Spazio o E e si rialza |
 | E, o un click davanti a un disegno | X | prende il disegno che si guarda da vicino; se no beve, se è vicino a una ciotola di latte; si acciambella, se è vicino a un cuscino; dà colpetti con una zampa a una piantina vicina, se no all'aria; tenuto premuto, continua |
 | TAB o I | Y | apre e chiude i disegni trovati (il gioco si ferma); A e D, le frecce o la rotella li fanno scorrere, Esc chiude |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
@@ -21,7 +21,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 
 All'avvio il gatto è seduto, e la telecamera arriva da lontano e dall'alto e si avvicina rallentando fino al gatto (circa 4 s, a 1 m da lui); la rotella la interrompe subito, e intanto puoi già girarla col mouse.
 
-Con **C** (B sul gamepad) si siede quando vuoi: da fermo subito, di corsa dopo aver rallentato come quando lasci i tasti. Se ti siedi tenendo premuta una direzione, resta seduto finché non la lasci; poi una direzione lo fa alzare e partire, e C lo fa alzare e restare in piedi. Lasciato seduto, l'attesa continua da lì (si lecca, si lava, si acciambella). In salto o durante una giravolta C non fa nulla. `drive=sit` lo prova: si alza, corre, si siede di corsa con avanti premuto, riparte, si ferma e si siede da fermo.
+Con **C** (B sul gamepad) si accuccia dove si trova, anche se era seduto; con una direzione striscia, lasciato lì guarda in giro restando basso. Di nuovo C e si rialza. A sedersi ci pensa da solo, durante l'attesa. In salto o durante una giravolta C non fa nulla. `drive=sit` prova il tasto.
 
 Le direzioni sono quelle della telecamera: avanti è "via da me".
 

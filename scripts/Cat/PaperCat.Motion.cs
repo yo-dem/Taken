@@ -62,7 +62,7 @@ public partial class PaperCat
         int n = Bones.Length;
         bool first = _toPosition.Length == 0;
         var way = Way(Gait.Still, onLegs ? gait ?? Gait.Still : Gait.Still);
-        if (!first && onLegs && way.Count > 0 && way[0].Going > 0f)
+        if (!first && onLegs && way.Count > 0 && way[0].Going > 0.2f)
         {
             seconds = Mathf.Min(seconds, 0.3f);
             _gait = _fromGait = _toGait = Gait.Still;
@@ -139,7 +139,7 @@ public partial class PaperCat
     public override void _Process(double delta)
     {
         PollBody();
-        UpdateFur();
+        if (Like is null || _dressed < 3) { UpdateFur(); _dressed++; } // (one that stays as it is, once)
         if (_toPosition.Length == 0) return;
         Unfoot();
         System.Array.Clear(_pawAhead);

@@ -144,8 +144,8 @@ public partial class Alley
         float said = 0f;
         _player.Driver = t =>
         {
-            if (pressed == 0 && t > 0.3f && t < 0.35f && _player.Cat.CurrentPose == Taken.Cat.CatPose.Sitting) _player.Sit(); // on its feet first
-            if (pressed < presses.Length && t >= presses[pressed]) { pressed++; _player.Sit(); }
+            if (pressed == 0 && t > 0.3f && t < 0.35f && _player.Cat.CurrentPose == Taken.Cat.CatPose.Sitting) _player.Stand(); // on its feet first
+            if (pressed < presses.Length && t >= presses[pressed]) { pressed++; _player.Low(); }
             if (t > said) { said = t + 0.25f; GD.Print($"POSE {t:0.0}s {_player.Cat.CurrentPose.Name} speed={_player.Cat.Speed:0.00} at={_player.GlobalPosition:0.00} yaw={_player.RotationDegrees.Y:0}"); }
             var way = t < 3.5f ? Vector2.Zero : t < 5f ? Vector2.Up : t < 6f ? Vector2.Right : t < 7.5f ? Vector2.Down : t < 8.5f ? Vector2.Zero : t < 13.5f ? Vector2.Up : Vector2.Zero;
             return (way, way == Vector2.Zero ? 0 : 3, Mathf.Abs(t - 12.5f) < 0.009f);

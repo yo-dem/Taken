@@ -45,6 +45,9 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
     /// <summary>Curled up, until woken.</summary>
     public bool Asleep => _asleep;
 
+    /// <summary>It only washes, bout after bout, sitting: it never goes to sleep.</summary>
+    public bool Washes;
+
     /// <summary>Prints each beat as it starts, for checking.</summary>
     public bool Log;
 
@@ -81,7 +84,7 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
     {
         _clock += dt;
         if (_asleep) return; // curled up: it sleeps until woken
-        if (_story.Count == 0 && Doing == "") Tell();
+        if (_story.Count == 0 && (Doing == "" || Washes)) Tell();
         if (cat.Gesturing) { _wasBusy = true; return; }
         if (_wasBusy)
         {
@@ -135,6 +138,16 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
     {
         _done.Clear();
         _twice = 0;
+        if (Washes)
+        {
+            if (cat.CurrentPose != CatPose.Sitting) Go("si siede", CatPose.Sitting, 0.8f);
+            bool side = Chance(0.5f);
+            Bout(side);
+            Bout(!side);
+            if (Chance(0.4f)) Do(Gesture.LookAround);
+            Pause("sta seduto", 1.5f, 3.5f);
+            return;
+        }
 
         // Alert, then settling: it looks round, perhaps shakes its head, perhaps stretches, in any order;
         // then it sits down. Already sitting (as when the game starts), it goes straight on from there.

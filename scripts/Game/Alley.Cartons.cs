@@ -226,7 +226,7 @@ public partial class Alley
         {
             if (t < 1.5f)
             {
-                if (_player.Cat.CurrentPose == CatPose.Sitting) _player.Sit();
+                if (_player.Cat.CurrentPose == CatPose.Sitting) _player.Stand();
                 return (Vector2.Zero, 0, false);
             }
             t -= 1.5f;
@@ -284,7 +284,7 @@ public partial class Alley
         {
             if (t < 1.5f)
             {
-                if (_player.Cat.CurrentPose == CatPose.Sitting) _player.Sit(); // up on its feet first
+                if (_player.Cat.CurrentPose == CatPose.Sitting) _player.Stand(); // up on its feet first
                 return (Vector2.Zero, 0, false);
             }
             t -= 1.5f;

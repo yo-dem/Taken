@@ -139,7 +139,7 @@ public partial class Alley
         }
         _player.Driver = t =>
         {
-            if (_player.Cat.CurrentPose == CatPose.Sitting) { _player.Sit(); began = -9f; return (Vector2.Zero, 0, false); }
+            if (_player.Cat.CurrentPose == CatPose.Sitting) { _player.Stand(); began = -9f; return (Vector2.Zero, 0, false); }
             if (began <= 0f) Again(t);
             var at = _player.GlobalPosition;
             if (leg == route.Length || t > began + (gait == 2 ? 70f : 30f))

@@ -191,7 +191,7 @@ public partial class TestRoom : Node3D
             int pressed = 0;
             _player.Driver = t =>
             {
-                if (pressed < presses.Length && t >= presses[pressed]) { pressed++; _player.Sit(); }
+                if (pressed < presses.Length && t >= presses[pressed]) { pressed++; _player.Low(); }
                 bool forward = t is > 1.5f and < 6f || t is > 7.5f and < 9f;
                 return (forward ? new Vector2(0f, 1f) : Vector2.Zero, forward ? 3 : 0, false);
             };

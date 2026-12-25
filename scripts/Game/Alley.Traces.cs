@@ -48,6 +48,8 @@ public partial class Alley
 
     }
 
+    private static readonly Vector3 BoxAt = new(0.02f, Pavement, 8.97f);
+
     /// <summary>A big cardboard box lying on its side on the pavement, open to the lane, its flaps out: one can go in.</summary>
     private void OpenBox(Vector3 min)
     {
