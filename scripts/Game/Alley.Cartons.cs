@@ -78,6 +78,7 @@ public partial class Alley
     {
         public float Since; // how long it has been in the way
         public bool Gone;
+        public bool Furniture; // not one of the cartons (for the checks that jump onto those)
     }
 
     private readonly List<Screen> _screens = [];
@@ -90,6 +91,7 @@ public partial class Alley
     private void SeePast(float dt)
     {
         if (!_seesPast) foreach (var screen in _screens) _view.Ignore(screen.Body);
+        if (!_seesPast) foreach (var leg in _legs) _view.Ignore(leg);
         _seesPast = true;
         Vector3 cat = _player.GlobalPosition + Vector3.Up * 0.08f, eye = _view.Camera.GlobalPosition;
         foreach (var screen in _screens)
@@ -142,7 +144,7 @@ public partial class Alley
     /// </summary>
     private void HopCartons()
     {
-        var low = _screens.FindAll(s => !s.Body.HasMeta(CatController.NoClimb));
+        var low = _screens.FindAll(s => !s.Furniture && !s.Body.HasMeta(CatController.NoClimb));
         const float Each = 3.2f;
         int from = (int)Shot.Number("hopfrom", 0f), shown = -1;
         var (way, gait, press, jumped, told) = (Vector2.Zero, 3, 0f, 0f, false);
@@ -196,7 +198,7 @@ public partial class Alley
     /// </summary>
     private void DownCarton()
     {
-        var body = _screens.FindAll(s => !s.Body.HasMeta(CatController.NoClimb))[(int)Shot.Number("box", 0f)];
+        var body = _screens.FindAll(s => !s.Furniture && !s.Body.HasMeta(CatController.NoClimb))[(int)Shot.Number("box", 0f)];
         float yaw = Mathf.DegToRad(Shot.Number("facing", 180f));
         var way = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
         _player.Position = body.Body.GlobalPosition + Vector3.Up * (body.Room.Size.Y / 2f + 0.005f) - way * Shot.Number("back", 0f);
@@ -214,7 +216,7 @@ public partial class Alley
     private void PairOfCartons()
     {
         const float Each = 5f;
-        var low = _screens.FindAll(s => !s.Body.HasMeta(CatController.NoClimb));
+        var low = _screens.FindAll(s => !s.Furniture && !s.Body.HasMeta(CatController.NoClimb));
         int first = (int)Shot.Number("pairfrom", 0f), shown = -1;
         bool one = Shot.Args.ContainsKey("one");
         var (way, press, kind, told) = (Vector2.Zero, 0f, 0, false);

@@ -125,6 +125,7 @@ public partial class Alley : Node3D
         if (drive == "first") WalkFirst();
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();
+        if (drive == "chair") AboutChair();
         if (drive == "fall")
         {
             // Down off the tall crate by the shutter, a metre: it must be hurt.

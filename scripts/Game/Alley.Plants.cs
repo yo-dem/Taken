@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using Taken.Cat;
 using Taken.Tools;
 
 namespace Taken.Game;
@@ -130,6 +131,73 @@ public partial class Alley
             if (t > 1f && !pressed) { pressed = true; _player.Paw(); }
             if (t > said) { said = t + 1f; GD.Print($"SLEEP {t:0.0}s health={Life.Health:0.0} asleep={_player.Idle.Asleep} at={_player.GlobalPosition - bed:0.000}"); }
             return t > Shot.Number("away", 99f) ? (Vector2.Left, 3, false) : (Vector2.Zero, 0, false);
+        };
+    }
+
+    /// <summary>
+    /// drive=chair: under it from all round, straight and aside (gait=), says UNDER how far it got past, or HELD; up=1: with Space,
+    /// says ON or NOJUMP; from=<n> begins at that try. sleep=1: up, then the paw key (below=1: the key from the floor): curled up there; away=<s> off it then.
+    /// mad=1 (seed=): any way at all about it, with Space now and then: STUCK, OUT.
+    /// </summary>
+    private void AboutChair()
+    {
+        const float Each = 3.5f;
+        var seat = _cushions[1];
+        var middle = seat with { Y = 0.012f };
+        var random = new RandomNumberGenerator { Seed = (ulong)Shot.Number("seed", 1f) };
+        int n = (int)Shot.Number("from", 0f) - 1, gait = (int)Shot.Number("gait", 3f);
+        bool up = Shot.Args.ContainsKey("up"), sleep = Shot.Args.ContainsKey("sleep"), mad = Shot.Args.ContainsKey("mad"), pressed = false, again = false;
+        float next = 0f, best = 0f, since = 0f, said = 0f;
+        var (way, spot, start) = (Vector2.Zero, Vector3.Zero, Vector3.Zero);
+        if (!Shot.Args.ContainsKey("view")) _player.View = null;
+        bool Free(Vector3 at) => _end.ToLocal(at) is var p && p.X is > 0.2f and < 2.1f && p.Z is > -2.75f and < -0.8f;
+        _player.Driver = t =>
+        {
+            var at = _player.GlobalPosition;
+            if (mad)
+            {
+                if (!Free(at) && !(_end.ToLocal(at) is var q && q.X is > 0.05f and < 2.25f && q.Z is > -2.9f and < 0.5f)) GD.Print($"OUT {t:0.0}s at={_end.ToLocal(at):0.00}");
+                if (at.DistanceTo(spot) > 0.15f) (spot, since) = (at, t);
+                if (t > since + 6f) { GD.Print($"STUCK {t:0.0}s at={_end.ToLocal(at):0.00} from the chair {at - middle:0.00}"); since = t; }
+                if (t > next || (_player.Settled && (at - middle).Length() > 0.9f))
+                {
+                    if ((at - middle).Length() > 0.9f || t < 0.1f) { _player.Position = middle + new Vector3(random.RandfRange(-0.1f, 0.1f), 0.01f, random.RandfRange(-0.1f, 0.1f)); since = t; }
+                    (next, way) = (t + random.RandfRange(0.4f, 1.5f), Vector2.Up.Rotated(random.Randf() * Mathf.Tau));
+                }
+                return (way, t % 9f < 6f ? 3 : 2, t % 2.3f < 0.017f);
+            }
+            if (t < 1f) return (Vector2.Zero, 0, false);
+            if (t > next && !(sleep && next > 0f))
+            {
+                if (next > 0f)
+                    GD.Print(up ? $"CHAIR #{n} {(Mathf.Abs(at.Y - seat.Y) < 0.03f ? "ON" : "NOJUMP")} at={at - seat:0.000}" : $"CHAIR #{n} {(best > 0.12f ? "UNDER" : "HELD")} past={best:0.00} at={at - middle:0.00}");
+                float turn = 0f;
+                Vector3 aside = Vector3.Zero;
+                do
+                {
+                    turn = Mathf.DegToRad(++n * 25f);
+                    way = Vector2.Up.Rotated(turn);
+                    aside = new Vector3(-way.X, 0f, way.Y).Cross(Vector3.Up) * ((n * 7 % 5 - 2) * 0.05f);
+                    start = middle - new Vector3(-way.X, 0f, way.Y) * 0.5f + aside;
+                } while (!Free(start));
+                (next, best) = (t + Each, -1f);
+                _player.Position = start + Vector3.Up * 0.005f;
+                _player.Rotation = new Vector3(0f, Mathf.Atan2(-way.X, way.Y), 0f);
+                _player.Velocity = Vector3.Zero;
+            }
+            var on = new Vector3(-way.X, 0f, way.Y);
+            best = Mathf.Max(best, (at - middle).Dot(on));
+            float into = t - next + Each;
+            if (sleep)
+            {
+                if (into > (Shot.Args.ContainsKey("below") ? 0.8f : 3f) + (pressed ? 3f : 0f) && (!pressed || !again)) { (again, pressed) = (pressed, true); _player.Paw(); } // (a drawing near takes the first)
+                if (t > said) { said = t + 1f; GD.Print($"SLEEP {t:0.0}s health={Life.Health:0.0} asleep={_player.Idle.Asleep} at={at - seat:0.000}"); }
+                if (into > Shot.Number("away", 99f)) return (-way, 3, false);
+            }
+            // (Up: Space, and stop once on it.)
+            if (sleep && Shot.Args.ContainsKey("below")) return (Vector2.Zero, 0, false);
+            if (up || sleep) return into is < 0.4f or > 1.3f || at.Y > 0.2f ? (Vector2.Zero, 0, false) : (way, gait, into % 0.3f < 0.017f);
+            return into < 0.4f || !Free(at + on * 0.1f) ? (Vector2.Zero, 0, false) : (way, gait, false);
         };
     }
 

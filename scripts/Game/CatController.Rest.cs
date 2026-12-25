@@ -106,11 +106,23 @@ public partial class CatController
     /// <summary>The gait for what is asked: too hungry, it only trots.</summary>
     private static Gait Able(int rung) => Asked(rung == 3 && Life.Weak ? 2 : rung);
 
+    /// <summary>Up on something to sleep on, or on its way to it.</summary>
+    public bool OnBed => _bed is not null || CushionNear(0.2f) is not null;
+
     private Vector3? CushionNear(float within)
     {
         foreach (var cushion in Cushions)
             if (Level(cushion - GlobalPosition).Length() < within && Mathf.Abs(cushion.Y - GlobalPosition.Y) < SmallStep) return cushion;
         return null;
+    }
+
+    /// <summary>Whether a seat over it is to be jumped up onto from here: not from right under it, nor through its back.</summary>
+    private bool CanGetUp(Vector3 seat)
+    {
+        float up = seat.Y - GlobalPosition.Y;
+        var over = GlobalPosition + Vector3.Up * (up + 0.1f);
+        return up > SmallStep && up < HighestUp && Ray(GlobalPosition + Vector3.Up * 0.1f, over, solid: true).Count == 0
+            && Ray(over, seat + Vector3.Up * 0.1f, solid: true).Count == 0;
     }
 
     /// <summary>A frame of going to lie down; false once it lies there, or has let it be.</summary>
@@ -129,8 +141,17 @@ public partial class CatController
         }
 
         float turn = far < 0.05f ? 0f : Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z));
-        bool there = far < 0.025f + speed * 0.1f || (far < 0.09f && Mathf.Abs(turn) > 1.2f);
-        int rung = there || _rung == 0 ? 0 : far > (_rung == 2 ? 0.2f : 0.25f) && Mathf.Abs(turn) < 0.5f ? 2 : 1; // once stopping, it stops
+        // Up on a seat: it goes nearer, turned to it, and jumps; from its top on, as on a cushion.
+        bool high = bed.Y - GlobalPosition.Y > SmallStep;
+        if (high && !CanGetUp(bed)) { _bed = null; return false; }
+        if (high && Mathf.Abs(turn) < 0.35f && IsOnFloor())
+        {
+            bool up = TryUp(GlobalBasis.Z);
+            _runUp = 0f;
+            if (up) { _rung = -1; return true; }
+        }
+        bool there = !high && (far < 0.025f + speed * 0.1f || (far < 0.09f && Mathf.Abs(turn) > 1.2f));
+        int rung = there || _rung == 0 ? 0 : high ? 1 : far > (_rung == 2 ? 0.2f : 0.25f) && Mathf.Abs(turn) < 0.5f ? 2 : 1; // once stopping, it stops
         if (rung != _rung)
         {
             if (rung > 0) Cat.Transition(CatPose.Standing, Asked(rung), 0.3f);

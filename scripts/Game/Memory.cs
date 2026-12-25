@@ -168,6 +168,7 @@ public partial class Memory : CanvasLayer
             if (cat > 0.5f || (cat > -0.5f && view > -0.5f) || !Clear(at + front * 0.04f, Player.GlobalPosition with { Y = at.Y })) continue;
             (best, nearest) = (it, aside);
         }
+        if (Player.OnBed) best = null; // on a chair or a cushion the key is for sleeping
         if (best?.Drawing == _looking?.Drawing) { _looked = 0f; return; }
         if (best is null) { Look(null); _looked = 0f; return; }
         if (_looked == 0f) Player.Behold(best.Value.On.GlobalPosition);

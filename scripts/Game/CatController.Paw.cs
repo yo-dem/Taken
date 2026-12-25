@@ -61,7 +61,7 @@ public partial class CatController
         {
             var to = Level(cushion - GlobalPosition);
             float far = to.Length(), turn = far < 0.1f ? 0f : Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z)));
-            if (far > BatFrom || (turn > 2f && far > 0.35f) || Mathf.Abs(cushion.Y - GlobalPosition.Y) > SmallStep) continue;
+            if (far > BatFrom || (turn > 2f && far > 0.35f) || (Mathf.Abs(cushion.Y - GlobalPosition.Y) > SmallStep && !CanGetUp(cushion))) continue;
             // (It is wide: from its edge, not its middle.)
             if (Mathf.Max(0f, far - 0.15f) + 0.15f * turn < best) (best, _plant, _bowl, _bed, _bedFor) = (Mathf.Max(0f, far - 0.15f) + 0.15f * turn, null, null, cushion, 0f);
         }

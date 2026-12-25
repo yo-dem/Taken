@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using Taken.Tools;
 
@@ -282,21 +283,10 @@ public partial class Alley
         room.AddChild(_roomLight);
 
         // Someone's chair, and by the side wall the cat's things: a cushion, worn hollow, and a bowl of milk.
-        Color seat = new(0.5f, 0.36f, 0.25f);
-        var chair = new Node3D { Position = new Vector3(1.8f, 0f, -2.45f), RotationDegrees = new Vector3(0f, -28f, 0f) };
-        room.AddChild(chair);
-        Part(chair, new Vector3(0f, 0.44f, 0f), new Vector3(0.38f, 0.03f, 0.38f), seat);
-        foreach (float x in new[] { -0.165f, 0.165f })
-        {
-            Part(chair, new Vector3(x, 0.2125f, 0.165f), new Vector3(0.032f, 0.425f, 0.032f), seat * 0.8f);
-            Part(chair, new Vector3(x, 0.45f, -0.172f), new Vector3(0.032f, 0.9f, 0.032f), seat * 0.8f);
-        }
-        foreach (float y in new[] { 0.62f, 0.78f }) Part(chair, new Vector3(0f, y, -0.172f), new Vector3(0.3f, 0.08f, 0.018f), seat);
-        Part(chair, new Vector3(0.02f, 0.63f, -0.15f), new Vector3(0.26f, 0.44f, 0.012f), Slate, new Vector3(-3f, 0f, 2f)); // a shawl left over its back
-        Solid(new Vector3(1.56f, 0f, Back), new Vector3(Right - 1.56f, 0.46f, 0.69f)); // and the corner behind it
 
         var bed = new Vector3(1.98f, 0f, -1.75f); // along the side wall, clear of the drawings
         Cushion(room, bed, 0.2f);
+        Chair(room, new Vector3(1.8f, 0f, -2.45f), -28f);
 
         var bowl = new Bowl { Name = "Bowl", Position = new Vector3(2.0f, 0f, -1.05f), Clay = Plain(new Color(0.45f, 0.62f, 0.72f)), Dark = Plain(new Color(0.2f, 0.27f, 0.32f)), White = Plain(new Color(0.96f, 0.95f, 0.9f)) };
         room.AddChild(bowl);
@@ -304,6 +294,47 @@ public partial class Alley
 
         Picture(room, new Vector3(0.56f, 0.6f, Back + 0.006f), Drawing.Together);
         Picture(room, new Vector3(1.22f, 0.62f, Back + 0.006f), Drawing.Leaving);
+    }
+
+    /// <summary>
+    /// A chair, a shawl left over its back: the cat walks under it between the legs, jumps up onto the seat, and sleeps
+    /// there as on a cushion. Its legs are bodies of their own, walked round (CatController.Leg); seat and back vanish but
+    /// for their edges when they hide the cat, each by itself.
+    /// </summary>
+    private void Chair(Node3D into, Vector3 at, float yaw)
+    {
+        const float Half = 0.19f, Top = 0.455f, Thick = 0.03f, High = 0.9f, Leg = 0.032f, BackAt = -0.172f;
+        Color wood = new(0.5f, 0.36f, 0.25f);
+        var chair = new Node3D { Name = "Chair", Position = at, RotationDegrees = new Vector3(0f, yaw, 0f) };
+        into.AddChild(chair);
+        List<ShaderMaterial> under = [], behind = [];
+        StaticBody3D Body(Vector3 middle, Vector3 size, string mark)
+        {
+            var body = new StaticBody3D { Position = middle };
+            body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+            body.SetMeta(mark, true);
+            chair.AddChild(body);
+            return body;
+        }
+
+        under.Add(Vanishing(Part(chair, new Vector3(0f, Top - Thick / 2f, 0f), new Vector3(2f * Half, Thick, 2f * Half), wood)));
+        foreach (float x in new[] { -0.165f, 0.165f })
+            foreach (float z in new[] { BackAt, 0.165f })
+            {
+                float high = Top - Thick;
+                under.Add(Vanishing(Part(chair, new Vector3(x, high / 2f, z), new Vector3(Leg, high, Leg), wood * 0.8f)));
+                var leg = Body(new Vector3(x, high / 2f, z), new Vector3(Leg, high - 0.002f, Leg), CatController.Leg);
+                leg.SetMeta(CatController.NoClimb, true);
+                _legs.Add(leg);
+                if (z < 0f) behind.Add(Vanishing(Part(chair, new Vector3(x, (Top + High) / 2f, z), new Vector3(Leg, High - Top, Leg), wood * 0.8f)));
+            }
+        foreach (float y in new[] { 0.62f, 0.78f }) behind.Add(Vanishing(Part(chair, new Vector3(0f, y, BackAt), new Vector3(0.3f, 0.08f, 0.018f), wood)));
+        behind.Add(Vanishing(Part(chair, new Vector3(0.02f, 0.68f, BackAt + 0.022f), new Vector3(0.26f, 0.43f, 0.012f), Slate, new Vector3(-3f, 0f, 2f))));
+
+        Vector3 seat = new(2f * Half, Thick, 2f * Half), back = new(2f * Half, High - Top, 0.05f);
+        _screens.Add(new Screen(Body(new Vector3(0f, Top - Thick / 2f, 0f), seat, CatController.Seat), new Aabb(-seat / 2f, seat), under) { Furniture = true });
+        _screens.Add(new Screen(Body(new Vector3(0f, (Top + High) / 2f, BackAt), back, CatController.NoClimb), new Aabb(-back / 2f, back), behind) { Furniture = true });
+        _cushions.Add(chair.ToGlobal(new Vector3(0f, Top, 0.022f)));
     }
 
     /// <summary>
@@ -341,6 +372,7 @@ public partial class Alley
         _cushions.Add(into.ToGlobal(at + Vector3.Up * High));
     }
 
+    private readonly List<StaticBody3D> _legs = []; // of chairs: the camera takes no notice of them
     private readonly System.Collections.Generic.List<Bowl> _bowls = [];
     private readonly System.Collections.Generic.List<Vector3> _cushions = [];
 

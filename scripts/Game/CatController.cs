@@ -627,6 +627,27 @@ public partial class CatController : CharacterBody3D
         return hit.Count > 0 ? ((Vector3)hit["position"]).Y - GlobalPosition.Y : -3f;
     }
 
+    /// <summary>A mark on a chair's leg: not a wall, it goes round it; and on its seat: jumped up onto by its edge, open under it.</summary>
+    public const string Leg = "leg", Seat = "seat";
+
+    /// <summary>The leg of a chair right in its way: the way past it, on the side it is nearer to already; none if there is none.</summary>
+    private Vector3? RoundLeg(Vector3 way)
+    {
+        var side = way.Cross(Vector3.Up);
+        float reach = 0.16f + 0.25f * Cat.Speed;
+        foreach (float aside in new[] { 0f, -HalfWide, HalfWide })
+        {
+            var from = GlobalPosition + Vector3.Up * 0.1f + side * aside;
+            var hit = Ray(from, from + way * reach, solid: true);
+            if (hit.Count == 0 || !((Node)hit["collider"]).HasMeta(Leg)) continue;
+            var to = Level(((Node3D)hit["collider"]).GlobalPosition - GlobalPosition);
+            float off = to.Dot(side), clear = HalfWide + 0.04f - Mathf.Abs(off);
+            if (clear <= 0f) continue;
+            return (way * Mathf.Max(0.04f, to.Dot(way) - 0.05f) - side * (off < 0f ? -1f : 1f) * clear).Normalized();
+        }
+        return null;
+    }
+
     /// <summary>A mark (metadata) on a body the cat never jumps onto, however low it is.</summary>
     public const string NoClimb = "no_climb";
 
@@ -642,6 +663,15 @@ public partial class CatController : CharacterBody3D
         var beside = facing.Cross(Vector3.Up) * 0.05f;
         if (hit.Count == 0) hit = Ray(from + beside, from + beside + facing * 1.0f);
         if (hit.Count == 0) hit = Ray(from - beside, from - beside + facing * 1.0f);
+        // A seat on legs: its edge, over what lies beyond under it.
+        bool seat = false;
+        for (float high = 0.1f; high < HighestUp && !seat; high += 0.02f)
+        {
+            var at = GlobalPosition + Vector3.Up * high;
+            if (Ray(at, at + facing * 1.0f) is not { Count: > 0 } edge || !((Node)edge["collider"]).HasMeta(Seat)) continue;
+            if (hit.Count > 0 && !((Node)hit["collider"]).HasMeta(Leg) && Level((Vector3)hit["position"] - at).Length() < Level((Vector3)edge["position"] - at).Length()) break;
+            (hit, seat) = (edge, true);
+        }
         if (hit.Count == 0) return false;
         if (((Node)hit["collider"]).HasMeta(NoClimb)) return false;
         var normal = Flat((Vector3)hit["normal"]);
@@ -654,6 +684,8 @@ public partial class CatController : CharacterBody3D
         if (top.Count == 0) return false;
         float up = ((Vector3)top["position"]).Y - GlobalPosition.Y;
         if (up < 0.08f || up > HighestUp) return false;
+        // (Not through its back.)
+        if (seat && Ray(GlobalPosition + Vector3.Up * (up + 0.1f), over with { Y = GlobalPosition.Y + up + 0.1f }, solid: true).Count > 0) return false;
         var landing = over + Vector3.Up * (up + 0.02f);
         if (Ray(landing, landing + Vector3.Up * 0.22f).Count > 0) return false; // no room on top
         var head = GlobalPosition + Vector3.Up * 0.1f;
@@ -720,6 +752,7 @@ public partial class CatController : CharacterBody3D
             var from = GlobalPosition + Vector3.Up * high;
             var hit = Ray(from, from + facing * 1.5f, solid: true);
             if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-way.Normalized()) < Square) continue;
+            if (((Node)hit["collider"]).HasMeta(Leg)) continue; // it goes round that
             var met = (Vector3)hit["position"];
             float distance = (met - GlobalPosition).Dot(facing);
             if (nearest is { } n && n.Distance <= distance + 0.01f) continue;
@@ -758,6 +791,7 @@ public partial class CatController : CharacterBody3D
     private Vector3 Along(Vector3 wanted)
     {
         var way = wanted.Normalized();
+        if (RoundLeg(way) is { } round) return round;
         var from = GlobalPosition + Vector3.Up * 0.1f;
         var hit = Ray(from, from + way * 1.2f, solid: true);
         if (hit.Count > 0)
