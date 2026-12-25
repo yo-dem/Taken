@@ -71,6 +71,8 @@ public partial class CatController
         // Still going the way it went as it began, that is no steering off (unless it is away from the other).
         if (!held || way.Normalized().Dot(_fondHeld ?? Vector2.Zero) < 0.8f) _fondHeld = null;
         bool off = held && (_fondHeld is null || (_cuddle!.Coming && wanted.Normalized().Dot(_cuddle.To.Normalized()) < 0.3f));
+        // Face to face there is no going on through it.
+        if (!_cuddle!.Coming && held && wanted.Normalized().Dot(_cuddle.To.Normalized()) > 0.6f) off = false;
         if (off || leap || !IsOnFloor() || _cuddle!.Step(dt) is not { } move)
         {
             EndFond();
