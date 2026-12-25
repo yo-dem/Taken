@@ -320,6 +320,9 @@ public partial class PaperCat
         }
     }
 
+    /// <summary>For checking: the hips and the head as posed (world).</summary>
+    public (Transform3D Hips, Transform3D Head) BodyNow() => (_skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(B("hips")), _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(B("head")));
+
     /// <summary>For checking: where each paw is (world), and how long its leg is drawn (1: its own length, straight).</summary>
     public (Vector3 At, float Long)[] PawsNow()
     {

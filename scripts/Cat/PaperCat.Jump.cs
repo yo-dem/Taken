@@ -29,7 +29,7 @@ public partial class PaperCat
     public float JumpReach => Jumping ? Mathf.Min(1f, _jumpT / (Before + _flight)) : 1f;
 
     private float Before => JumpGather + JumpPush;
-    private float JumpLength => Descends ? DescLength : Before + _flight + (Hangs ? _haul + HangSettle : JumpLand);
+    private float JumpLength => _over ? OverLength : Descends ? DescLength : Before + _flight + (Hangs ? _haul + HangSettle : JumpLand);
 
     /// <summary>
     /// Jumps up onto something (positive <paramref name="up"/>) or down from it (negative), metres,
@@ -40,6 +40,7 @@ public partial class PaperCat
     public void Jump(float up, float ahead, float coming = 0f, float face = -1f, bool goOn = false)
     {
         _goOn = goOn;
+        _over = false;
         _jumpUp = up / PaperMesh.Cm;
         _jumpComing = coming / PaperMesh.Cm;
         _jumpAhead = ahead / PaperMesh.Cm;
@@ -79,6 +80,7 @@ public partial class PaperCat
     /// <summary>Where the jump has carried it at a moment (cm, up and ahead).</summary>
     private Vector3 CarryAt(float t)
     {
+        if (_over) return OverCarry(t);
         if (Descends) return DescendCarry(t);
         if (t < Before)
         {
@@ -95,9 +97,12 @@ public partial class PaperCat
     /// <summary>For checking: holds the jump at this many seconds from its start.</summary>
     public float? HoldJump;
 
+    private float _jumpStep;
+
     private void StepJump(float dt)
     {
         if (!Jumping) return;
+        _jumpStep = HoldJump is null ? dt : 0f;
         _jumpT = HoldJump ?? _jumpT + dt * (Descends ? DescTempo : 1f);
         if (_jumpT >= JumpLength) _jumpT = -1f;
     }
@@ -110,6 +115,11 @@ public partial class PaperCat
         ReadPaws(_standPaws); // where the paws stand, under the body however it moves
         bool rising = _jumpUp > 0f;
         float t = _jumpT;
+        if (_over)
+        {
+            PoseOver(t);
+            return;
+        }
         if (Descends)
         {
             PoseDescend(t);

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using Taken.Cat;
 using Taken.Tools;
 
 namespace Taken.Game;
@@ -45,7 +46,8 @@ public partial class Alley
         Low(2.15f, 10.55f, new(0.56f, 0.44f, 0.52f), -14f, label: true);
         Stack(2.72f, 11.6f, 8f, (new(0.6f, 0.52f, 0.5f), 0f), (new(0.52f, 0.46f, 0.46f), -13f));
         Stack(0.4f, 12.05f, -5f, (new(0.66f, 0.54f, 0.5f), 0f), (new(0.54f, 0.44f, 0.46f), 11f));
-        Low(1.22f, 12.2f, new(0.54f, 0.46f, 0.52f), 17f);
+        // (Near enough to the first to jump over to it.)
+        Low(1.5f, 11.5f, new(0.54f, 0.46f, 0.52f), 17f);
         // Before the gap.
         Stack(1.86f, 13.02f, -9f, (new(0.58f, 0.52f, 0.52f), 0f), (new(0.5f, 0.44f, 0.46f), 15f));
         Low(2.45f, 12.96f, new(0.52f, 0.42f, 0.48f), 6f);
@@ -183,12 +185,89 @@ public partial class Alley
         };
     }
 
+    /// <summary>
+    /// drive=down: on top of a low carton (box=<n>), standing back=<m> from its middle, then going that way (facing=<degrees>, gait=,
+    /// space=<s> with Space then, only=<s> let go of after that long); bodylog=1 prints how it goes.
+    /// </summary>
+    private void DownCarton()
+    {
+        var body = _screens.FindAll(s => !s.Body.HasMeta(CatController.NoClimb))[(int)Shot.Number("box", 0f)];
+        float yaw = Mathf.DegToRad(Shot.Number("facing", 180f));
+        var way = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+        _player.Position = body.Body.GlobalPosition + Vector3.Up * (body.Room.Size.Y / 2f + 0.005f) - way * Shot.Number("back", 0f);
+        _player.Rotation = new Vector3(0f, yaw, 0f);
+        _view.Yaw = yaw + Mathf.Pi + Mathf.DegToRad(Shot.Number("viewfrom", 0f));
+        _player.View = null;
+        float space = Shot.Number("space", 99f);
+        _player.Driver = t => t < 1.5f || t > 1.5f + Shot.Number("only", 99f) ? (Vector2.Zero, 0, t >= space && t < space + 0.02f) : (new Vector2(-way.X, way.Z), (int)Shot.Number("gait", 3f), t >= space && t < space + 0.02f);
+    }
+
+    /// <summary>
+    /// drive=over: jumps from one top to another across a gap, on two blocks put high over the lane for it, try after try, with
+    /// other gaps, heights, slants, places and gaits (overfrom=<n>, only that one with one=1); says OVER ON, FELL or NOJUMP.
+    /// </summary>
+    private void OverGaps()
+    {
+        const float Each = 3.5f, High = 4f;
+        var tops = new List<StaticBody3D>();
+        foreach (var _ in new[] { 0, 1 })
+        {
+            var top = new StaticBody3D();
+            top.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.54f, 0.44f, 0.52f) } });
+            top.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.54f, 0.44f, 0.52f) }, MaterialOverride = Plain(Cards[0]) });
+            AddChild(top);
+            tops.Add(top);
+        }
+        int first = (int)Shot.Number("overfrom", 0f), shown = -1;
+        var (way, gait, press, gap, up, what, told, jumped) = (Vector2.Zero, 3, 0f, 0f, 0f, "", false, false);
+        _player.View = null;
+        _player.Driver = t =>
+        {
+            if (t < 1.5f)
+            {
+                if (_player.Cat.CurrentPose == CatPose.Sitting) _player.Sit(); // up on its feet first
+                return (Vector2.Zero, 0, false);
+            }
+            t -= 1.5f;
+            int n = Shot.Args.ContainsKey("one") ? first : first + (int)(t / Each);
+            float into = Shot.Args.ContainsKey("one") ? t : t % Each;
+            if (n != shown)
+            {
+                (shown, told, jumped) = (n, false, false);
+                var random = new RandomNumberGenerator { Seed = (ulong)(500 + n) };
+                gap = random.RandfRange(0.12f, 0.7f);
+                up = random.RandfRange(-0.3f, 0.3f);
+                float slant = random.RandfRange(-0.35f, 0.35f);
+                tops[0].Position = new Vector3(1.5f, High, 5f);
+                tops[1].Position = new Vector3(1.5f + random.RandfRange(-0.12f, 0.12f), High + up, 5f + 0.52f + gap);
+                tops[1].RotationDegrees = new Vector3(0f, random.RandfRange(-12f, 12f), 0f);
+                way = new Vector2(-Mathf.Sin(slant), Mathf.Cos(slant));
+                gait = random.RandiRange(0, 3); // 0: standing at the edge
+                press = gait == 0 ? 1.4f : random.RandfRange(0.45f, 0.7f);
+                _player.Position = tops[0].Position + new Vector3(random.RandfRange(-0.12f, 0.12f), 0.225f, gait == 0 ? 0.2f : -0.15f);
+                _player.Rotation = new Vector3(0f, slant, 0f);
+                _player.Velocity = Vector3.Zero;
+                what = $"OVER #{n} gap={gap:0.00} up={up:0.00} slant={Mathf.RadToDeg(slant):0} gait={gait}";
+            }
+            jumped |= !_player.Settled;
+            if (into > Each - 0.1f && !told)
+            {
+                told = true;
+                var at = tops[1].ToLocal(_player.GlobalPosition);
+                bool on = Mathf.Abs(at.X) < 0.27f && Mathf.Abs(at.Z) < 0.26f && Mathf.Abs(at.Y - 0.22f) < 0.04f;
+                bool stayed = tops[0].ToLocal(_player.GlobalPosition).Y > 0.18f;
+                GD.Print($"{what} {(on ? "ON" : stayed ? "NOJUMP" : "FELL")} at={at:0.00}");
+            }
+            return into < 0.4f || gait == 0 || jumped || into > 1.6f ? (Vector2.Zero, 0, into > press && into < press + 0.02f) : (way, gait, into > press && into < press + 0.02f);
+        };
+    }
+
     /// <summary>drive=cartons: from the open box round the cartons to the barrier's gap (over=1: over the low ones, jumping).</summary>
     private void RoundCartons()
     {
         Vector2[] way = Shot.Args.ContainsKey("over")
-            ? [new(2.15f, 10.55f), new(1.9f, 11.4f), new(1.22f, 12.2f), new(1.7f, 12.5f), new(2.45f, 12.96f), new(2.3f, 13.6f), new(GapMid, 14.1f)]
-            : [new(1.5f, 10.3f), new(1.9f, 11.5f), new(1.72f, 12.35f), new(1.3f, 12.85f), new(1.35f, 13.6f)];
+            ? [new(2.15f, 10.55f), new(1.5f, 11.5f), new(1.45f, 12.5f), new(2.45f, 12.96f), new(2.3f, 13.6f), new(GapMid, 14.1f)]
+            : [new(1.5f, 10.3f), new(2.08f, 11.5f), new(1.75f, 12.35f), new(1.3f, 12.85f), new(1.35f, 13.6f)];
         int next = 0;
         _player.View = null;
         _player.Position = new Vector3(1.8f, 0.01f, 9f);

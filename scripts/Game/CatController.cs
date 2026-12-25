@@ -225,9 +225,16 @@ public partial class CatController : CharacterBody3D
         // At an edge with a drop ahead it goes on down, in its stride; only trotting (Shift held), or if there is
         // no way down, it stops at it, and Space jumps down. (Only going the way it is steered: not off an edge it merely swings past, turning.) Space toward something it can reach jumps up onto it.
         var facing = Flat(GlobalBasis.Z);
+        // Another top across a gap: with Space, over to it.
+        if (leap && _runUp <= 0f && !mouth && IsOnFloor()) { if (_overTo is not null || FindOver(still ? facing : wanted.Normalized())) leap = false; }
+        if (_overTo is not null)
+        {
+            if (GoOver(ref wanted, ref rung, dt)) return;
+            if (_overTo is not null) still = false;
+        }
         var asked = wanted; // the way the player pushes, whatever is there
         if (!still && !reversing && !mouth && IsOnFloor()) wanted = Along(wanted);
-        bool toward = !still && wanted.Normalized().Dot(facing) > 0.5f;
+        bool toward = !still && _overTo is null && wanted.Normalized().Dot(facing) > 0.5f;
         // How far ahead the edge is, if near: it runs on until it must slow to stop at it, as at a wall.
         float? edgeAt = IsOnFloor() ? EdgeAhead(EdgeStop + Stopping(0.9f) + 0.12f) : null;
         bool edge = edgeAt is not null;
@@ -241,9 +248,12 @@ public partial class CatController : CharacterBody3D
             if (IsOnFloor() && Drop(0.25f) is not null)
             {
                 // This frame's stride first, then down from there: never a frame standing still.
+                // (Not yet: back where it was, or it would go twice as far this frame.)
+                var stood = GlobalPosition;
                 Velocity = facing * Cat.Speed;
                 Slide();
                 if (TryDown(facing)) { _runOff = false; return; }
+                GlobalPosition = stood;
             }
             edge = false;
             leap = false;
@@ -259,7 +269,7 @@ public partial class CatController : CharacterBody3D
         // A wall or a block ahead: going at it without Space, it slows in time to stop short of it,
         // where it would jump from, never running into it. (Space there jumps up, if it can.)
         var way0 = still ? facing : wanted;
-        var sight = !mouth && _runUp <= 0f && (still || wanted.Normalized().Dot(facing) > 0.3f) ? WallAhead(facing, way0) : null;
+        var sight = !mouth && _overTo is null && _runUp <= 0f && (still || wanted.Normalized().Dot(facing) > 0.3f) ? WallAhead(facing, way0) : null;
         float? wall = sight?.Distance;
         float stopAt = Cat.Face["jumpTakeoff"] * PaperMesh.Cm;
         // A low step up (a terrace) ahead: no slowing for it; near enough, up it goes, as with Space.
@@ -832,7 +842,7 @@ public partial class CatController : CharacterBody3D
     private void Carry(float dt, bool going, int rung)
     {
         // Up on top and asked to go on: it goes, rather than settle first.
-        bool down = Cat.JumpGoal.Up < 0f;
+        bool down = Cat.JumpGoal.Up < 0f || Cat.JumpingOver;
         if (going) Cat.EndJump(Asked(rung));
         if (!Cat.Jumping)
         {

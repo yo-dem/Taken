@@ -17,3 +17,19 @@ public partial class PawLog(CatController player) : Node
         GD.Print(line.Replace(',', '.'));
     }
 }
+
+/// <summary>For checking (`bodylog=1`): each frame, in cm and degrees: the cat, its hips (height, ahead, pitch), its head, the camera (place, pitch); JUMP or not.</summary>
+public partial class BodyLog(CatController player, FollowCamera view) : Node
+{
+    private int _n;
+    public override void _Ready() => ProcessPriority = 1001;
+
+    public override void _Process(double delta)
+    {
+        var on = player.GlobalBasis.Z;
+        var (hips, head) = player.Cat.BodyNow();
+        var eye = view.Camera.GlobalTransform;
+        float Ahead(Vector3 p) => p.Dot(on) * 100f;
+        GD.Print($"BODY {_n++} {player.GlobalPosition.Y * 100f:0.00} {Ahead(player.GlobalPosition):0.00} {hips.Origin.Y * 100f:0.00} {Ahead(hips.Origin):0.00} {Mathf.RadToDeg(Mathf.Asin(-hips.Basis.Z.Normalized().Y)):0.0} {head.Origin.Y * 100f:0.00} {Ahead(head.Origin):0.00} {eye.Origin.Y * 100f:0.00} {Ahead(eye.Origin):0.00} {Mathf.RadToDeg(eye.Basis.GetEuler().X):0.0} {(player.Cat.Jumping ? 1 : 0)} {player.Cat.Speed * 100f:0.0}".Replace(',', '.'));
+    }
+}

@@ -125,6 +125,8 @@ public partial class PaperCat
 
         // Nose down over the edge, looking where it will land; easing as it pushes off, a little nose
         // down still for the front paws to land first; level as the hind ones come down.
+        // (Always further down, in one go, never back up between the leaning and the fall: that showed as a jerk.)
+        float tipping = Mathf.SmoothStep(0f, 1f, Mathf.Clamp(pushed / (DescPush + _descFall * 0.5f), 0f, 1f));
         float pitch, high = 0f, gaze, arc;
         if (pushed < 0f)
         {
@@ -134,14 +136,14 @@ public partial class PaperCat
         }
         else if (flown < 0f)
         {
-            pitch = Mathf.Lerp(lean, lean * 0.75f, u);
+            pitch = Mathf.Lerp(lean, _descSteep, tipping);
             gaze = 18f;
             arc = 0.5f + 0.5f * u;
         }
         else if (r <= 0f)
         {
             // Falling steep, nose down, the hind end up: the front paws will land first.
-            pitch = Mathf.Lerp(lean * 0.75f, _descSteep, Mathf.SmoothStep(0f, 0.5f, s));
+            pitch = Mathf.Lerp(lean, _descSteep, tipping);
             gaze = 18f * (1f - s);
             arc = 1f - 0.4f * s;
         }
@@ -156,6 +158,8 @@ public partial class PaperCat
             gaze = 0f;
             arc = 0.6f * (1f - k);
         }
+
+        if (InStride && r <= 0f) pitch = _descSteep * Mathf.SmoothStep(0f, 1f, Mathf.Clamp(t / (DescOff + _descFall * 0.45f), 0f, 1f));
 
         int hips = B("hips");
         var before = _skeleton.GetBoneGlobalPose(hips);
