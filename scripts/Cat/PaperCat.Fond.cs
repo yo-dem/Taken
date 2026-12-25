@@ -61,6 +61,15 @@ public partial class PaperCat
         return (far - near) / PaperMesh.Cm;
     }
 
+    /// <summary>How high over the floor its head is, at its lowest (cm; below 0 in it).</summary>
+    public float HeadLow()
+    {
+        var place = HeadPlace();
+        float low = float.MaxValue;
+        foreach (var p in HeadPoints()) low = Mathf.Min(low, (place * p).Y);
+        return (low - ((Node3D)GetParent()).GlobalPosition.Y) / PaperMesh.Cm;
+    }
+
     /// <summary>The top of its head, in the world.</summary>
     public Vector3 Crown => HeadPlace() * ((HeadCentre - HeadRest + new Vector3(0f, 3.4f, 0f)) * PaperMesh.Cm);
 

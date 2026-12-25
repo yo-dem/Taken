@@ -6,16 +6,18 @@ namespace Taken.Game;
 
 /// <summary>
 /// A pounce on another cat, in play: lying low the kitten turns to it, wiggles its rump and springs; the other, startled too
-/// late, is bowled over onto its side and bats back at it from there; up again, both rear up and box, going round each
-/// other; then they spring apart, turn about and run off, each its own way. Nobody is hurt.
+/// late, goes over, shoulders first, onto its side, and hugs and kicks it from there while it scrabbles over it; it kicks
+/// itself free; a moment low, eye to eye; then the other has its turn, up on its hind legs over the kitten, that sits back and
+/// wards it off; they spring apart, turn about and run off, each its own way. Nobody is hurt. The two never do the same at
+/// the same time, and every part of a body follows the one before it, a little late and a little too far.
 /// </summary>
 public sealed class Scuffle
 {
-    private enum Part { Stalk, Wiggle, Spring, Sprawl, Box, Apart, Turn, Away }
+    private enum Part { Stalk, Wiggle, Spring, Floor, Loose, Clash, Apart, Turn, Away }
 
     private const float Far = 0.8f;                    // it springs from no further
-    private const float Meet = 0.165f, Boxing = 0.165f;  // from middle to middle: landing on it; reared up, boxing
-    private const float Wiggles = 1.35f, Sprawls = 1.35f, Boxes = 1.9f, Parts = 0.34f; // seconds
+    private const float Meet = 0.165f;                 // from middle to middle, landing on it
+    private const float Wiggles = 1.35f, Floors = 2.1f, Looses = 0.95f, Clashes = 1.15f, Parts = 0.34f; // seconds
 
     /// <summary>One of the two.</summary>
     private sealed class Fighter(CollisionObject3D body, PaperCat cat)
@@ -23,21 +25,29 @@ public sealed class Scuffle
         public readonly CollisionObject3D Body = body;
         public readonly PaperCat Cat = cat;
         public readonly Walker Walk = new(body, cat) { Runs = true };
-        public readonly float[] Swat = [9f, 9f];     // how long ago each front paw struck (left, right; seconds)
-        public float Next, Duck;                     // until it strikes again; its head drawn back from a blow
-        public int Paw;
-        public float Roll, Hop, HopAt = -1f;
+        public float Seed;
         public Vector3 From, To;                     // of the about-turn; where it runs to
         public float FromYaw, Yaw;
         public bool Turning, There;
         private float[] _now = new GestureKey(0f).Numbers();
+        private readonly float[] _going = new float[GestureKey.Count];
 
-        /// <summary>Eases into how it is to be, and on top of that, at once, what is quick.</summary>
-        public void Be(GestureKey to, float dt, float rate = 15f, System.Action<GestureKey>? quick = null)
+        // How quickly each part answers, from the hips out: what hangs on another comes after it. (Radians a second.)
+        private static float Answers(int i) => i switch
+        {
+            < 6 => 17f, < 9 => 15f, < 12 => 13.5f, < 15 => 13f, < 18 => 8f, < 27 => 18f, _ => 27f,
+        };
+
+        /// <summary>Swings into how it is to be, as something with weight does; on top of that, at once, what is quick.</summary>
+        public void Be(GestureKey to, float dt, float quicker = 1f, float held = 0.62f, System.Action<GestureKey>? quick = null)
         {
             var n = to.Numbers();
-            float k = 1f - Mathf.Exp(-dt * rate);
-            for (int i = 0; i < n.Length; i++) _now[i] += (n[i] - _now[i]) * k;
+            for (int i = 0; i < n.Length; i++)
+            {
+                float w = Answers(i) * quicker;
+                _going[i] += (w * w * (n[i] - _now[i]) - 2f * held * w * _going[i]) * dt;
+                _now[i] += _going[i] * dt;
+            }
             var key = GestureKey.From((float[])_now.Clone());
             quick?.Invoke(key);
             Cat.Romp = key;
@@ -46,9 +56,9 @@ public sealed class Scuffle
         public void Done()
         {
             Cat.Romp = null;
-            (Roll, Hop, HopAt) = (0f, 0f, -1f);
             Cat.Roll(0f);
             _now = new GestureKey(0f).Numbers();
+            System.Array.Clear(_going);
         }
     }
 
@@ -59,7 +69,7 @@ public sealed class Scuffle
     private float _for, _wag, _facing, _round, _side, _spin;
     private Vector3 _ground;             // the middle of where they scuffle
     private Vector3 _start, _was;        // where the kitten sprang from; where the other sat
-    private float _wasYaw, _gap;
+    private float _wasYaw, _gap, _kick, _yield, _chin;
     private bool _legs;                  // the kitten's legs going, as it turns to it
     private float _stay = 2.2f;          // how long the other sits looking, before it goes back to what it did
 
@@ -129,7 +139,7 @@ public sealed class Scuffle
                 float much = Mathf.SmoothStep(0f, 0.2f, share) * (1f - 0.85f * Bell(share, 0.5f, 0.1f)) * (1f - Mathf.SmoothStep(0.9f, 1f, share));
                 _wag += dt * Mathf.Tau * (share < 0.5f ? 2.9f : 4.1f);
                 float wag = Mathf.Sin(_wag) * much;
-                _me.Be(new GestureKey(0f) { Lift = new(0f, 0.9f * much, -0.5f), Pelvis = new(9f, 0f, 0f), Chest = new(-8f, 0f, 0f), Head = new(-3f, 0f, 0f), Ears = new(8f, 0f, 0f) }, dt, 9f, k =>
+                _me.Be(new GestureKey(0f) { Lift = new(0f, 0.9f * much, -0.5f), Pelvis = new(9f, 0f, 0f), Chest = new(-8f, 0f, 0f), Head = new(-3f, 0f, 0f), Ears = new(8f, 0f, 0f) }, dt, 0.8f, 1f, k =>
                 {
                     k.Lift.X += 1.25f * wag;
                     k.Pelvis += new Vector3(0f, 14f * wag, 8f * wag);
@@ -159,71 +169,31 @@ public sealed class Scuffle
                     var place = _ground + Way(_facing) * (Meet / 2f + 0.02f);
                     _it.Body.GlobalPosition = _was.Lerp(place, Mathf.SmoothStep(0f, 1f, up));
                     _it.Body.GlobalRotation = new Vector3(0f, Mathf.LerpAngle(_wasYaw, _facing + Mathf.Pi, Mathf.SmoothStep(0f, 1f, up)), 0f);
-                    _it.Hop = 0.045f * 4f * up * (1f - up);
-                    _it.Cat.Roll(0f, _it.Hop);
+                    _it.Cat.Roll(0f, 0.045f * 4f * up * (1f - up));
                     _it.Be(new GestureKey(0f) { Pelvis = new(-16f, 0f, 0f), Neck = new(-24f, 0f, 0f), Head = new(10f, 0f, 14f * _side), Ears = new(-35f, 0f, 0f), Paw = Paws(new(0f, 2.5f, 2f), new(0f, 2.5f, 2f)) }, dt);
                     (_it.Cat.LookYaw, _it.Cat.Alert) = (null, false);
                 }
                 if (_me.Cat.OverReach < 1f) break;
                 _gap = To.Length();
-                (_me.Next, _it.Next) = (0.05f, 0.25f);
-                Now(Part.Sprawl);
+                (_me.Seed, _it.Seed) = (_rng.RandfRange(0f, 50f), _rng.RandfRange(0f, 50f));
+                Now(Part.Floor);
                 break;
 
-            case Part.Sprawl:
-                Fly(dt);
-                // Bowled over onto its side, batting and kicking; the kitten over it, a paw and then the other.
-                float down = Mathf.SmoothStep(0f, 0.22f, _for) * (1f - Mathf.SmoothStep(Sprawls - 0.36f, Sprawls, _for));
-                _it.Roll = _side * down * (96f + 7f * Mathf.Sin(_for * 9f));
-                _it.Cat.Roll(_it.Roll, 0.02f * Bell(_for, 0.1f, 0.12f) + 0.025f * Bell(_for, Sprawls - 0.18f, 0.16f));
-                float kick = Mathf.Sin(_for * 21f);
-                Fight(_it, dt, new GestureKey(0f)
-                {
-                    Pelvis = new(14f * down, 0f, 0f), Chest = new(-6f * down, 0f, 0f), Neck = new(-24f + 18f * down, 0f, 0f), Head = new(-6f * down, 0f, -20f * _side * down), Ears = new(-38f, 8f, 0f), Shut = 0.35f,
-                    Paw = [new(0f, 3f * down + 1.2f * kick * down, 1.5f * down + 1.8f * kick * down), Vector3.Zero, new(0f, 3f * down - 1.2f * kick * down, 1.5f * down - 1.8f * kick * down), Vector3.Zero],
-                }, guard: new Vector3(0f, 2.6f, 3f) * down, strike: new Vector3(0f, 3.4f, 6.8f) * down, every: 0.2f);
-                // The other getting up, it rears up and draws its head out of the way.
-                float up1 = Mathf.SmoothStep(Sprawls - 0.6f, Sprawls - 0.25f, _for);
-                Fight(_me, dt, Reared(Mathf.Lerp(0.5f, 0.9f, up1), Mathf.Lerp(46f * Mathf.SmoothStep(0.05f, 0.3f, _for), -14f, up1)), guard: new(0f, 4.6f, 3.4f), strike: new(0f, 4.2f, 6.6f), every: 0.24f);
-                Close(dt, Meet + 0.035f * up1, Way(_facing));
-                if (_for < Sprawls) break;
-                _round = _facing;
-                _spin = 0f;
-                Now(Part.Box);
-                break;
-
-            case Part.Box:
-                // Both up on their hind legs, boxing, going round each other.
-                Fly(dt);
-                float rears = Mathf.SmoothStep(0f, 0.22f, _for);
-                _it.Cat.Roll(0f, Hops(_it, dt));
-                _me.Cat.Roll(0f, Hops(_me, dt));
-                float tread = Mathf.Sin(_for * 24f);
-                foreach (var (one, sign) in new[] { (_me, 1f), (_it, -1f) })
-                {
-                    var key = Reared(rears, one.Duck > 0f ? -9f : 4f);
-                    key.Paw[GestureKey.LeftHind] = new(0f, 0.8f * Mathf.Max(0f, sign * tread) * rears, 0f);
-                    key.Paw[GestureKey.RightHind] = new(0f, 0.8f * Mathf.Max(0f, -sign * tread) * rears, 0f);
-                    Fight(one, dt, key, guard: new(0f, 8.2f, 4f), strike: new(0f, 9.4f, 7.4f), every: 0.27f);
-                }
-                _spin = Mathf.Lerp(_spin, _side * 1.5f * Mathf.Sin(Mathf.Pi * Mathf.Min(1f, _for / Boxes)), 1f - Mathf.Exp(-dt * 6f));
-                _round += _spin * dt;
-                Close(dt, Boxing + 0.012f * Mathf.Sin(_for * 7f), Way(_round));
-                if (_for < Boxes) break;
-                (_me.HopAt, _it.HopAt) = (0f, 0f);
-                Flee();
-                Now(Part.Apart);
-                break;
+            case Part.Floor: Floor(dt); break;
+            case Part.Loose: Loose(dt); break;
+            case Part.Clash: Clash(dt); break;
 
             case Part.Apart:
                 // Down, and a spring back from each other.
                 foreach (var one in new[] { _me, _it })
                 {
                     float u = Mathf.Min(1f, _for / Parts);
-                    one.Be(new GestureKey(0f) { Neck = new(-20f * (1f - u), 0f, 0f) }, dt, 20f);
+                    one.Be(new GestureKey(0f) { Neck = new(-20f * (1f - u), 0f, 0f) }, dt, 1.5f, 1f);
                     one.Cat.Roll(0f, 0.03f * 4f * u * (1f - u));
                 }
-                Close(dt, Boxing + 0.09f * Mathf.SmoothStep(-0.4f, 0.45f, _for / Parts), Way(_round), quick: true);
+                Near("Apart", dt);
+                _gap = Mathf.MoveToward(_gap, 0.255f, dt * 1.1f);
+                foreach (var (one, sign) in new[] { (_me, -1f), (_it, 1f) }) Put(one, _ground + Way(_round) * (sign * _gap / 2f), YawOf(Way(_round) * -sign), dt, 20f);
                 if (_for < Parts) break;
                 foreach (var one in new[] { _me, _it })
                 {
@@ -262,69 +232,221 @@ public sealed class Scuffle
     }
 
     private static float Bell(float t, float at, float wide) => Mathf.Exp(-(t - at) * (t - at) / (wide * wide * 0.5f));
+    private static float Rise(float t, float from, float to) => Mathf.SmoothStep(from, to, t);
+
+    /// <summary>Wandering between about -1 and 1, never twice the same way.</summary>
+    private static float Drift(float t, float seed) => (Mathf.Sin(t + seed) + 0.7f * Mathf.Sin(2.3f * t + 1.7f * seed) + 0.45f * Mathf.Sin(3.9f * t + 2.9f * seed)) / 1.7f;
 
     private static Vector3[] Paws(Vector3 left, Vector3 right) => [Vector3.Zero, left, Vector3.Zero, right];
 
-    /// <summary>Reared up on its hind legs, so much (0 to 1), its head put forward or drawn back.</summary>
-    private static GestureKey Reared(float much, float head) => new(0f)
-    {
-        Lift = new Vector3(0f, -1.3f, 1.2f) * much, Pelvis = new(-44f * much, 0f, 0f), Chest = new(-6f * much, 0f, 0f), Neck = new((22f + head) * much, 0f, 0f), Head = new(24f * much, 0f, 0f),
-        Tail = new(40f * much, 0f, 0f), Ears = new(-34f, 8f, 0f), Shut = 0.25f,
-    };
+    private const int LH = GestureKey.LeftHind, LF = GestureKey.LeftFront, RH = GestureKey.RightHind, RF = GestureKey.RightFront;
 
-    /// <summary>How it strikes: now one paw, now the other, now two quick ones, never at even times.</summary>
-    private void Fight(Fighter one, float dt, GestureKey key, Vector3 guard, Vector3 strike, float every)
+    /// <summary>The front paws gone round with the shoulders, turned so far over against the hips (degrees).</summary>
+    private static Vector3 Round(bool left, float twist)
     {
-        one.Duck -= dt;
-        if ((one.Next -= dt) <= 0f)
-        {
-            one.Paw = _rng.Randf() < 0.75f ? 1 - one.Paw : one.Paw;
-            one.Swat[one.Paw] = 0f;
-            one.Next = every * _rng.RandfRange(0.55f, 1.7f);
-            var hit = one == _me ? _it : _me;
-            if (_rng.Randf() < 0.45f) hit.Duck = 0.22f;
-        }
-        for (int p = 0; p < 2; p++)
-        {
-            float t = one.Swat[p] += dt, out1 = Mathf.SmoothStep(0f, 0.07f, t) * (1f - Mathf.SmoothStep(0.1f, 0.24f, t));
-            int paw = p == 0 ? GestureKey.LeftFront : GestureKey.RightFront;
-            float side = p == 0 ? 1f : -1f;
-            // From outside, over and inward, the paw turned down as it lands.
-            key.Paw[paw] = guard.Lerp(strike, out1) + new Vector3(-side * 1.1f * out1 + side * 0.5f * (1f - out1), 1.6f * Bell(t, 0.05f, 0.06f), 0f) * Mathf.Min(1f, guard.Length() / 3f);
-            key.Turn[paw] = new Vector3(-35f + 55f * out1, 0f, 0f) * Mathf.Min(1f, guard.Length() / 5f);
-            key.Chest += new Vector3(0f, -side * 9f * out1, 0f);
-            key.Head += new Vector3(0f, side * 6f * out1, 0f);
-        }
-        one.Be(key, dt, 24f);
+        var from = new Vector3(left ? 1.9f : -1.9f, -5.1f, 0f);
+        return from.Rotated(Vector3.Back, Mathf.DegToRad(twist)) - from;
+    }
+
+    private void Put(Fighter one, Vector3 at, float yaw, float dt, float quick)
+    {
+        one.Body.GlobalPosition = one.Body.GlobalPosition.Lerp(at, 1f - Mathf.Exp(-dt * quick));
+        one.Body.GlobalRotation = new Vector3(0f, Mathf.LerpAngle(one.Body.GlobalRotation.Y, yaw, 1f - Mathf.Exp(-dt * quick * 0.8f)), 0f);
         one.Cat.LookYaw = null;
     }
 
-    /// <summary>A small hop now and then, as it boxes (metres off the floor).</summary>
-    private float Hops(Fighter one, float dt)
+    /// <summary>
+    /// Down on its side it keeps its head off the floor, as a falling cat does: the neck bent toward what is up for it, rolled over so far
+    /// (degrees), as much as it takes and a little before.
+    /// </summary>
+    private System.Action<GestureKey> ChinUp(float over, float dt)
     {
-        const float Long = 0.2f;
-        if (one.HopAt < 0f && _for > 0.3f && _for < Boxes - 0.3f && _rng.Randf() < dt * 1.6f) one.HopAt = 0f;
-        if (one.HopAt < 0f) return 0f;
-        float u = (one.HopAt += dt) / Long;
-        if (u < 1f) return 0.018f * 4f * u * (1f - u);
-        one.HopAt = -1f;
-        return 0f;
+        float low = _it.Cat.HeadLow() - 1.4f;
+        _chin = Mathf.Clamp(_chin + (low < 0f ? -low * 130f : -Mathf.Min(low, 4f) * 30f) * dt, 0f, 62f);
+        float a = Mathf.DegToRad(over), much = Mathf.Max(_chin, (_part == Part.Floor ? 22f + 42f * Bell(_for, 0.28f, 0.2f) : 18f) * Mathf.Max(0f, Mathf.Sin(a)));
+        var up = new Vector3(-Mathf.Cos(a), -_side * Mathf.Sin(a), 0f) * much;
+        return k => (k.Neck, k.Head) = (k.Neck + up * 0.65f, k.Head + up * 0.35f);
     }
 
-    /// <summary>The two about the middle, that far from each other, face to face, their heads never in each other.</summary>
-    private void Close(float dt, float far, Vector3 way, bool quick = false)
+    /// <summary>How far their heads are in each other; as they come to touch, the two give way a little (<see cref="_yield"/>, metres), and only slowly come back.</summary>
+    private void Near(string what, float dt)
     {
-        float into = PaperCat.HeadsIn(_me.Cat, _it.Cat);
-        if (_log && (int)(_for * 20f) != (int)((_for - dt) * 20f)) GD.Print($"HEADS {_part} {_for:0.00}s in={into:0.00}cm far={To.Length():0.000}");
-        if (_me.Cat.Jumping) return;
-        float to = quick ? far : Mathf.Clamp(_gap + (into > -0.2f ? 0.02f : 0f), far, far + 0.05f);
-        _gap = Mathf.MoveToward(_gap, to, dt * (quick ? 1.1f : 0.16f));
-        foreach (var (one, sign) in new[] { (_me, -1f), (_it, 1f) })
+        float into = PaperCat.HeadsIn(_me.Cat, _it.Cat) + 0.5f;
+        _yield = Mathf.Clamp(_yield + (into > 0f ? into * 0.3f : Mathf.Max(into, -1f) * 0.03f) * dt, 0f, 0.03f);
+        if (_log && (int)(_for * 20f) != (int)((_for - dt) * 20f)) GD.Print($"HEADS {what} {_for:0.00}s in={into - 0.5f:0.00}cm low={_it.Cat.HeadLow():0.0} {_me.Cat.HeadLow():0.0} far={To.Length():0.000}");
+    }
+
+    // ----- The scuffle -----
+
+    /// <summary>
+    /// Bowled over: its shoulders go first and the hips after them, round until its belly is to the kitten; curled up, it hugs
+    /// it and kicks with both hind paws, in bursts, writhing. The kitten over it, down in front, scrabbling with its hind legs, nips at its neck.
+    /// </summary>
+    private void Floor(float dt)
+    {
+        Fly(dt);
+        Near("Floor", dt);
+        float t = _for, s = _side, free = Rise(t, Floors - 0.3f, Floors); // at last it kicks itself free
+        // Over: the front quick, the rear later, each a little too far; then rocking between its side and its back.
+        float rocks = Rise(t, 0.35f, 0.8f);
+        float front = 108f * Rise(t, 0f, 0.24f) + 6f * Bell(t, 0.3f, 0.12f) + rocks * 15f * Drift(t * 4.2f, _it.Seed);
+        float rear = 100f * Rise(t, 0.09f, 0.4f) + 9f * Bell(t, 0.45f, 0.14f) + rocks * 15f * Drift(t * 4.2f - 0.7f, _it.Seed);
+        float down = Rise(t, 0.05f, 0.38f), twist = -s * (front - rear);
+        _it.Cat.Roll(s * rear, 0.012f * Bell(t, 0.06f, 0.08f) + 0.026f * Bell(t, 0.3f, 0.15f) + 0.006f * Bell(t, 0.5f, 0.07f));
+
+        // Kicks: a burst, a breath, a burst; the last the hardest.
+        float bursts = Mathf.Clamp(Rise(Drift(t * 3.1f, _it.Seed + 9f), -0.15f, 0.25f) + free, 0f, 1f) * Rise(t, 0.45f, 0.6f);
+        _kick += dt * Mathf.Tau * 5.2f;
+        float kick = free > 0f ? Rise(t, Floors - 0.2f, Floors - 0.06f) : bursts * (0.5f - 0.5f * Mathf.Cos(_kick)), late = bursts * (0.5f - 0.5f * Mathf.Cos(_kick - 0.6f));
+        float writhe = rocks * Drift(t * 5.3f, _it.Seed + 4f), hug = Rise(t, 0.2f, 0.5f) * (1f - free);
+        var key = new GestureKey(0f)
         {
-            var at = _ground + way * (sign * _gap / 2f);
-            one.Body.GlobalPosition = one.Body.GlobalPosition.Lerp(at, 1f - Mathf.Exp(-dt * 20f));
-            one.Body.GlobalRotation = new Vector3(0f, Mathf.LerpAngle(one.Body.GlobalRotation.Y, YawOf(way * -sign), 1f - Mathf.Exp(-dt * 12f)), 0f);
-        }
+            Pelvis = new Vector3(-20f + 16f * kick, 11f * writhe, 0f) * down, Chest = new(32f * down - 6f * kick, -17f * writhe, twist),
+            Neck = new(6f * down, -8f * writhe, 14f * s * down), Head = new(8f * down + 7f * rocks * Drift(t * 6.1f, _it.Seed + 2f), 10f * rocks * Drift(t * 3.7f, _it.Seed + 6f), 26f * s * down),
+            Tail = new(-40f * down, 70f * Drift(t * 4.4f, _it.Seed + 1f), 0f), Ears = new(-34f, 10f, 0f), Shut = 0.3f * down + 0.4f * bursts,
+        };
+        // Drawn up to its belly, and out at the kitten.
+        key.Paw[LH] = new Vector3(-0.3f, Mathf.Lerp(3.4f, -0.9f, kick), 2.2f + 0.9f * kick) * down;
+        key.Paw[RH] = new Vector3(0.3f, Mathf.Lerp(3f, -0.9f, late), 1.8f + 0.9f * late) * down;
+        key.Turn[LH] = key.Turn[RH] = new Vector3(30f * down, 0f, 0f);
+        // Its front paws round the kitten's neck, now drawn in, now slipping off and grabbing again.
+        float pulls = 0.5f + 0.5f * Drift(t * 4.9f, _it.Seed + 12f), slips = Rise(Drift(t * 3.3f, _it.Seed + 20f), 0.35f, 0.7f) * rocks;
+        key.Paw[LF] = Round(true, twist) + new Vector3(1f, 1.4f + 1.3f * pulls, 1.6f) * down + new Vector3(0.6f, -1.8f, 1.8f) * slips * hug;
+        key.Paw[RF] = Round(false, twist) + new Vector3(-1f, 2.2f + 1.1f * (1f - pulls), 2.3f) * down + new Vector3(-0.4f, -1.4f, -0.8f) * slips * hug;
+        key.Turn[LF] = new Vector3(-25f, 0f, -20f) * hug;
+        key.Turn[RF] = new Vector3(-25f, 0f, 20f) * hug;
+        _it.Be(key, dt, 1f, 0.5f, ChinUp(front, dt));
+
+        // The kitten: after its landing down onto it, then this way and that, held and shaken.
+        float on = Rise(t, 0.12f, 0.42f) * (1f - free), nips = Rise(Drift(t * 3.6f, _me.Seed), -0.1f, 0.35f) * on;
+        float pull = Drift(t * 4.6f, _me.Seed + 3f) * on, tread = t * Mathf.Tau * 2.6f;
+        var mine = new GestureKey(0f)
+        {
+            Lift = new(0.7f * pull, -0.9f * on, 0.6f * on), Pelvis = new(9f * on - 14f * free, 9f * pull, 6f * pull), Chest = new(5f * on, -13f * pull, -9f * pull),
+            Neck = new(16f * on + 9f * nips - 18f * free - 700f * _yield, 9f * Drift(t * 5.1f, _me.Seed + 8f) * on, 0f),
+            Head = new(8f * on + 8f * nips * Mathf.Sin(t * 26f), 16f * nips * Mathf.Sin(t * 19f), 15f * Drift(t * 4f, _me.Seed + 5f) * on),
+            Tail = new(-10f * on, 80f * Drift(t * 4.9f, _me.Seed + 1f), 0f), Ears = new(-26f * on, 8f, 0f), Shut = 0.35f * nips,
+        };
+        // One paw holding it down, the other shifting its hold; the hind ones braced wide, stepping.
+        float shifts = Rise(Drift(t * 3.9f, _me.Seed + 15f), 0f, 0.5f) * on;
+        mine.Paw[LF] = new Vector3(0.7f, 3.1f + 2.2f * shifts, 2.7f + 1.2f * shifts) * on;
+        mine.Paw[RF] = new Vector3(-0.8f, 3.9f - 0.6f * shifts, 1.9f + 0.7f * pull) * on;
+        mine.Paw[LH] = new Vector3(0.7f, 0.9f * Mathf.Max(0f, Mathf.Sin(tread)) * Mathf.Abs(pull), -0.5f) * on;
+        mine.Paw[RH] = new Vector3(-0.7f, 0.9f * Mathf.Max(0f, -Mathf.Sin(tread)) * Mathf.Abs(pull), -1f) * on;
+        _me.Be(mine, dt, 1f, 0.55f);
+        _me.Cat.Roll(0f);
+
+        // The other knocked back, and round; the two together drift a little about.
+        float turned = s * (Mathf.DegToRad(74f) * Rise(t, 0.02f, 0.42f) + 0.16f * rocks * Drift(t * 2.7f, _it.Seed + 7f));
+        float yaw = _facing + Mathf.Pi + turned;
+        var way = Way(_facing);
+        var middle = _ground + way * (Mathf.Lerp(Meet / 2f + 0.02f, 0.066f, down) + 0.006f * pull) - Way(yaw) * (0.03f * down);
+        Put(_it, middle, yaw, dt, 24f);
+        if (_me.Cat.Jumping) return;
+        var across = way.Rotated(Vector3.Up, Mathf.Pi / 2f);
+        Put(_me, _ground + way * (-0.062f - 0.03f * free - _yield) + across * (0.016f * pull), _facing + 0.2f * pull, dt, 9f);
+        if (_for < Floors) return;
+        _round = _facing;
+        Now(Part.Loose);
+    }
+
+    /// <summary>Kicked off, the kitten hops back and stays down in front, rump up; the other rolls onto its belly, gathers its legs under it and gets up.</summary>
+    private void Loose(float dt)
+    {
+        Near("Loose", dt);
+        float t = _for, s = _side;
+        // Hips and shoulders come round the other way about: this time the front is up first.
+        float front = 100f * (1f - Rise(t, 0f, 0.26f)), rear = 100f * (1f - Rise(t, 0.07f, 0.4f)), lies = 1f - Rise(t, 0.3f, 0.62f), low = Rise(t, 0f, 0.2f) * lies, twist = -s * (front - rear);
+        float ready = Rise(t, 0.6f, Looses); // about to go for it
+        _it.Cat.Roll(s * rear);
+        var key = new GestureKey(0f)
+        {
+            Lift = new(0f, -2.6f * low - 1.3f * (1f - lies), -0.8f * ready), Pelvis = new(-3f * low - 5f * ready, 0f, 0f), Chest = new(9f * low, 0f, twist), Neck = new(8f, 0f, 6f * s * low),
+            Head = new(-6f, 7f * Drift(t * 5f, _it.Seed), 12f * s * low), Tail = new(-20f, 95f * Drift(t * 5.5f, _it.Seed + 1f), 0f), Ears = new(-38f, 10f, 0f), Shut = 0.2f,
+        };
+        key.Paw[LF] = Round(true, twist) + new Vector3(0.3f, 0f, 1f) * low;
+        key.Paw[RF] = Round(false, twist) + new Vector3(-0.3f, 0f, 0.4f) * low;
+        float under = rear / 100f;
+        key.Paw[LH] = new Vector3(0.4f * low, 2.6f * under, 1.4f * low);
+        key.Paw[RH] = new Vector3(-0.4f * low, 2.6f * under, 0.7f * low);
+        _it.Be(key, dt, 1f, 0.65f, ChinUp(front, dt));
+
+        // A bow: down in front, its rump up, then drawn back a little as the other is about to come.
+        float hop = Mathf.Clamp(t / 0.26f, 0f, 1f), bow = Rise(t, 0.16f, 0.4f);
+        _me.Cat.Roll(0f, 0.035f * 4f * hop * (1f - hop));
+        var mine = new GestureKey(0f)
+        {
+            Lift = new(0f, -0.9f * bow, -1.2f * bow - 0.8f * ready), Pelvis = new(15f * bow - 13f * ready, 6f * bow * Mathf.Sin(t * 19f) * (1f - ready), 0f), Chest = new(7f * bow - 5f * ready, 0f, 0f),
+            Neck = new(-7f * bow, 0f, 0f), Head = new(-12f * bow, 0f, 11f * s * bow), Tail = new(25f * bow, 60f * Mathf.Sin(t * 9f), 0f), Ears = new(6f - 30f * ready, 0f, 0f),
+        };
+        mine.Paw[LF] = new Vector3(0.5f, 0f, 1.5f) * bow;
+        mine.Paw[RF] = new Vector3(-0.5f, 0f, 0.8f) * bow;
+        _me.Be(mine, dt, 1f, 0.6f);
+
+        var way = Way(_facing);
+        Put(_it, _ground + way * 0.1f, _facing + Mathf.Pi + s * Mathf.DegToRad(74f) * (1f - Rise(t, 0.05f, 0.5f)), dt, 16f);
+        Put(_me, _ground - way * Mathf.Lerp(0.082f, 0.122f, Rise(hop, 0f, 1f)), _facing, dt, 22f);
+        if (_for < Looses) return;
+        _gap = To.Length();
+        _spin = 0f;
+        Now(Part.Clash);
+    }
+
+    /// <summary>
+    /// Its turn: up on its hind legs over the kitten, both paws wide, to pull it down, leaning on it and slipping off to one side. The kitten,
+    /// back on its haunches and turned half away, wards it off with one paw and hooks at it with the other.
+    /// </summary>
+    private void Clash(float dt)
+    {
+        Near("Clash", dt);
+        float t = _for, s = _side, over = Rise(t, 0f, 0.26f) * (1f - Rise(t, Clashes - 0.32f, Clashes)), grips = Rise(t, 0.16f, 0.36f) * (1f - Rise(t, Clashes - 0.42f, Clashes - 0.2f));
+        float sway = Drift(t * 4.4f, _it.Seed) * over, leans = Rise(t, 0.3f, Clashes - 0.2f), tread = t * Mathf.Tau * 2.9f;
+        var key = new GestureKey(0f)
+        {
+            Lift = new(0.7f * sway, -0.7f * over, 1.6f * over), Pelvis = new(-39f * over + 8f * grips * leans, 7f * sway, s * (4f + 10f * leans) * over + 6f * sway), Chest = new((6f + 8f * leans) * over, -11f * sway, 6f * s * leans * over),
+            Neck = new(14f * over + 13f * grips - 30f * Bell(t, 0.13f, 0.22f) - 26f * Bell(t, Clashes - 0.04f, 0.2f), 9f * sway, 0f), Head = new(15f * over, 8f * Drift(t * 5.7f, _it.Seed + 2f), -s * 15f * over),
+            Tail = new(30f * over, 80f * Drift(t * 4.7f, _it.Seed + 1f), 0f), Ears = new(-36f, 10f, 0f), Shut = 0.35f * over,
+        };
+        // Wide, then closed on the kitten's shoulders, one higher than the other, pulling in turns.
+        float tug = Drift(t * 6f, _it.Seed + 5f) * grips;
+        key.Paw[LF] = new Vector3(Mathf.Lerp(2.6f, 0.5f, grips), 8.3f - 1.1f * leans + 0.9f * tug, Mathf.Lerp(3.2f, 5.7f, grips) - 0.8f * tug) * over;
+        key.Paw[RF] = new Vector3(-Mathf.Lerp(2.9f, 0.7f, grips), 7.1f - 1.6f * leans - 0.9f * tug, Mathf.Lerp(2.7f, 5.1f, grips) + 0.8f * tug) * over;
+        key.Turn[LF] = new Vector3(-30f + 40f * grips, 0f, -15f) * over;
+        key.Turn[RF] = new Vector3(-30f + 40f * grips, 0f, 15f) * over;
+        key.Paw[LH] = new Vector3(0.6f, 0.9f * Mathf.Max(0f, Mathf.Sin(tread)), 0.9f) * over;
+        key.Paw[RH] = new Vector3(-0.6f, 0.9f * Mathf.Max(0f, -Mathf.Sin(tread)), -0.5f) * over;
+        _it.Be(key, dt, 1f, 0.55f);
+        _it.Cat.Roll(0f);
+
+        // The paw on the far side fends, the near one hooks: twice, not at even times.
+        float back = Rise(t, 0.06f, 0.32f) * (1f - Rise(t, Clashes - 0.25f, Clashes)), hook = Bell(t, 0.45f, 0.11f) + 0.8f * Bell(t, 0.71f, 0.09f), wind = Bell(t, 0.3f, 0.12f) + 0.7f * Bell(t, 0.6f, 0.07f);
+        var (fends, hooks, o) = s > 0f ? (LF, RF, -1f) : (RF, LF, 1f);
+        var mine = new GestureKey(0f)
+        {
+            Lift = new(-0.6f * sway, -2.1f * back, -0.7f * back), Pelvis = new((-25f - 7f * leans) * back, 9f * s * back, s * 9f * back - 5f * sway), Chest = new(4f * back, 12f * s * back - o * 13f * hook, 5f * s * back),
+            Neck = new(11f * back - 10f * wind - 14f * Bell(t, 0.13f, 0.22f) - 14f * Bell(t, Clashes - 0.04f, 0.2f), -10f * s * back, 0f), Head = new(6f * back, -12f * s * back + 8f * Drift(t * 5f, _me.Seed + 2f), 17f * s * back),
+            Tail = new(-25f * back, 70f * Drift(t * 5.1f, _me.Seed + 1f), 0f), Ears = new(-32f * back, 10f, 0f), Shut = 0.25f + 0.4f * hook,
+        };
+        mine.Paw[fends] = new Vector3(0.4f * o, 5.9f + 0.9f * tug, 3.9f - 1f * leans) * back;
+        mine.Paw[hooks] = (new Vector3(o * 0.9f, 3.6f, 1.5f) + new Vector3(o * 2.4f, 2.4f, -0.6f) * wind + new Vector3(-o * 1.9f, 3.9f, 4.4f) * hook) * back;
+        mine.Turn[fends] = new Vector3(-45f, 0f, 0f) * back;
+        mine.Turn[hooks] = new Vector3(-20f + 40f * hook, 0f, -o * 25f * wind) * back;
+        mine.Paw[LH] = new Vector3(0.6f, 0f, 1f) * back;
+        mine.Paw[RH] = new Vector3(-0.6f, 0f, 1.3f) * back;
+        _me.Be(mine, dt, 1.1f, 0.6f);
+        _me.Cat.Roll(0f);
+
+        // The one comes on, the other gives way before it, and they wheel round a little.
+        _spin = Mathf.Lerp(_spin, s * 1.1f * over, 1f - Mathf.Exp(-dt * 5f));
+        _round += _spin * dt;
+        _gap = Mathf.MoveToward(_gap, Mathf.Lerp(0.2f, 0.155f, over), dt * 0.32f);
+        var mid = _ground - Way(_facing) * (0.012f * Rise(t, 0f, 0.5f));
+        Put(_it, mid + Way(_round) * (_gap / 2f + _yield), _round + Mathf.Pi, dt, 18f);
+        Put(_me, mid - Way(_round) * (_gap / 2f + _yield), _round, dt, 14f);
+        if (_for < Clashes) return;
+        _gap = To.Length();
+        Flee();
+        Now(Part.Apart);
     }
 
     // ----- Apart -----
@@ -415,21 +537,21 @@ public sealed class Scuffle
                 float leap = ((at - a) with { Y = 0f }).Length();
                 // (Not so near that there is nothing to spring over.)
                 float cost = far + 0.5f * Mathf.Max(0f, 0.3f - leap) + 0.2f * Mathf.Max(0f, leap - Far);
-                if (cost >= best || !Round(ref at) || Blocked(a + Vector3.Up * 0.06f, at + Vector3.Up * 0.06f)) continue;
+                if (cost >= best || !Level(ref at) || Blocked(a + Vector3.Up * 0.06f, at + Vector3.Up * 0.06f)) continue;
                 (best, _ground) = (cost, at);
             }
         return best < float.MaxValue;
     }
 
-    private bool Round(ref Vector3 at)
+    private bool Level(ref Vector3 at)
     {
         const float Wide = 0.25f;
-        if (Floor(at) is not { } level) return false;
+        if (FloorAt(at) is not { } level) return false;
         at.Y = level;
         for (int i = 0; i < 12; i++)
         {
             var off = Way(i * Mathf.Tau / 12f) * Wide;
-            if (Floor(at + off) is not { } y || Mathf.Abs(y - level) > 0.008f || Floor(at + off * 0.55f) is not { } y1 || Mathf.Abs(y1 - level) > 0.008f) return false;
+            if (FloorAt(at + off) is not { } y || Mathf.Abs(y - level) > 0.008f || FloorAt(at + off * 0.55f) is not { } y1 || Mathf.Abs(y1 - level) > 0.008f) return false;
             if (Blocked(at + Vector3.Up * 0.05f, at + off + Vector3.Up * 0.05f)) return false;
         }
         return true;
@@ -444,13 +566,13 @@ public sealed class Scuffle
         for (float d = 0f; d <= far + 0.1f; d += 0.05f)
         {
             // (Over a kerb, yes, but never stopping across it.)
-            if (Floor((from + way * d) with { Y = before }) is not { } y || Mathf.Abs(y - before) > (d > far - 0.12f ? 0.004f : 0.07f)) return false;
+            if (FloorAt((from + way * d) with { Y = before }) is not { } y || Mathf.Abs(y - before) > (d > far - 0.12f ? 0.004f : 0.07f)) return false;
             before = y;
         }
         return true;
     }
 
-    private float? Floor(Vector3 at) => Walker.Floor(_me.Body, at, _me.Body.GetRid(), _it.Body.GetRid());
+    private float? FloorAt(Vector3 at) => Walker.Floor(_me.Body, at, _me.Body.GetRid(), _it.Body.GetRid());
 
     private bool Blocked(Vector3 from, Vector3 to)
     {
