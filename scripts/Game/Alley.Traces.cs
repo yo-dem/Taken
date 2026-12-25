@@ -120,7 +120,29 @@ public partial class Alley
         };
         look.Shader = _vanishingPaper;
         mesh.MaterialOverride = look;
+        // Tape and labels go for good; of the card itself the edges stay, and a faint blue.
+        var size = mesh.Mesh.GetAabb().Size;
+        if (size.X + size.Y + size.Z - size[(int)size.MinAxisIndex()] - size[(int)size.MaxAxisIndex()] > 0.1f)
+        {
+            var veil = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/veil.gdshader") };
+            veil.SetShaderParameter("extent", size / 2f);
+            _veils[look] = veil;
+        }
         return look;
+    }
+
+    private readonly Dictionary<ShaderMaterial, ShaderMaterial> _veils = [];
+
+    /// <summary>A piece of paper that can vanish, on its way to being gone or back; its veil comes as it goes.</summary>
+    private void Gone(ShaderMaterial look, bool gone, float dt)
+    {
+        float now = (float)look.GetShaderParameter("gone").AsDouble(), want = gone ? 1.01f : 0f;
+        if (Mathf.IsEqualApprox(now, want)) return;
+        now = Mathf.MoveToward(now, want, dt * 5f);
+        look.SetShaderParameter("gone", now);
+        if (!_veils.TryGetValue(look, out var veil)) return;
+        veil.SetShaderParameter("gone", now);
+        look.NextPass = now > 0f ? veil : null;
     }
 
     private void OpenUp(float dt)
@@ -140,8 +162,7 @@ public partial class Alley
                 // Between them: the camera on one side of it and the cat on the other, or the camera all but in it.
                 float side = den.Room.GetCenter().Dot(out_) + Mathf.Abs(den.Room.Size.Dot(out_)) / 2f;
                 bool beyond = cat.Dot(out_) > side, hides = beyond ? eye.Dot(out_) < side + 0.06f : eye.Dot(out_) > side - 0.06f;
-                float now = (float)look.GetShaderParameter("gone").AsDouble(), want = open && hides ? 1.01f : 0f;
-                if (!Mathf.IsEqualApprox(now, want)) look.SetShaderParameter("gone", Mathf.MoveToward(now, want, dt * 5f));
+                Gone(look, open && hides, dt);
             }
         }
     }

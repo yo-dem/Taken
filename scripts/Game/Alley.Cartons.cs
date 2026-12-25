@@ -71,7 +71,7 @@ public partial class Alley
     private bool _seesPast;
 
     /// <summary>
-    /// The cartons that come between the camera and the cat vanish, and the camera takes no notice of them: among them
+    /// The cartons that come between the camera and the cat vanish but for their edges, and the camera takes no notice of them: among them
     /// it would else have to look straight down, and one would not see where to go.
     /// </summary>
     private void SeePast(float dt)
@@ -83,10 +83,7 @@ public partial class Alley
         {
             Vector3 from = body.ToLocal(eye), to = body.ToLocal(cat);
             bool hides = room.Grow(0.08f).HasPoint(from) || room.Grow(0.03f).IntersectsSegment(from, to);
-            float now = (float)looks[0].GetShaderParameter("gone").AsDouble(), want = hides ? 1.01f : 0f;
-            if (Mathf.IsEqualApprox(now, want)) continue;
-            now = Mathf.MoveToward(now, want, dt * 5f);
-            foreach (var look in looks) look.SetShaderParameter("gone", now);
+            foreach (var look in looks) Gone(look, hides, dt);
         }
     }
 
