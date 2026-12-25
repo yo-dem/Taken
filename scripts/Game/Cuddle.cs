@@ -107,6 +107,11 @@ public sealed class Cuddle
 
     public readonly Companion With;
 
+    /// <summary>A heart goes up, from there.</summary>
+    public System.Action<Vector3>? Heart;
+
+    private float _heart = 1.2f; // until the next
+
     private Cuddle(CollisionObject3D body, PaperCat cat, Companion with)
     {
         (_body, _cat, With) = (body, cat, with);
@@ -235,6 +240,12 @@ public sealed class Cuddle
             default:
                 move = (Local(new Vector3(-_side * Beside, 0f, 0f)) - _body.GlobalPosition) with { Y = 0f } * 3f;
                 Licked(dt);
+                // Hearts, now one and now two close together, more of them while it is licked.
+                if ((_heart -= dt) <= 0f)
+                {
+                    _heart = _rng.Randf() < 0.25f ? 0.18f : _bouts > 0 ? _rng.RandfRange(0.3f, 0.75f) : _rng.RandfRange(0.55f, 1.2f);
+                    Heart?.Invoke(_cat.Crown.Lerp(other.Crown, _rng.RandfRange(0.15f, 0.85f)));
+                }
                 break;
         }
         return move;

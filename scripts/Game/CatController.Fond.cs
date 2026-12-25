@@ -26,6 +26,7 @@ public partial class CatController
     private const float FondFrom = 0.75f; // how near the other must be
     private bool _isHeld;
     private Cuddle? _cuddle, _leaving;
+    private Hearts? _hearts;
     private Vector2? _fondHeld; // the way held as it began, and still
 
     /// <summary>With another cat now.</summary>
@@ -55,6 +56,8 @@ public partial class CatController
     {
         if (Cuddle.Of(this, Cat, one) is not { } it) return false;
         if (_leaving is { } was) { was.With.Held(false); _leaving = null; }
+        if (_hearts is null) AddChild(_hearts = new Hearts { Name = "Hearts" });
+        it.Heart = _hearts.Give;
         Idle.Wake();
         (_cuddle, _low, _runUp, _rung, _fondHeld) = (it, false, 0f, -1, new Vector2(9f, 9f)); // (which way is held: seen at the first frame)
         return true;

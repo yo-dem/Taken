@@ -88,6 +88,9 @@ public partial class PaperCat
         return (far - near) / PaperMesh.Cm;
     }
 
+    /// <summary>The top of its head, in the world.</summary>
+    public Vector3 Crown => HeadPlace() * ((HeadCentre - HeadRest + new Vector3(0f, 3.4f, 0f)) * PaperMesh.Cm);
+
     private Transform3D HeadPlace() => _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(B("head"));
 
     private Vector3[] HeadPoints()
