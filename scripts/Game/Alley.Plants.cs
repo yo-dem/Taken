@@ -1,0 +1,109 @@
+using System.Collections.Generic;
+using Godot;
+using Taken.Tools;
+
+namespace Taken.Game;
+
+/// <summary>
+/// The florist's little plants, one here and one there up the lane, set down where people had put them: on things
+/// one climbs, on the kerb, and by the shop. Only for the cat to bat at (<see cref="Plant"/>).
+/// </summary>
+public partial class Alley
+{
+    private readonly List<Plant> _plants = [];
+
+    private void Plants()
+    {
+        Color red = new(0.92f, 0.42f, 0.38f), white = new(0.93f, 0.9f, 0.82f), blue = new(0.5f, 0.58f, 0.86f);
+        Potted(new Vector3(2.44f, 0.5f, 5.36f), 0, red);        // on the crate one climbs to the bin by
+        Potted(new Vector3(2.24f, 1f, 6.45f), 1, default);      // on the bin
+        Potted(new Vector3(0.47f, 0.56f, 9.63f), 2, white);     // on the crate by the open box
+        Potted(new Vector3(0.68f, Pavement + 0.002f, 18.3f), 1, default); // on the kerb
+        Potted(new Vector3(0.13f, 0f, 20.36f), 0, blue);         // by the florist's window
+        Potted(new Vector3(0.12f, 0f, 20.66f), 2, red);
+    }
+
+    /// <summary>One of three kinds: 0 leaves and a flower, 1 a spiky one, 2 a low leafy one with small flowers.</summary>
+    private void Potted(Vector3 at, int kind, Color flower)
+    {
+        var plant = new Plant { Name = "Plant" + _plants.Count, Position = at, Pot = new Node3D(), Green = new Node3D { Position = new Vector3(0f, Plant.High - 0.008f, 0f) }, Soil = new Node3D { Visible = false } };
+        plant.AddChild(plant.Pot);
+        plant.Pot.AddChild(plant.Green);
+        AddChild(plant);
+        AddChild(plant.Soil);
+        _plants.Add(plant);
+        var random = new RandomNumberGenerator { Seed = (ulong)(31 + _plants.Count) };
+        Color clay = _plants.Count % 2 == 0 ? new(0.66f, 0.38f, 0.28f) : new(0.74f, 0.4f, 0.28f), leaf = new(0.36f, 0.56f, 0.34f), earth = new(0.14f, 0.1f, 0.08f);
+        void Round(Node3D into, float y, float high, float low, float top, Color colour) => into.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { BottomRadius = low, TopRadius = top, Height = high, RadialSegments = 9, Rings = 1 },
+            MaterialOverride = Plain(colour),
+            Position = new Vector3(0f, y + high / 2f, 0f),
+        });
+        const float R = Plant.Radius, High = Plant.High;
+        Round(plant.Pot, 0f, High - 0.018f, R * 0.74f, R * 0.92f, clay);
+        Round(plant.Pot, High - 0.022f, 0.022f, R, R, clay * 1.1f);
+        Round(plant.Pot, High - 0.002f, 0.003f, R * 0.88f, R * 0.88f, earth);
+
+        void Leaf(float turn, float lean, float tall, float wide, Color colour)
+        {
+            Vector3 L(float x, float y, float z) => new Vector3(x, y, z).Rotated(Vector3.Right, lean).Rotated(Vector3.Up, turn);
+            foreach (float s in new[] { -1f, 1f })
+                plant.Green.AddChild(new MeshInstance3D { Mesh = Folded([L(0f, 0f, 0f), L(s * wide, tall * 0.5f, 0.007f), L(0f, tall, 0.006f)]), MaterialOverride = Plain(colour) });
+        }
+        void Flower(Vector3 head, float size)
+        {
+            for (int k = 0; k < 5; k++)
+                Part(plant.Green, head + new Vector3(size, 0f, 0f).Rotated(Vector3.Up, k * Mathf.Tau / 5f), new Vector3(size * 1.2f, size * 0.3f, size * 0.9f), flower, new Vector3(0f, k * 72f, 14f));
+            Part(plant.Green, head + Vector3.Up * size * 0.2f, new Vector3(size, size * 0.6f, size) * 0.75f, Mustard);
+        }
+        if (kind == 0)
+        {
+            for (int i = 0; i < 7; i++) Leaf(i * 2.4f, 0.25f + 0.2f * (i % 3), 0.07f + 0.015f * (i % 2), 0.013f, i % 2 == 0 ? leaf : leaf * 0.8f);
+            Stick(plant.Green, Vector3.Zero, new Vector3(0.006f, 0.105f, 0f), 0.005f, leaf * 0.8f);
+            Flower(new Vector3(0.006f, 0.108f, 0f), 0.013f);
+        }
+        else if (kind == 1)
+            for (int i = 0; i < 9; i++) Leaf(i * 2.4f, 0.06f + 0.055f * i, 0.125f - 0.007f * i, 0.008f, i % 2 == 0 ? new Color(0.4f, 0.6f, 0.5f) : new Color(0.32f, 0.5f, 0.42f));
+        else
+        {
+            // Short broad leaves all round, in two tiers, and small flowers over them.
+            for (int i = 0; i < 15; i++) Leaf(i * 2.4f, i < 9 ? 1.05f - 0.03f * i : 0.55f - 0.08f * (i - 9), i < 9 ? 0.06f : 0.068f, 0.017f, leaf * (0.75f + 0.12f * (i % 3)));
+            for (int i = 0; i < 4; i++)
+            {
+                var head = new Vector3(0.022f, 0.074f - 0.005f * i, 0f).Rotated(Vector3.Up, i * 1.7f + 0.4f);
+                Stick(plant.Green, Vector3.Zero, head, 0.003f, leaf * 0.8f);
+                Flower(head, 0.008f);
+            }
+        }
+
+        // What it breaks into.
+        Round(plant.Soil, 0.001f, 0.018f, 0.055f, 0.018f, earth);
+        for (int i = 0; i < 8; i++)
+        {
+            float a = random.RandfRange(0.013f, 0.026f), b = random.RandfRange(0.012f, 0.024f);
+            var shard = new Node3D { Visible = false };
+            shard.AddChild(new MeshInstance3D { Mesh = Folded([new(-a, 0f, -b), new(a * 0.7f, 0.006f, -b * 0.8f), new(a, 0.002f, b * 0.4f), new(-a * 0.2f, 0.007f, b)]), MaterialOverride = Plain(i % 3 == 0 ? clay * 1.1f : clay) });
+            AddChild(shard);
+            plant.Shards.Add(shard);
+        }
+    }
+
+    /// <summary>drive=paw: before plant n= (from=&lt;degrees&gt; round it, 90 from the lane's left; off=&lt;metres&gt;), the key held; tap=1 pressed once only; away=&lt;s&gt; runs off then (slant=&lt;degrees&gt;), space=&lt;s&gt; Space then.</summary>
+    private void PawPlant()
+    {
+        var plant = _plants[(int)Shot.Number("n", 0f)];
+        float from = Mathf.DegToRad(Shot.Number("from", 90f));
+        _player.View = null;
+        _player.Position = plant.Position + new Vector3(Mathf.Sin(from), 0f, Mathf.Cos(from)) * Shot.Number("off", 0.3f) + Vector3.Up * 0.01f;
+        _player.Rotation = new Vector3(0f, from + Mathf.Pi + Mathf.DegToRad(Shot.Number("facing", 0f)), 0f);
+        bool pressed = false;
+        _player.Driver = t =>
+        {
+            if (t > 1f && !pressed) { pressed = true; _player.Paw(); }
+            _player.PawHeld = pressed && !Shot.Args.ContainsKey("tap");
+            if (t > Shot.Number("away", 99f)) return (Vector2.Up.Rotated(Mathf.DegToRad(Shot.Number("slant", 0f))), 3, false); // off somewhere in the middle of it
+            return (Vector2.Zero, 0, Mathf.Abs(t - Shot.Number("space", -9f)) < 0.009f);
+        };
+    }
+}

@@ -298,6 +298,44 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
             LickRate: f["lickRate"], Stroke: stroke, PawRub: f["lickPawRub"], PawShift: f["lickPawShift"]);
     }
 
+    /// <summary>When a paw of a <see cref="BatOf"/> strikes (seconds), and how far each stroke is meant to send the thing (cm).</summary>
+    public static readonly (float At, float Sends)[] BatHits = [(0.36f, 0.5f), (0.62f, 0.5f), (1.0f, 5f)];
+
+    /// <summary>
+    /// Batting at something with one front paw, as kittens do: two quick taps, a wait with the paw up, a
+    /// harder one; the thing's face <paramref name="face"/> cm ahead of the cat's middle.
+    /// </summary>
+    public static Gesture BatOf(float face, bool left = false)
+    {
+        float m = left ? 1f : -1f; // the side of the paw that strikes (the cat's left is +X)
+        int paw = left ? LF : RF;
+        GestureKey Up(float at, float lean, float high, float tilt) => new(at) // the paw up before the chest
+        {
+            Lift = new(-m * 0.5f, -0.45f, lean), Chest = new(0f, m * 3f, 0f), Neck = new(-3f, 0f, 0f), Head = new(10f, 0f, m * tilt),
+            Paw = { [paw] = new(-m * 0.4f, high, 2.3f) }, Turn = { [paw] = new(25f, 0f, 0f) },
+        };
+        GestureKey Strike(float at, float to, float low = 0f) => new(at) // its toes at the face
+        {
+            Lift = new(-m * 0.6f, -0.6f, Mathf.Clamp(to - 9.7f, 0.8f, 2.3f)), Chest = new(1f, -m * 11f, 0f), Neck = new(-5f, m * 5f, 0f), Head = new(13f, m * 4f, m * 9f),
+            Paw = { [paw] = new(-m * 0.9f, 4.7f - low, to - 1.7f - 3.3f) }, Turn = { [paw] = new(-25f, 0f, 0f) },
+        };
+        float far = Mathf.Min(face, 12f);
+        return new("Zampata", CatPose.Standing,
+        [
+            new(0f),
+            Up(0.24f, 0.7f, 5.2f, 5f),
+            Strike(BatHits[0].At, far),
+            Up(0.5f, 1f, 5f, 7f),
+            Strike(BatHits[1].At, far + 0.5f),
+            Up(0.78f, 0.9f, 5.6f, 11f),
+            Up(0.88f, 0.8f, 5.8f, 12f),
+            Strike(BatHits[2].At, far + 1f),
+            Strike(1.1f, far + 1.3f, 0.5f),
+            new(1.34f) { Lift = new(0f, -0.2f, 0.7f), Head = new(8f, 0f, m * 4f), Paw = { [paw] = new(0f, 1.2f, 1.1f) } },
+            new(1.6f),
+        ], Steady: true);
+    }
+
     /// <summary>It looks far to its left, then far to its right, then up for a moment, the ears turning first.</summary>
     public static readonly Gesture LookAround = new("Si guarda intorno", null,
     [

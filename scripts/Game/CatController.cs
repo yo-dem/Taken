@@ -79,6 +79,11 @@ public partial class CatController : CharacterBody3D
         _time += dt;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
         if (Driver is null && Input.IsActionJustPressed(Controls.Sit)) Sit();
+        if (Driver is null)
+        {
+            PawHeld = Input.IsActionPressed(Controls.Paw);
+            if (Input.IsActionJustPressed(Controls.Paw)) Paw();
+        }
         // Asked to sit: it lets go of the controls, slows and sits. Sat down with a direction still
         // held, it waits for it to be let go of before that can raise it again.
         if (_sitHold)
@@ -133,6 +138,7 @@ public partial class CatController : CharacterBody3D
         var wanted = forward * way.Y + right * way.X;
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         wanted = HeldOut(way, wanted, viewYaw);
+        if (_batting && Bat(dt, wanted, leap)) return;
         if ((_rising -= dt) > 0f) (wanted, rung, leap) = (Vector3.Zero, 0, false); // backed out of a passage: up on its legs first
         bool mouth = ToCrawlway(ref wanted, ref rung, way); // a low passage it is led into
         if (mouth) leap = false;

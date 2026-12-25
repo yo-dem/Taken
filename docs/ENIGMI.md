@@ -4,8 +4,8 @@
 
 Un mucchio di scatoloni da muro a muro, troppo alto per saltarlo. Uno, scivolando, si è appoggiato a uno scatolone
 basso: sotto resta un passaggio a triangolo, alto una ventina di centimetri. Lo segnala il gatto stesso, che
-arrivando vicino lo guarda e drizza le orecchie, e vale per tutto il gioco: così fa anche con le cose da spingere (il
-carrello, il vaso). Niente luci: andando avanti, anche di sbieco o un po' di lato, il gatto si mette a posto da solo.
+arrivando vicino lo guarda e drizza le orecchie, e vale per tutto il gioco: così fa anche con il carrello da
+spingere e con le piantine. Niente luci: andando avanti, anche di sbieco o un po' di lato, il gatto si mette a posto da solo.
 
 Attorno allo sbarramento ci sono pochi scatoloni caduti dal mucchio: sei prima, dopo la scatola in cui si entra, e due
 oltre. Su quelli singoli si sale con Spazio, le pile sono troppo alte e si aggirano. L'ultima pila sta davanti al
@@ -29,8 +29,14 @@ vassoio di legno, che le fa da contrappeso.
    contro: il gatto si ferma, poi si alza e ci mette le zampe davanti. Si spinge dal lato lontano dalla saracinesca.
 2. Con Spazio salire sul carrello e poi sulle casse.
 3. Camminare sul vassoio: scende col peso del gatto e la saracinesca si alza. Quando il gatto se ne va, il vassoio risale piano e la saracinesca si richiude in circa otto secondi: correndo subito si fa in tempo a entrare, e l'enigma è già risolto. Una volta entrato il gatto, la saracinesca si inceppa a un palmo da terra: non lo chiude mai dentro.
-4. Se non si fa in tempo, o si vuole lasciarla aperta: tornare sulle casse, salire su quella più alta e spingere il vaso giù dal bordo: cade sul vassoio e lo tiene giù.
-5. Scendere ed entrare.
+4. Se non si fa in tempo, si risale sulle casse e si riprova.
 
-Idee che insegna: il gatto ha un peso; un oggetto può prendere il suo posto.
-Il carrello e il vaso si muovono solo lungo una linea, quindi non ci si può bloccare.
+Idea che insegna: il gatto ha un peso.
+Il carrello si muove solo lungo una linea, quindi non ci si può bloccare.
+
+## Le piantine (solo per gioco)
+
+Sei vasetti lungo il vicolo: sulla cassa e sul cassonetto all'inizio, sulla cassa accanto alla scatola aperta, sul
+bordo del marciapiede oltre lo sbarramento e due a terra vicino al fioraio. Con E (X sul gamepad) il gatto si avvicina
+a quello più vicino e gli dà tre colpetti con una zampa; tenendo premuto continua. Oltre un bordo il vasetto cade e si
+rompe. Non servono a nessun enigma.

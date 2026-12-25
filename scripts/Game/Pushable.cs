@@ -3,8 +3,7 @@ using Godot;
 namespace Taken.Game;
 
 /// <summary>
-/// Something the cat pushes with its front paws, along one line only and between two ends (a cart on rails,
-/// a pot along a shelf): so it can never be pushed where it would spoil the puzzle. CatController does the pushing.
+/// Something the cat pushes with its front paws, along one line only and between two ends (a cart on rails): so it can never be pushed where it would spoil the puzzle. CatController does the pushing.
 /// </summary>
 public partial class Pushable : StaticBody3D
 {

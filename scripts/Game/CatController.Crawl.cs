@@ -136,6 +136,9 @@ public partial class CatController
                 foreach (float side in new[] { -1f, 1f })
                     if (thing.WayFor(thing.Line * side) is { } push)
                         See(thing.FaceFor(push) - push * 0.03f + Vector3.Up * 0.12f, push);
+            foreach (var plant in Plants)
+                if (plant.Stands && Level(plant.GlobalPosition - GlobalPosition) is var toPlant)
+                    See(plant.GlobalPosition + Vector3.Up * 0.08f - toPlant.Normalized() * (Plant.Radius + 0.02f), toPlant);
             foreach (var crawlway in Crawlways)
                 foreach (var (mouth, inside) in new[] { (crawlway.From, crawlway.To), (crawlway.To, crawlway.From) })
                     See(mouth + Vector3.Up * 0.07f, inside - mouth);

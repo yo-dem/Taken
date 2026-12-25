@@ -18,6 +18,9 @@ public partial class PaperCat
     /// <summary>True from when a gesture is asked for until it has ended.</summary>
     public bool Gesturing => _gesture is not null || _waiting is not null;
 
+    /// <summary>How long the gesture under way has been going (seconds); -1 with none begun.</summary>
+    public float GestureAt => _gesture is null ? -1f : _gestureTime;
+
     /// <summary>
     /// Does a gesture: first goes to its pose, or stops walking, if need be. Asked while another plays,
     /// it is ignored.

@@ -48,6 +48,7 @@ public partial class Alley : Node3D
         Strings();
         Signs();
         Props();
+        Plants();
         Suitcase(17.1f);
         OpenBox(new Vector3(0.02f, Pavement, 8.97f));
         Lines();
@@ -74,7 +75,8 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
         AddChild(_player);
         _player.Crawlways.AddRange(_crawlways);
-        _player.Pushables.AddRange([_cart, _pot]);
+        _player.Pushables.Add(_cart);
+        _player.Plants.AddRange(_plants);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
         AddChild(_view);
         _view.Ignore(_player);
@@ -97,7 +99,7 @@ public partial class Alley : Node3D
         var hud = new CanvasLayer();
         var hint = new Label
         {
-            Text = "WASD, tasto destro / levetta: corre    Shift: trotta, e si ferma sui bordi    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede\n"
+            Text = "WASD, tasto destro / levetta: corre    Shift: trotta, e si ferma sui bordi    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede    E (X): zampata\n"
                 + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),
@@ -112,6 +114,7 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("shot")) AddChild(new Shot { Name = "Shot" });
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
+        if (drive == "paw") PawPlant();
         if (drive == "along")
         {
             // Running up the lane close by the kerb, weaving a little toward it and away, never onto it; then onto it.
