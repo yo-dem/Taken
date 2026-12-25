@@ -114,7 +114,7 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   raddrizza, le zampe davanti fanno un passo avanti e quelle dietro salgono sopra
   (`scripts/Cat/PaperCat.Hang.cs`; cursori «Arriva a pelo», «Appeso al bordo», «Si tira su»).
   Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
-- **Da un ripiano all'altro:** vicino a un bordo, da fermo o in movimento, **Spazio** salta sul ripiano di fronte se il vuoto è al massimo 68 cm (poco più di tre volte il gatto), al massimo 25 cm più in alto o 36 più in basso. Il gatto si gira se serve, arretra acquattato, prende la rincorsa e si slancia, atterrando ben dentro.
+- **Da un ripiano all'altro:** vicino a un bordo, da fermo o in movimento, **Spazio** salta sul ripiano di fronte se il vuoto è al massimo 68 cm (poco più di tre volte il gatto), al massimo 25 cm più in alto o 36 più in basso. Il gatto si gira se serve, arretra acquattato, prende la rincorsa e si slancia, atterrando ben dentro; se non tieni premuta una direzione, l'abbrivio lo porta avanti ancora qualche passo (circa 20 cm, meno se il bordo è vicino).
 - **Giù:** correndo verso un bordo il gatto non si ferma: scende nella sua falcata, senza bisogno di Spazio. Si ferma sul bordo solo se trotta (**Shift**; da lì **Spazio** scende), se lasci i comandi o se sotto non può scendere (troppo alto, o cose su cui non sale). Quanto è svelta la discesa: cursore «Scende: quanto è svelto». Scende come un gatto vero: si sporge col muso in giù e
   mette le zampe davanti sulla parete, una dopo l'altra, mentre quelle dietro reggono il peso sul
   blocco; resta un attimo in equilibrio, poi le zampe dietro lo spingono via; cade col corpo ripido, muso

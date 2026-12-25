@@ -139,6 +139,16 @@ public partial class CatController
         Cat.Alert = true;
     }
 
+    private const float RunsOut = 0.2f; // how far its way carries it on once landed, at most
+
+    /// <summary>Landed: how long it takes to run out (seconds), in the room there is before an edge or a wall; none if there is hardly any.</summary>
+    private float? RunOut()
+    {
+        var on = new Vector3(Mathf.Sin(_jumpYaw), 0f, Mathf.Cos(_jumpYaw));
+        float room = Mathf.Min(EdgeOver(GlobalPosition + on) - 0.1f, NearestAhead(on, 0.1f) - Nose - 0.03f);
+        return room < 0.05f ? null : 2f * Mathf.Min(room, RunsOut) / Asked(3).Speed / PaperMesh.Cm;
+    }
+
     private bool _overRuns;
     private int _overStage;
     private static readonly Gait BackUp = Gait.Trot with { Rung = 1, Rate = -2.6f, Crouch = 1.5f, Twist = 5f };

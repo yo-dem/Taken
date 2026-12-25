@@ -853,6 +853,13 @@ public partial class CatController : CharacterBody3D
         // Up on top and asked to go on: it goes, rather than settle first.
         bool down = Cat.JumpGoal.Up < 0f || Cat.JumpingOver;
         if (going) Cat.EndJump(Asked(rung));
+        else if (Cat.JumpingOver && Cat.JumpSettling && RunOut() is { } stop)
+        {
+            // Over a gap and nothing more asked: it does not stop dead, its way carries it on a few steps, slower and slower.
+            Cat.EndJump(Asked(3));
+            Cat.SlowTo(Gait.Still, stop);
+            (going, rung) = (true, 0);
+        }
         if (!Cat.Jumping)
         {
             // Landed: on the floor again, from the next frame moved as ever, quick into its gait. Down
