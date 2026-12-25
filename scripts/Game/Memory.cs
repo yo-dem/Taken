@@ -184,10 +184,15 @@ public partial class Memory : CanvasLayer
         var middle = new Vector2(size.X / 2f, size.Y * 0.47f + 30f * unit * (1f - open));
         if (Seen.Count == 0)
         {
-            // Nothing yet: the place where one would be.
-            var room = Drawing.Size * each * 0.8f;
-            foreach (var (a, b) in new[] { (new Vector2(-1f, -1f), new Vector2(1f, -1f)), (new(1f, -1f), new(1f, 1f)), (new(1f, 1f), new(-1f, 1f)), (new(-1f, 1f), new(-1f, -1f)) })
-                on.DrawDashedLine(middle + a * room / 2f, middle + b * room / 2f, Pale with { A = 0.35f * open }, 2f * unit, 12f * unit);
+            // Nothing yet: the places of them all, waiting.
+            const int Across = 4;
+            for (int i = 0; i < Drawing.Whole; i++)
+            {
+                int row = i / Across, rows = (Drawing.Whole + Across - 1) / Across;
+                var at = size / 2f + new Vector2((i % Across - (Across - 1) / 2f) * 200f, (row - (rows - 1) / 2f) * 172f + 30f * (1f - open)) * unit;
+                Place(on, at, 300f * unit, unit, open);
+            }
+            return;
         }
         // The furthest first, the middle one over them all.
         var order = new List<int>();
@@ -199,8 +204,15 @@ public partial class Memory : CanvasLayer
             float x = off * 0.5f * size.Y * 1.3f;
             Sheet(on, Seen[i], middle + new Vector2(x, 20f * unit * far), each * Mathf.Lerp(1f, 0.55f, far) * Mathf.Lerp(0.92f, 1f, open), Seen[i].Tilt * 0.6f, Mathf.Max(1f - open, 0.6f * far));
         }
-        for (int i = 0; i < Seen.Count && Seen.Count > 1; i++) // one dot each
-            on.DrawCircle(new Vector2(size.X / 2f + (i - (Seen.Count - 1) / 2f) * 20f * unit, size.Y * 0.885f), (i == _at ? 5f : 3.5f) * unit, Pale with { A = (i == _at ? 0.95f : 0.35f) * open }, true, -1f, true);
+        // Below, the whole story small: each found in its place, the places of the others empty.
+        for (int i = 0; i < Drawing.Whole; i++)
+        {
+            var at = new Vector2(size.X / 2f + (i - (Drawing.Whole - 1) / 2f) * 64f * unit, size.Y * 0.905f);
+            var drawing = i < Drawing.All.Count && Seen.Contains(Drawing.All[i]) ? Drawing.All[i] : null;
+            if (drawing is null) { Place(on, at, 96f * unit, unit, open); continue; }
+            bool here = Seen[_at] == drawing;
+            Sheet(on, drawing, at, (here ? 118f : 96f) * unit, 0f, Mathf.Max(1f - open, here ? 0f : 0.45f));
+        }
         // Where there are more, a paper arrow that way.
         foreach (int way in new[] { -1, 1 })
             if (_at + way >= 0 && _at + way < Seen.Count)
@@ -210,6 +222,16 @@ public partial class Memory : CanvasLayer
                 on.DrawColoredPolygon(arrow, Pale with { A = 0.7f * open });
                 on.DrawPolyline([.. arrow, arrow[0]], Pale with { A = 0.7f * open }, unit, true);
             }
+    }
+
+    /// <summary>The place of a drawing not found yet: a faint sheet, its edge dashed; so many pixels a metre.</summary>
+    private static void Place(Page on, Vector2 at, float scale, float unit, float shown)
+    {
+        var half = Drawing.Size * scale / 2f;
+        on.DrawRect(new Rect2(at - half, half * 2f), Pale with { A = 0.06f * shown });
+        Vector2[] corners = [at - half, at + new Vector2(half.X, -half.Y), at + half, at + new Vector2(-half.X, half.Y)];
+        for (int i = 0; i < 4; i++)
+            on.DrawDashedLine(corners[i], corners[(i + 1) % 4], Pale with { A = 0.4f * shown }, Mathf.Max(1f, half.X * 0.02f), half.X * 0.13f);
     }
 
     /// <summary>The corner's sign: two small sheets, under the bar of its strength.</summary>

@@ -84,6 +84,9 @@ public sealed record Drawing(string Id, float Tilt, Cut[] Cuts)
         new(-0.203f, -0.07f, 0.01f, 0.036f, 7, Orange, -38f),
     ]);
 
+    /// <summary>How many the whole story will have: the memory keeps a place for each, empty until it is found.</summary>
+    public const int Whole = 12;
+
     /// <summary>All there are, in the story's order.</summary>
     public static readonly IReadOnlyList<Drawing> All = [Together, Leaving];
 }
