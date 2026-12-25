@@ -5,8 +5,8 @@ using Taken.Tools;
 namespace Taken.Game;
 
 /// <summary>
-/// A lane in a city at night, low poly, lit as in <see cref="Night"/>: 3 m wide and 33 m long
-/// between buildings of plain boxes, a kerb along the left, a shutter shut for good behind the cat and, at the
+/// A lane in a city at night, low poly, lit as in <see cref="Night"/>: 3 m wide and 25 m long
+/// between buildings of plain boxes, a kerb along one side, a first lane leading to it round a corner (Alley.First.cs) and, at the
 /// far end, a wall with the puzzle before it (Alley.Shutter.cs). The lights are still on but nobody is
 /// there: lit shop windows under awnings, a few lit windows up the walls, signs, bulbs strung across, a
 /// paper lantern. A few crates and a bin to jump on. All on the 1 m grid where it can be; built in code,
@@ -42,8 +42,8 @@ public partial class Alley : Node3D
 
         Ground();
         Buildings();
-        DeadEnd();
-        Beginning();
+        FirstLane();
+        Shed();
         LastHouses();
         FarEnd();
         Strings();
@@ -62,16 +62,28 @@ public partial class Alley : Node3D
         AddChild(new ReflectionProbe
         {
             Name = "Reflections",
-            Position = new Vector3(Width / 2f, 2f, (End - Before) / 2f),
-            OriginOffset = new Vector3(0f, 0f, Before / 2f), // seen from the old middle, over the road
-            Size = new Vector3(Width + 2f, 8f, End + Before + 4f),
+            Position = new Vector3(Width / 2f, 2f, End / 2f),
+            Size = new Vector3(Width + 2f, 8f, End + 4f),
             BoxProjection = true,
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
             Intensity = 0.5f,
             CullMask = 0xFFFFF & ~(1u << 18), // but not the steam
         });
 
-        _player = new CatController { Name = "Player", Position = Shot.Args.ContainsKey("drive") ? new Vector3(1.8f, 0f, 2.5f) : Beginning_ };
+        AddChild(new ReflectionProbe // and the first lane, from its own
+        {
+            Position = new Vector3(FirstLong / 2f + 0.25f, 2f, Corner + Width / 2f),
+            Size = new Vector3(FirstLong + 2.5f, 8f, Width + 1f),
+            BoxProjection = true,
+            UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+            Intensity = 0.5f,
+            CullMask = 0xFFFFF & ~(1u << 18),
+        });
+
+        // It begins in the first lane; for checking (drive=), by default in the other.
+        bool begins = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("at");
+        _player = new CatController { Name = "Player", Position = begins ? _first.ToGlobal(Starts) : new Vector3(1.8f, 0f, 2.5f) };
+        if (begins) _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
         if (Shot.Args.TryGetValue("at", out var place) && place.Split(',') is [var px, var pz]) // at=x,z puts the cat there
             _player.Position = new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0.1f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture));
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
@@ -81,7 +93,7 @@ public partial class Alley : Node3D
         _player.Plants.AddRange(_plants);
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
-        _view = new FollowCamera { Name = "View", Target = _player, Yaw = Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
+        _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
         AddChild(_view);
         _view.Ignore(_player);
         _player.View = _view;
@@ -110,7 +122,7 @@ public partial class Alley : Node3D
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
         if (drive == "paw") PawPlant();
-        if (drive == "trench") CrossTrench();
+        if (drive == "first") WalkFirst();
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();
         if (drive == "fall")
@@ -200,7 +212,9 @@ public partial class Alley : Node3D
         if (drive == "bin")
         {
             // Up onto the crate by the bin, onto the bin, along it and down off its end, in the run.
-            _player.Position = new Vector3(2.65f, 0f, 3.6f);
+            _player.Position = _first.ToGlobal(new Vector3(2.65f, 0f, 3.6f));
+            _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
+            _view.Yaw = Mathf.Pi / 2f;
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 9f ? (new Vector2(0f, 1f), 3, t % 1f < 0.05f) : (Vector2.Zero, 0, false);
         }
     }
@@ -290,21 +304,25 @@ public partial class Alley : Node3D
         asphalt.SetShaderParameter("puddle_tile", 8f);
         _road = asphalt;
         // A yellow line painted along the lane, 40 cm off the kerb.
-        asphalt.SetShaderParameter("stripe", new Vector4(1.25f, 0.05f, 0.6f, Length));
-        Road(asphalt);
+        asphalt.SetShaderParameter("stripe", new Vector4(1.25f, 0.05f, Corner + 1.2f, Length));
+        asphalt.SetShaderParameter("stripe_across", new Vector4(Corner + 1.25f, 0.05f, 1.2f, FirstLong - 0.6f)); // and along the first lane
+        Box(new Vector3(-12f, -1f, Corner - 6f), new Vector3(FirstLong + 18f, 1f, End + 3f - Corner + 6f), asphalt);
         const float Kerb = 0.06f;
         var slabs = Night.Rough(new Color(0.42f, 0.41f, 0.42f), 0.05f, 0.22f, 3f, 0.25f, 0.0008f, 0.15f);
         slabs.SetShaderParameter("slab", 0.6f);
         _slabs = slabs;
-        Box(new Vector3(-0.3f, 0f, 1f), new Vector3(0.98f, Kerb, Length - 1f), slabs); // under the walls too, set back or not: no gap at their foot
+        const float In = Corner + 0.8f; // the kerb of the first lane, that meets this one's at the corner
+        Box(new Vector3(-0.3f, 0f, Corner - 0.3f), new Vector3(0.98f, Kerb, Length - Corner + 0.3f), slabs); // under the walls too, set back or not: no gap at their foot
         var stone = Night.Rough(new Color(0.55f, 0.55f, 0.57f), 0.04f, 0.2f, 2f, 0.15f, 0.0006f, 0.05f, 0.7f);
         stone.SetShaderParameter("slab", 0.9f);
         _stone = stone;
-        Box(new Vector3(0.68f, 0f, 1f), new Vector3(0.12f, Kerb + 0.002f, Length - 1f), stone);
+        Box(new Vector3(0.68f, 0f, Corner - 0.3f), new Vector3(FirstLong + 0.1f, Kerb, 0.98f), slabs);
+        Box(new Vector3(0.68f, 0f, In - 0.12f), new Vector3(0.12f, Kerb + 0.002f, Length - In + 0.12f), stone);
+        Box(new Vector3(0.8f, 0f, In - 0.12f), new Vector3(FirstLong - 0.02f, Kerb + 0.002f, 0.12f), stone);
         // Unseen slopes against the kerb, so the cat runs up onto it and off it as on level ground,
         // never knocked aside by its edge.
-        Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0.16f, 0f, 0f), new Vector3(0f, 0f, Length - 1f), Kerb);
-        Ramp(new Vector3(0.8f, 0f, 1f), new Vector3(0f, 0f, -0.16f), new Vector3(-1.1f, 0f, 0f), Kerb);
+        Ramp(new Vector3(0.8f, 0f, In), new Vector3(0.16f, 0f, 0f), new Vector3(0f, 0f, Length - In), Kerb);
+        Ramp(new Vector3(0.8f, 0f, In), new Vector3(0f, 0f, 0.16f), new Vector3(FirstLong, 0f, 0f), Kerb);
         Ramp(new Vector3(-0.3f, 0f, Length), new Vector3(0f, 0f, 0.16f), new Vector3(1.1f, 0f, 0f), Kerb);
     }
 
@@ -338,13 +356,14 @@ public partial class Alley : Node3D
     }
 
     /// <summary>What a building shows the lane: a shop or a shutter or a door below, windows up the wall, machines and pipes.</summary>
-    private void Front(int side, float front, float z0, float long_, float high, Color wall)
+    private void Front(int side, float front, float z0, float long_, float high, Color wall, float? kind = null)
     {
         float Out(float depth) => front - side * depth; // depth out from the wall into the lane
         float mid = z0 + long_ / 2f;
 
         // The ground floor.
         float pick = _random.Randf();
+        pick = kind ?? pick;
         if (pick < 0.45f && long_ >= 3f)
         {
             // A shop: a lit window, an awning over it, the light it throws on the lane.
@@ -357,7 +376,7 @@ public partial class Alley : Node3D
             Awning(side, front, mid, long_ - 0.8f, cloth);
             // Low, so it lights the lane and not the underside of the awning above it.
             // (Where the cartons stand close before it, a faint one: it would dazzle on them.)
-            Night.Lamp(this, new Vector3(Out(0.3f), 0.5f, mid), glow, mid is > 9.5f and < 13.4f ? 0.25f : 1f, 1.8f);
+            Night.Lamp(_into, new Vector3(Out(0.3f), 0.5f, mid), glow, _into == this && (mid is > 9.5f and < 13.4f || (side > 0 && mid is > ShedFrom and < ShedTo)) ? 0.25f : 1f, 1.8f);
         }
         else if (pick < 0.75f)
         {
@@ -371,8 +390,8 @@ public partial class Alley : Node3D
         {
             // A door, dark, and a small lamp over it.
             Box(new Vector3(side < 0 ? front : front - 0.04f, 0f, mid - 0.5f), new Vector3(0.04f, 2.1f, 1f), Plain(wall * 0.45f), false);
-            Night.Panel(this, new Vector3(Out(0.08f), 2.35f, mid), new Vector3(0.12f, 0.1f, 0.2f), Warm, 3f);
-            Night.Lamp(this, new Vector3(Out(0.4f), 1.6f, mid), Warm, 0.5f, 1.8f);
+            Night.Panel(_into, new Vector3(Out(0.08f), 2.35f, mid), new Vector3(0.12f, 0.1f, 0.2f), Warm, 3f);
+            Night.Lamp(_into, new Vector3(Out(0.4f), 1.6f, mid), Warm, 0.5f, 1.8f);
         }
 
         Upstairs(side, front, z0, long_, high);
@@ -458,11 +477,9 @@ public partial class Alley : Node3D
         Night.Lantern(this, new Vector3(Width - 0.45f, 1.85f, 11f), 2f, 4f);
     }
 
-    /// <summary>Something to jump on: a crate by a bin on the right, crates and bags on the kerb.</summary>
+    /// <summary>A crate and bags on the kerb. (The bin and the crate by it stand in the first lane.)</summary>
     private void Props()
     {
-        Crate(new Vector3(2.3f, 0f, 4.6f), new Vector3(0.7f, 0.5f, 1f)); // up onto the bin from here
-        Dumpster(new Vector3(2.1f, 0f, 5.6f), new Vector3(0.9f, 1f, 1.5f));
         Crate(new Vector3(0.1f, 0.06f, 9.5f), new Vector3(0.5f, 0.5f, 0.5f));
         Bags(new Vector3(0.2f, 0.06f, 16f), new Vector3(0.4f, 0.28f, 0.5f));
     }
@@ -475,16 +492,27 @@ public partial class Alley : Node3D
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/mist.gdshader") };
         material.SetShaderParameter("noise", Night.Noise);
         material.SetShaderParameter("amount", amount);
-        material.SetShaderParameter("lane", new Vector4(0f, Width, -0.5f - Before, End));
+        material.SetShaderParameter("lane", new Vector4(0f, Width, -0.5f, End));
         material.SetShaderParameter("mouth", End + 2f);
         const float High = 1.4f;
         AddChild(new FogVolume
         {
             Name = "Mist",
             Shape = RenderingServer.FogVolumeShape.Box,
-            Size = new Vector3(Width + 5f, High, End + 0.5f + Before),
-            Position = new Vector3(Width / 2f, High / 2f - 0.05f, (End - 0.5f - Before) / 2f),
+            Size = new Vector3(Width + 5f, High, End + 0.5f),
+            Position = new Vector3(Width / 2f, High / 2f - 0.05f, (End - 0.5f) / 2f),
             Material = material,
+        });
+        var first = (ShaderMaterial)material.Duplicate();
+        first.SetShaderParameter("lane", new Vector4(0f, FirstLong + 0.5f, Corner, -0.5f));
+        first.SetShaderParameter("corner", Width); // open to the other lane as far as this
+        AddChild(new FogVolume
+        {
+            Name = "FirstMist",
+            Shape = RenderingServer.FogVolumeShape.Box,
+            Size = new Vector3(FirstLong + 1.5f, High, Width),
+            Position = new Vector3(FirstLong / 2f, High / 2f - 0.05f, Corner + Width / 2f),
+            Material = first,
         });
     }
 
@@ -623,7 +651,7 @@ public partial class Alley : Node3D
         Box(min + new Vector3(-0.04f, size.Y - 0.25f, 0.2f), new Vector3(0.025f, 0.025f, size.Z - 0.4f), metal, false); // the bar to push it by
         foreach (float x in new[] { 0.12f, size.X - 0.12f })
             foreach (float z in new[] { 0.12f, size.Z - 0.12f })
-                AddChild(new MeshInstance3D
+                _into.AddChild(new MeshInstance3D
                 {
                     Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.05f, Height = 0.04f, RadialSegments = 10 },
                     MaterialOverride = metal,
@@ -757,14 +785,14 @@ public partial class Alley : Node3D
         {
             float z = mid - wide / 2f + (i + 0.5f) * each;
             var m = i % 2 == 0 ? colour : cream;
-            AddChild(new MeshInstance3D
+            _into.AddChild(new MeshInstance3D
             {
                 Mesh = new BoxMesh { Size = new Vector3(slope, 0.015f, each) },
                 MaterialOverride = m,
                 Position = new Vector3(Out(Deep / 2f), Top - Drop / 2f, z),
                 RotationDegrees = new Vector3(0f, 0f, side * tilt),
             });
-            AddChild(new MeshInstance3D
+            _into.AddChild(new MeshInstance3D
             {
                 Mesh = new BoxMesh { Size = new Vector3(0.01f, 0.14f, each) },
                 MaterialOverride = m,
@@ -774,7 +802,7 @@ public partial class Alley : Node3D
         var metal = Plain(new Color(0.12f, 0.12f, 0.13f));
         float armTilt = Mathf.RadToDeg(Mathf.Atan2(0.35f, Deep));
         foreach (float z in new[] { mid - wide / 2f + 0.05f, mid + wide / 2f - 0.05f })
-            AddChild(new MeshInstance3D
+            _into.AddChild(new MeshInstance3D
             {
                 Mesh = new BoxMesh { Size = new Vector3(Mathf.Sqrt(Deep * Deep + 0.35f * 0.35f), 0.02f, 0.02f) },
                 MaterialOverride = metal,
@@ -854,7 +882,7 @@ public partial class Alley : Node3D
         material.SetShaderParameter("ink", kind == 2 ? sprays[_wear.RandiRange(0, sprays.Length - 1)] : inks[_wear.RandiRange(0, inks.Length - 1)]);
         material.SetShaderParameter("paper", kind == 1 ? new Color(0.78f, 0.76f, 0.7f) : papers[_wear.RandiRange(0, papers.Length - 1)]);
         material.SetShaderParameter("torn", 0.2f + _wear.Randf() * 0.6f);
-        AddChild(new MeshInstance3D
+        _into.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = size },
             MaterialOverride = material,

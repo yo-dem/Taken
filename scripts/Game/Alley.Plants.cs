@@ -15,8 +15,8 @@ public partial class Alley
     private void Plants()
     {
         Color red = new(0.92f, 0.42f, 0.38f), white = new(0.93f, 0.9f, 0.82f), blue = new(0.5f, 0.58f, 0.86f);
-        Potted(new Vector3(2.44f, 0.5f, 5.36f), 0, red);        // on the crate one climbs to the bin by
-        Potted(new Vector3(2.24f, 1f, 6.45f), 1, default);      // on the bin
+        Potted(_first.ToGlobal(new Vector3(2.44f, 0.5f, 5.36f)), 0, red);        // on the crate one climbs to the bin by
+        Potted(_first.ToGlobal(new Vector3(2.24f, 1f, 6.45f)), 1, default);      // on the bin
         Potted(new Vector3(0.47f, 0.56f, 9.63f), 2, white);     // on the crate by the open box
         Potted(new Vector3(0.68f, Pavement + 0.002f, 18.3f), 1, default); // on the kerb
         Potted(new Vector3(0.13f, 0f, 20.36f), 0, blue);         // by the florist's window

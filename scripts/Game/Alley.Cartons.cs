@@ -54,6 +54,11 @@ public partial class Alley
         // Beyond.
         Stack(2.7f, 16.75f, 7f, (new(0.58f, 0.5f, 0.52f), 0f), (new(0.48f, 0.42f, 0.44f), -16f));
         Low(2.2f, 17.3f, new(0.52f, 0.43f, 0.5f), -12f, label: true);
+        // After the corner, the first ones; and the two that shut the narrows from wall to wall (no slit beside them).
+        Low(2.4f, 1.75f, new(0.54f, 0.42f, 0.5f), 14f, label: true);
+        Stack(1.35f, 2.95f, -9f, (new(0.6f, 0.5f, 0.52f), 0f), (new(0.5f, 0.42f, 0.44f), 14f));
+        Low(ShedOut + 0.29f, 6.3f, new(0.59f, 0.46f, 0.54f), 2f);
+        Low(ShedOut + 0.87f, 6.38f, new(0.58f, 0.42f, 0.52f), -2f, label: true);
     }
 
     /// <summary>What is solid of the last cartons drawn: a box turned as they are; or a wall, never climbed. They can vanish.</summary>

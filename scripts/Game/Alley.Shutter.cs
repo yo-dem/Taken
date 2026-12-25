@@ -34,14 +34,10 @@ public partial class Alley
     /// <summary>Behind the cat as it begins: a wall, and in it a shutter down to the ground, that never opens.</summary>
     private void DeadEnd()
     {
-        var behind = new Node3D { Name = "Behind", Position = new Vector3(0f, 0f, -Before) };
-        AddChild(behind);
-        _into = behind;
         Box(new Vector3(-0.5f, 0f, EndWall - 0.2f), new Vector3(Width + 1f, 8f, 0.2f), Wall(new Color(0.36f, 0.34f, 0.38f)));
-        Night.Panel(behind, new Vector3(1.5f, 2.75f, EndWall + 0.02f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 2f);
-        Night.Lamp(behind, new Vector3(1.5f, 2.5f, 0f), Cold, 1.2f, 3f);
-        Shutter(behind, 0f);
-        _into = this;
+        Night.Panel(_into, new Vector3(1.5f, 2.75f, EndWall + 0.02f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 2f);
+        Night.Lamp(_into, new Vector3(1.5f, 2.5f, 0f), Cold, 1.2f, 3f);
+        Shutter(_into, 0f);
     }
 
     /// <summary>The far end: a wall across the lane, two windows lit high up in it, and the puzzle before it.</summary>

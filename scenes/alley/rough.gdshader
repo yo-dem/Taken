@@ -32,6 +32,7 @@ uniform float slab = 0.0;
 uniform float age = 0.0;
 // A line painted on the ground along z: at x (metres), half as wide, from z to z (w 0: none).
 uniform vec4 stripe = vec4(0.0);
+uniform vec4 stripe_across = vec4(0.0); // another along x: at z, half as wide, from x to x
 uniform vec3 stripe_colour : source_color = vec3(0.85, 0.62, 0.12);
 
 varying vec3 world;
@@ -142,17 +143,20 @@ void fragment() {
 	// The painted line: its edges a little uneven, worn through in places to the asphalt, more
 	// where the wheels go; the grain shows through it, and it is a little smoother.
 	float paint = 0.0;
-	if (stripe.y > 0.0 && ground && world.z > stripe.z && world.z < stripe.w) {
-		float wobble = (n(vec2(world.z / 12.0, 0.4)) - 0.5) * 0.02 + (g2 - 0.5) * 0.006;
-		float across = abs(world.x - stripe.x + wobble);
-		paint = smoothstep(stripe.y + 0.002, stripe.y - 0.002, across);
-		float worn = n(vec2(world.x / 1.5, world.z / 9.0) + vec2(0.3, 0.9)) * 0.7 + g1 * 0.3;
-		paint *= smoothstep(0.32, 0.42, worn);
-		paint *= 0.75 + 0.25 * g3;
+	for (int i = 0; i < 2; i++) {
+		vec4 s = i == 0 ? stripe : stripe_across;
+		vec2 at = i == 0 ? world.xz : world.zx; // across it, along it
+		if (s.y <= 0.0 || !ground || at.y < s.z || at.y > s.w) continue;
+		float wobble = (n(vec2(at.y / 12.0, 0.4)) - 0.5) * 0.02 + (g2 - 0.5) * 0.006;
+		float line = smoothstep(s.y + 0.002, s.y - 0.002, abs(at.x - s.x + wobble));
+		float worn = n(vec2(at.x / 1.5, at.y / 9.0) + vec2(0.3, 0.9)) * 0.7 + g1 * 0.3;
+		line *= smoothstep(0.32, 0.42, worn);
+		line *= 0.75 + 0.25 * g3;
 		// It ends where it was painted: its ends ragged.
-		paint *= smoothstep(stripe.z, stripe.z + 0.05, world.z + (g1 - 0.5) * 0.04) * smoothstep(stripe.w, stripe.w - 0.05, world.z + (g1 - 0.5) * 0.04);
-		height += paint * 0.3;
+		line *= smoothstep(s.z, s.z + 0.05, at.y + (g1 - 0.5) * 0.04) * smoothstep(s.w, s.w - 0.05, at.y + (g1 - 0.5) * 0.04);
+		paint = max(paint, line);
 	}
+	height += paint * 0.3;
 
 	float puddle = 0.0;
 	vec4 cat = vec4(0.0); // its reflection

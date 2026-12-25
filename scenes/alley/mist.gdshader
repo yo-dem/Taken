@@ -5,13 +5,14 @@ shader_type fog;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float amount = 1.0;
 uniform vec4 lane = vec4(0.0, 3.0, 0.0, 24.0); // the walls: x from, x to, z from, z to
+uniform float corner = -1000.0;                 // before this x it is open toward +z: another lane goes off there
 uniform float mouth = 20.0;                     // where the lane opens on the street: no side walls after it
 
 void fog() {
 	vec3 w = WORLD_POSITION;
 	float side = min(max(w.x - lane.x, 0.0), max(lane.y - w.x, 0.0));
 	side = mix(side, 2.0, smoothstep(mouth - 0.3, mouth + 1.0, w.z));
-	float near = min(side, min(max(w.z - lane.z, 0.0), max(lane.w - w.z, 0.0)));
+	float near = min(side, min(max(w.z - lane.z, 0.0), mix(max(lane.w - w.z, 0.0), 2.0, smoothstep(corner + 0.5, corner - 0.5, w.x))));
 	// Banks: two readings of the noise drifting apart (it has some 13 features a tile).
 	float banks = texture(noise, w.xz / 14.0 + vec2(TIME * 0.003, TIME * 0.006)).r * 0.6
 		+ texture(noise, w.xz / 5.5 + vec2(-TIME * 0.007, TIME * 0.011) + vec2(w.y * 0.08)).r * 0.4;

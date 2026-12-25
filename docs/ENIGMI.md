@@ -1,12 +1,11 @@
 # Gli enigmi
 
-## Lo scavo (all'inizio del vicolo)
+## La strettoia (dopo la prima svolta)
 
-Il gatto parte in fondo al vicolo, all'asciutto. Davanti la strada è scavata da muro a muro: troppo larga per un salto
-solo, e troppo profonda per uscirne saltando. Si passa solo con tre salti e l'ultimo sulla strada: una cassa, una pila di
-mattoni, un'altra cassa. Al bordo il gatto si ferma da solo, Spazio lo fa saltare sul prossimo appoggio. Se cade non si fa
-male: una cassa bassa contro la parete da cui è venuto lo riporta su, a riprovare. È il primo posto in cui si impara a saltare
-da una cosa all'altra; due transenne con la lampada fanno luce.
+Il gatto parte in un primo vicolo, libero fino in fondo: una vetrina accesa lo attira verso l'angolo, dove si svolta a
+sinistra. Lì cominciano le scatole per terra. Poi una baracca di mattoni, costruita dentro il vicolo, lascia poco più di un
+metro, e due scatole affiancate lo chiudono da muro a muro: si passa solo saltandoci sopra con Spazio e scendendo dall'altra
+parte. Più avanti ci sono la scatola rifugio, gli altri scatoloni, lo sbarramento con il cunicolo e la saracinesca.
 
 ## 0. Lo sbarramento (a metà vicolo)
 
@@ -44,7 +43,7 @@ Il carrello si muove solo lungo una linea, quindi non ci si può bloccare.
 
 ## Le piantine (solo per gioco)
 
-Sei vasetti lungo il vicolo: sulla cassa e sul cassonetto all'inizio, sulla cassa accanto alla scatola aperta, sul
+Sei vasetti lungo il vicolo: sulla cassa e sul cassonetto nel primo vicolo, sulla cassa accanto alla scatola aperta, sul
 bordo del marciapiede oltre lo sbarramento e due a terra vicino al fioraio. Con E (X sul gamepad) il gatto si avvicina
 a quello più vicino e gli dà tre colpetti con una zampa; tenendo premuto continua. Oltre un bordo il vasetto cade e si
 rompe. Non servono a nessun enigma.
