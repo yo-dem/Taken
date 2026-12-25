@@ -166,9 +166,9 @@ public partial class Alley : Node3D
             // walkin=1: no Space (into the suitcase z=17.1, the box z=9.22). at=0.09,16.25 starts it close to the wall.
             if (!Shot.Args.ContainsKey("at")) _player.Position = new Vector3(1.5f, 0f, Shot.Number("z", 16.25f)); // (z=9.7: at the crate and the carton instead)
             _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
-            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 5f ? (new Vector2(1f, 0f), (int)Shot.Number("gait", 3f), !Shot.Args.ContainsKey("walkin") && t % 0.5f < 0.05f)
+            _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < Shot.Number("until", 5f) ? (new Vector2(1f, 0f), (int)Shot.Number("gait", 3f), !Shot.Args.ContainsKey("walkin") && t % 0.5f < 0.05f)
                 : (Vector2.Down.Rotated((int)((t - 5f) / 2f) * Mathf.Pi / 2f), 3, Shot.Args.ContainsKey("hop") && t % 1f < 0.05f); // hop=1: with Space all the way
-            _player.View = null;
+            if (!Shot.Args.ContainsKey("view")) _player.View = null; // view=1: read against the camera, as when playing; until=<s>: goes on in till then
         }
         if (drive == "puzzle") SolveShutter();
         if (drive == "drain") ThroughDrain();
@@ -232,7 +232,7 @@ public partial class Alley : Node3D
         Ripples();
         Glimmer();
         SeePast((float)delta);
-        OpenUp((float)delta);
+        Shelter();
         Section();
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         _logT += (float)delta;

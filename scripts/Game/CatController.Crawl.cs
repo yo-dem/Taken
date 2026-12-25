@@ -185,9 +185,20 @@ public partial class CatController
         return on > 0f ? 1 : -1;
     }
 
+    /// <summary>The view is about to turn by itself: the way now held goes on meaning the same way until it is let go of or changed.</summary>
+    public void KeepWay() => (_keepWay, _kept) = (true, null);
+
+    private bool _keepWay;
+    private (Vector2 Held, Vector3 Way)? _kept;
+
     /// <summary>Just out of a passage, the way still held goes on the way it was going, whatever the view has done.</summary>
     private Vector3 HeldOut(Vector2 way, Vector3 wanted, float viewYaw)
     {
+        if (_keepWay && _heldOut is null)
+        {
+            if (way.LengthSquared() < 0.01f || (_kept is { } first && way.Normalized().Dot(first.Held) < 0.8f)) _keepWay = false;
+            else return (_kept ??= (way.Normalized(), wanted.Normalized())).Way * way.Length();
+        }
         if (_heldOut is not { } held) return wanted;
         if (way.LengthSquared() < 0.01f || way.Normalized().Dot(held.Held) < 0.8f) { _heldOut = null; return wanted; }
         return Vector3.Back.Rotated(Vector3.Up, viewYaw + held.Yaw) * way.Length();

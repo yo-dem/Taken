@@ -52,3 +52,8 @@ apre con TAB o I. Sul muro resta appeso. Finché non ci sono i salvataggi, la me
 La barra in alto a destra, col pesciolino. La fame la svuota piano (un quarto d'ora per tutta); a zero per ora non
 succede nulla. Nella stanza dietro la saracinesca c'è una ciotola di latte: con E il gatto va a bere e recupera fino a
 metà barra. Nel gioco non compare mai nessuna scritta.
+
+## I rifugi
+
+La scatola aperta sul marciapiede è il primo rifugio; ce ne saranno altri. Un rifugio non diventa mai trasparente, così
+si sente che è un posto sicuro. Quando il gatto è dentro, la visuale gira da sola davanti all'apertura.

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using Taken.Tools;
 
 namespace Taken.Game;
 
@@ -53,24 +54,18 @@ public partial class Alley
         const float Deep = 0.46f, High = 0.44f, Wide = 0.5f, T = 0.012f, Flap = 0.17f;
         var card = Plain(new Color(0.66f, 0.5f, 0.36f));
         var inner = Plain(new Color(0.56f, 0.42f, 0.31f));
-        _dens.Add(_den = new Den(new Aabb(min, new Vector3(Deep, High, Wide))));
-        // (A hair larger than its sides, not to flicker with those that stay.)
-        var whole = new Vector3(Deep, High, Wide) + Vector3.One * 0.004f;
-        AddChild(_den.Edges = new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = whole }, Position = _den.Room.GetCenter(), Visible = false,
-            MaterialOverride = Veil(whole, new Color(0.66f, 0.5f, 0.36f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+        var refuge = new Refuge(new Aabb(min, new Vector3(Deep, High, Wide)), Vector3.Right);
+        _refuges.Add(refuge);
+        int first = GetChildCount();
         Box(min, new Vector3(Deep, T, Wide), inner);
         Box(min + new Vector3(0f, High - T, 0f), new Vector3(Deep, T, Wide), card);
-        Vanishes(Vector3.Up);
         Box(min + new Vector3(0f, T, 0f), new Vector3(T, High - 2f * T, Wide), inner);
-        Vanishes(Vector3.Left);
         foreach (float z in new[] { 0f, Wide - T })
         {
             Box(min + new Vector3(T, T, z), new Vector3(Deep - T - 0.001f, High - 2f * T, T), card);
-            Vanishes(z > 0f ? Vector3.Back : Vector3.Forward);
         }
+        for (int k = first; k < GetChildCount(); k++)
+            if (GetChild(k) is StaticBody3D side) refuge.Bodies.Add(side);
         Slopes(min, new Vector3(Deep, 0f, Wide), T, 0.05f, back: false, sides: false);
         // The flaps: one flat on the pavement, one hanging up, one each side.
         void Hinge(Vector3 at, Vector3 turn, Vector3 off, Vector3 size)
@@ -82,43 +77,28 @@ public partial class Alley
         const float Thin = 0.006f;
         Hinge(new Vector3(Deep, 0.007f, Wide / 2f), new Vector3(0f, 0f, -1f), new Vector3(Flap / 2f, 0f, 0f), new Vector3(Flap, Thin, Wide - 0.03f));
         Hinge(new Vector3(Deep, High - 0.004f, Wide / 2f), new Vector3(0f, 0f, 24f), new Vector3(Flap / 2f, 0f, 0f), new Vector3(Flap, Thin, Wide - 0.02f));
-        Vanishes(Vector3.Up);
         Hinge(new Vector3(Deep, High / 2f, 0.004f), new Vector3(0f, 58f, 0f), new Vector3(Flap / 2f, 0f, 0f), new Vector3(Flap, High - 0.04f, Thin));
-        Vanishes(Vector3.Forward);
         Hinge(new Vector3(Deep, High / 2f, Wide - 0.004f), new Vector3(0f, -66f, 0f), new Vector3(Flap / 2f, 0f, 0f), new Vector3(Flap, High - 0.04f, Thin));
-        Vanishes(Vector3.Back);
         // A strip of tape along its top.
         Box(min + new Vector3(0.002f, High - 0.001f, Wide / 2f - 0.03f), new Vector3(Deep - 0.004f, 0.003f, 0.06f), Plain(new Color(0.78f, 0.7f, 0.56f)), false);
-        Vanishes(Vector3.Up);
     }
 
     /// <summary>
-    /// Something one goes into: its room, and its sides, each with the way it faces. With the cat inside, those between
-    /// it and the camera vanish, as in a doll's house, and the camera takes no notice of its bodies.
+    /// A refuge: something the cat goes into and is safe in. It never turns transparent, so that it feels closed and
+    /// safe: with the cat inside, the camera goes round to its mouth and looks in from there. Its room, and the way
+    /// its mouth faces.
     /// </summary>
-    private sealed record Den(Aabb Room)
+    private sealed record Refuge(Aabb Room, Vector3 Mouth)
     {
-        public readonly List<(ShaderMaterial Look, Vector3 Out)> Sides = [];
-        public readonly List<StaticBody3D> Bodies = [];
-        public bool Open;
-        public MeshInstance3D? Edges; // drawn when a side is gone
+        public readonly List<StaticBody3D> Bodies = []; // its sides: they do not push the camera about meanwhile
     }
 
-    private readonly List<Den> _dens = [];
-    private Den _den = null!; // the one being built
+    private readonly List<Refuge> _refuges = [];
+    private Refuge? _refuge; // the one the cat is in
     private Shader? _vanishingPaper;
 
-    /// <summary>What was added last is a side of what is being built to go into, facing this way.</summary>
-    private void Vanishes(Vector3 out_)
-    {
-        var last = GetChild(GetChildCount() - 1);
-        var mesh = last as MeshInstance3D ?? (MeshInstance3D)last.GetChild(last.GetChildCount() - 1);
-        _den.Sides.Add((Vanishing(mesh, edges: false), out_)); // its edges are drawn all at once, as one box
-        if (last is StaticBody3D body) _den.Bodies.Add(body);
-    }
-
     /// <summary>Gives a piece of paper a look of its own that can go (its "gone", 0 to 1).</summary>
-    private ShaderMaterial Vanishing(MeshInstance3D mesh, bool edges = true)
+    private ShaderMaterial Vanishing(MeshInstance3D mesh)
     {
         var look = (ShaderMaterial)mesh.MaterialOverride.Duplicate();
         // The paper, with holes in it as it goes; a shader of its own, as holes cost a little everywhere.
@@ -130,7 +110,7 @@ public partial class Alley
         mesh.MaterialOverride = look;
         // Tape, labels and flaps go for good; of the box itself the edges stay.
         var size = mesh.Mesh.GetAabb().Size;
-        if (edges && size[(int)size.MinAxisIndex()] > 0.1f) _veils[look] = Veil(size, look.GetShaderParameter("colour"));
+        if (size[(int)size.MinAxisIndex()] > 0.1f) _veils[look] = Veil(size, look.GetShaderParameter("colour"));
         return look;
     }
 
@@ -156,31 +136,19 @@ public partial class Alley
         look.NextPass = now > 0f ? veil : null;
     }
 
-    private void OpenUp(float dt)
+    /// <summary>Which refuge the cat is in, if any: the camera is told.</summary>
+    private void Shelter()
     {
+        if (Shot.Args.ContainsKey("camlog")) GD.Print($"REFUGECAM {_refuge is not null} yaw={Mathf.RadToDeg(_view.Yaw):0} pitch={Mathf.RadToDeg(_view.Pitch):0} cat={_player.GlobalPosition:0.00}");
         var cat = _player.GlobalPosition + Vector3.Up * 0.08f;
-        var eye = _view.Camera.GlobalPosition;
-        foreach (var den in _dens)
-        {
-            bool open = den.Room.Grow(den.Open ? 0.03f : -0.02f).HasPoint(cat);
-            if (open != den.Open)
-            {
-                den.Open = open;
-                foreach (var body in den.Bodies) _view.Ignore(body, open);
-            }
-            float most = 0f;
-            foreach (var (look, out_) in den.Sides)
-            {
-                // Between them: the camera on one side of it and the cat on the other, or the camera all but in it.
-                float side = den.Room.GetCenter().Dot(out_) + Mathf.Abs(den.Room.Size.Dot(out_)) / 2f;
-                bool beyond = cat.Dot(out_) > side, hides = beyond ? eye.Dot(out_) < side + 0.06f : eye.Dot(out_) > side - 0.06f;
-                Gone(look, open && hides, dt);
-                most = Mathf.Max(most, (float)look.GetShaderParameter("gone").AsDouble());
-            }
-            if (den.Edges is null) continue;
-            den.Edges.Visible = most > 0f;
-            ((ShaderMaterial)den.Edges.MaterialOverride).SetShaderParameter("gone", most);
-        }
+        var now = _refuges.Find(r => r.Room.Grow(r == _refuge ? 0.03f : -0.02f).HasPoint(cat));
+        if (now == _refuge) return;
+        foreach (var body in _refuge?.Bodies ?? []) _view.Ignore(body, false);
+        foreach (var body in now?.Bodies ?? []) _view.Ignore(body);
+        _refuge = now;
+        _view.Mouth = now?.Mouth;
+        if (now is not null) _player.KeepWay();
+        if (Shot.Args.ContainsKey("jumplog")) GD.Print(now is null ? "REFUGE out" : "REFUGE in");
     }
 
     /// <summary>
