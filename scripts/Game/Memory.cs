@@ -113,7 +113,7 @@ public partial class Memory : CanvasLayer
             if (_flying is not null && (_flown += dt / FlyFor) >= 1f) (_flying, _corner) = (null, 5f);
             _corner = Mathf.Max(0f, _corner - dt);
         }
-        _page.Visible = _shown > 0f || _flying is not null || _corner > 0f || _look > 0f;
+        _page.Visible = _shown > 0f || _flying is not null || _corner > 0f;
         _page.Size = GetViewport().GetVisibleRect().Size; // (in a group it has no anchors to go by)
         _whole.Visible = _page.Visible;
         _whole.SelfModulate = Colors.White with { A = _shown > 0f ? Mathf.SmoothStep(0f, 1f, _shown) : 1f };
@@ -142,7 +142,7 @@ public partial class Memory : CanvasLayer
     /// <summary>The cat before a drawing, near enough, nothing between, and the drawing on the screen: it is seen.</summary>
     private void Watch(float dt)
     {
-        if (_flying is not null || _tap >= 0f) return; // one at a time
+        if (_flying is not null) return; // one at a time
         if (_looking is { } it)
         {
             // Still before it, more or less; else it is let be.
@@ -195,11 +195,7 @@ public partial class Memory : CanvasLayer
             var at = _from.Lerp(size / 2f, rise).Lerp(corner, go) + Vector2.Up * 40f * unit * Mathf.Sin(Mathf.Pi * go);
             Sheet(on, flying, at, scale, flying.Tilt * (1f - rise) + 10f * Mathf.Sin(Mathf.Pi * go), 0f);
         }
-        if (_shown <= 0f)
-        {
-            DrawPaw(on, unit); // over the drawing it takes
-            return;
-        }
+        if (_shown <= 0f) return;
 
         float open = Mathf.SmoothStep(0f, 1f, _shown); // (how far it has come up into its place; the fading is the whole's)
         on.DrawRect(new Rect2(Vector2.Zero, size), Night_ with { A = 0.9f });
