@@ -135,6 +135,24 @@ public partial class Alley
     }
 
     /// <summary>
+    /// drive=low: sits with the key, creeps off, turns all ways, lies there, gets up with it running, down again as it runs, a jump out of it.
+    /// </summary>
+    private void GoAboutLow()
+    {
+        float[] presses = [1.5f, 9f, 11f];
+        int pressed = 0;
+        float said = 0f;
+        _player.Driver = t =>
+        {
+            if (pressed == 0 && t > 0.3f && t < 0.35f && _player.Cat.CurrentPose == Taken.Cat.CatPose.Sitting) _player.Sit(); // on its feet first
+            if (pressed < presses.Length && t >= presses[pressed]) { pressed++; _player.Sit(); }
+            if (t > said) { said = t + 0.25f; GD.Print($"POSE {t:0.0}s {_player.Cat.CurrentPose.Name} speed={_player.Cat.Speed:0.00} at={_player.GlobalPosition:0.00} yaw={_player.RotationDegrees.Y:0}"); }
+            var way = t < 3.5f ? Vector2.Zero : t < 5f ? Vector2.Up : t < 6f ? Vector2.Right : t < 7.5f ? Vector2.Down : t < 8.5f ? Vector2.Zero : t < 13.5f ? Vector2.Up : Vector2.Zero;
+            return (way, way == Vector2.Zero ? 0 : 3, Mathf.Abs(t - 12.5f) < 0.009f);
+        };
+    }
+
+    /// <summary>
     /// drive=chair: under it from all round, straight and aside (gait=), says UNDER how far it got past, or HELD; up=1: with Space,
     /// says ON or NOJUMP; from=<n> begins at that try. sleep=1: up, then the paw key (below=1: the key from the floor): curled up there; away=<s> off it then.
     /// mad=1 (seed=): any way at all about it, with Space now and then: STUCK, OUT.

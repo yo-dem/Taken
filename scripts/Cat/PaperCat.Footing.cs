@@ -150,6 +150,9 @@ public partial class PaperCat
         float roll = Mathf.Atan(_bodyRoll * Rolled / (4f * PaperMesh.Cm)) * _footing;
         float sink = (Mathf.Abs(fore) * (1f - Pitched) + Mathf.Abs(_bodyRoll) * (1f - Rolled)) * 0.5f;
         float rise = Mathf.Lerp((_bodyFront + _bodyHind) * 0.5f - sink, _bodyHind, _seat);
+        // Creeping, its belly is all but on the floor: up a little over a step beforehand, or it would be lifted clear at one go.
+        float flat = Mathf.Clamp((_gait.Crouch - 1.5f) / 1.2f, 0f, 1f) * (1f - _seat);
+        rise += Mathf.Min(Mathf.Abs(fore), 0.06f) * 0.35f * flat;
         rise = (rise - own) * _footing;
 
         int hips = B("hips");
@@ -189,7 +192,7 @@ public partial class PaperCat
                 float full = Full(i) * 1.05f, across = new Vector2(way.X, way.Z).Length();
                 clear = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0f, full * full - across * across)) + way.Y, 0f, clear);
             }
-        _bodyClear += (clear - _bodyClear) * (1f - Mathf.Exp(-dt * (clear > _bodyClear ? 45f : 12f)));
+        _bodyClear += (clear - _bodyClear) * (1f - Mathf.Exp(-dt * (clear > _bodyClear ? Mathf.Lerp(45f, 14f, flat) : 12f)));
         _skeleton.SetBonePosePosition(hips, _skeleton.GetBonePosePosition(hips) + Vector3.Up * _bodyClear);
 
         float longest = 1f;

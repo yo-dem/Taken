@@ -27,7 +27,7 @@ public partial class CatController
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"FAINT {_time:0.00}s at={GlobalPosition:0.00}");
             if (_batting) LetBe();
             (_bed, _overTo, Crawling, _heldOut) = (null, null, null, null);
-            (_pushing, _backing, _leapAfter, _sitWanted, _sitHold, _runUp, _pushShare) = (false, false, false, false, false, 0f, 0f);
+            (_pushing, _backing, _leapAfter, _sitWanted, _low, _runUp, _pushShare) = (false, false, false, false, false, 0f, 0f);
             Cat.PushOn(0f, PaperCat.PushNear);
             Cat.SlowTo(Gait.Still, 0.3f);
             Idle.Sleep();

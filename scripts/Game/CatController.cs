@@ -86,14 +86,7 @@ public partial class CatController : CharacterBody3D
             PawHeld = Input.IsActionPressed(Controls.Paw);
             if (Input.IsActionJustPressed(Controls.Paw)) Paw();
         }
-        // Asked to sit: it lets go of the controls, slows and sits. Sat down with a direction still
-        // held, it waits for it to be let go of before that can raise it again.
-        if (_sitHold)
-        {
-            if (way.LengthSquared() < 0.01f && !leap) _sitHold = false;
-            else (way, rung, leap) = (Vector2.Zero, 0, false);
-        }
-        if (_sitWanted) (way, rung, leap) = (Vector2.Zero, 0, false);
+        StayLow(dt, way, ref rung, ref leap);
 
         // A jump carries the cat by itself, from start to landing: the controls wait. So does an about-turn.
         // (Space meanwhile is kept a moment, for a jump over to another top.)
@@ -172,8 +165,13 @@ public partial class CatController : CharacterBody3D
             }
         }
         else if (_runUp < 0f) _runUp = Mathf.Min(0f, _runUp + dt);
-        if (_sitWanted) { } // about to sit: the idle waits
-        else if (still && !leap) Idle.Step(_drawnTo is null ? dt : dt * 0.4f); // with a drawing to look at, the rest comes seldom
+        if (_sitWanted || (_low && still && Cat.CurrentPose == CatPose.Standing)) { } // about to sit, or lying low: the idle waits
+        else if (still && !leap)
+        {
+            bool sat = Cat.CurrentPose == CatPose.Sitting;
+            Idle.Step(_drawnTo is null ? dt : dt * 0.4f); // with a drawing to look at, the rest comes seldom
+            if (sat && Cat.CurrentPose != CatPose.Sitting) _low = false; // gone on to something else by itself
+        }
         else Idle.Wake();
 
         // Another top across a gap: with Space, over to it, turning round first if need be.
@@ -188,7 +186,7 @@ public partial class CatController : CharacterBody3D
         bool reversing = false; // slowing to turn round: going on straight is not pushing on
         // (No leaping on the way it is asked to turn back from: round first. Space would keep it going that way.)
         if (leap && !still && _runUp <= 0f && Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(wanted.X, wanted.Z))) > AboutFrom) leap = false;
-        if (!still && !leap && _runUp <= 0f && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
+        if (!still && !leap && !_low && _upFor <= 0f && _runUp <= 0f && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
         {
             float target = Mathf.Atan2(wanted.X, wanted.Z);
             float turn = Mathf.AngleDifference(Rotation.Y, target);
@@ -251,10 +249,11 @@ public partial class CatController : CharacterBody3D
         bool edge = edgeAt is not null;
         // Space going at an edge, even slowing for it already: on, and down in its stride, never stopping.
         // A low step down (a terrace) needs no Space: down it goes, as it comes to it.
-        bool lowDown = edge && Drop(edgeAt!.Value + 0.03f) is { } fall0 && fall0 >= -LowStep;
+        // (Low, it goes down off nothing.)
+        bool lowDown = edge && !_low && Drop(edgeAt!.Value + 0.03f) is { } fall0 && fall0 >= -LowStep;
         if (edge && toward && (leap || lowDown) && Cat.Speed > 0.05f) _runOff = true;
         if (!toward || still || !edge) _runOff = false; // (an edge only glimpsed past a corner: else Space would do nothing from then on)
-        if (_runOff || (edge && toward && wanted.Normalized().Dot(facing) > 0.85f && rung != 2 && !reversing && !_pushing && CanDown(facing, Mathf.Max(0f, edgeAt!.Value - 0.19f))))
+        if (_runOff || (edge && toward && wanted.Normalized().Dot(facing) > 0.85f && rung != 2 && !_low && !reversing && !_pushing && CanDown(facing, Mathf.Max(0f, edgeAt!.Value - 0.19f))))
         {
             if (IsOnFloor() && Drop(0.25f) is not null)
             {
@@ -284,14 +283,14 @@ public partial class CatController : CharacterBody3D
         float? wall = sight?.Distance;
         float stopAt = Cat.Face["jumpTakeoff"] * PaperMesh.Cm;
         // A low step up (a terrace) ahead: no slowing for it; near enough, up it goes, as with Space.
-        if (sight is { Rise: { } rise } low && rise <= LowStep)
+        if (!_low && sight is { Rise: { } rise } low && rise <= LowStep)
         {
             wall = null;
             if (toward && low.Distance <= stopAt + Cat.Speed * 0.25f && IsOnFloor() && TryUp(facing)) return;
         }
         // Something that can be pushed: stopped at it and still pushing on, it puts its forehead to it and pushes.
         bool pushed = _pushing;
-        var load = !still && !leap && !reversing && _runUp <= 0f && IsOnFloor() ? LoadAhead(facing, asked) : null;
+        var load = !still && !leap && !_low && !reversing && _runUp <= 0f && IsOnFloor() ? LoadAhead(facing, asked) : null;
         if (load is null) (_leaning, _pushing) = (0f, false);
         else if (!_pushing && load.Value.Distance < stopAt + 0.2f && Cat.Speed < 0.15f && (_leaning += dt) > 0.08f) _pushing = true;
         if (pushed && !_pushing && _pushShare > 0f)
@@ -366,10 +365,11 @@ public partial class CatController : CharacterBody3D
             // Let go of, it runs on a while, slowing; stopping at an edge or short of a wall, it stops in time.
             bool letGo = still && rung == 0 && !_braking && !edge && !(wall - stopAt < Cat.Speed * Cat.Face["runStop"] * 0.6f);
             float seconds = _quick ? 0.1f : _gentle ? 0.3f : letGo ? Cat.Face["runStop"] : 0.6f;
-            Cat.Transition(CatPose.Standing, Able(rung), seconds);
+            if (_low) GoLow(rung);
+            else Cat.Transition(CatPose.Standing, Able(rung), seconds);
         }
         // Let go of, and running on toward a wall: it stops in time for it.
-        else if (still && wall - stopAt < Stopping(Cat.Speed) && Cat.Speed > 0.1f)
+        else if (still && !_low && wall - stopAt < Stopping(Cat.Speed) && Cat.Speed > 0.1f)
         {
             if (!_stopShort) Cat.Transition(CatPose.Standing, Gait.Still, 0.6f);
             _stopShort = true;
@@ -384,7 +384,6 @@ public partial class CatController : CharacterBody3D
             Idle.Wake();
             Cat.Transition(CatPose.Sitting, null, 0.8f);
             _sitWanted = false;
-            _sitHold = true;
         }
 
         // Turning toward the way wanted, faster when slow: a cat turns on the spot more easily. The
@@ -469,7 +468,7 @@ public partial class CatController : CharacterBody3D
     /// </summary>
     private void ToPushable(ref Vector3 wanted, ref int rung)
     {
-        if (_backing || _runUp > 0f || !IsOnFloor() || wanted.LengthSquared() < 1e-4f) return;
+        if (_low || _backing || _runUp > 0f || !IsOnFloor() || wanted.LengthSquared() < 1e-4f) return;
         var push = wanted.Normalized();
         foreach (var thing in Pushables)
         {
@@ -572,7 +571,6 @@ public partial class CatController : CharacterBody3D
     }
 
     private bool _sitWanted; // asked to sit: slowing to sit down
-    private bool _sitHold;   // sat down with a direction held: it waits for it to be let go of
     private float _runUp;            // walking up to a block to jump onto it: how long it may still take
     private bool _held;              // a way asked for this frame
     private bool _braking;           // slowing to stop short of a wall ahead
@@ -868,25 +866,6 @@ public partial class CatController : CharacterBody3D
     }
 
     /// <summary>Carries the cat along its jump, turned square to it while it gathers.</summary>
-    /// <summary>
-    /// The sit key: standing, it sits (stopping first, if going); sitting or curled up, it stands.
-    /// Pressed again while slowing to sit, it changes its mind. In a jump or a turn it does nothing.
-    /// </summary>
-    public void Sit()
-    {
-        if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null) return;
-        if (Cat.CurrentPose == CatPose.Sitting || Cat.CurrentPose == CatPose.Curled)
-        {
-            (_sitWanted, _sitHold) = (false, false);
-            Idle.Wake();
-            Cat.Transition(CatPose.Standing, Gait.Still, 0.8f);
-            _rung = 0;
-            return;
-        }
-        _sitWanted = !_sitWanted;
-        if (_sitWanted) Idle.Wake(); // a gesture under way stops
-    }
-
     private void Carry(float dt, bool going, int rung)
     {
         // Up on top and asked to go on: it goes, rather than settle first.

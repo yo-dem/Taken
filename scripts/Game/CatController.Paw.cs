@@ -68,12 +68,12 @@ public partial class CatController
         if (_bed is not null)
         {
             Idle.Wake();
-            (_sitWanted, _sitHold, _runUp, _rung) = (false, false, 0f, -1);
+            (_sitWanted, _low, _runUp, _rung) = (false, false, 0f, -1);
             return;
         }
         if (_plant is null && _bowl is null && (Cat.Speed > 0.05f || Cat.CurrentPose == CatPose.Curled)) return;
         Idle.Wake();
-        (_sitWanted, _sitHold, _runUp) = (false, false, 0f);
+        (_sitWanted, _low, _runUp) = (false, false, 0f);
         (_batting, _tapping, _batAgain, _batFor) = (true, false, false, 0f);
         _rung = -1;
     }

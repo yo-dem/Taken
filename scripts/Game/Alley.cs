@@ -126,6 +126,7 @@ public partial class Alley : Node3D
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();
         if (drive == "chair") AboutChair();
+        if (drive == "low") GoAboutLow();
         if (drive == "fall")
         {
             // Down off the tall crate by the shutter, a metre: it must be hurt.
@@ -151,7 +152,7 @@ public partial class Alley : Node3D
             float dir = Shot.Args.ContainsKey("down") ? -1f : 1f, stop = Shot.Number("stop", 99f), slant = Shot.Number("slant", 0f);
             int gait = (int)Shot.Number("gait", 2f);
             if (Shot.Args.ContainsKey("sit")) GetTree().CreateTimer(stop + 0.05f).Timeout += _player.Sit; // sit=1: sits down there
-            _player.Position = new Vector3(dir > 0f ? 1.5f : 0.3f, dir > 0f ? 0f : 0.06f, 3f);
+            _player.Position = new Vector3(dir > 0f ? 1.5f : 0.3f, dir > 0f ? 0f : 0.06f, 4.2f);
             _player.Rotation = new Vector3(0f, -dir * Mathf.Pi / 2f, 0f);
             _player.Driver = t => t < 1f || (t > stop && t < stop + 3f) || t > (dir > 0f ? 8f : 9f) ? (Vector2.Zero, 0, false) : (Way(new Vector3(-dir, 0f, slant)), gait, false);
             // Whichever way the camera looks.
@@ -217,6 +218,16 @@ public partial class Alley : Node3D
             _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
             _view.Yaw = Mathf.Pi / 2f;
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 9f ? (new Vector2(0f, 1f), 3, t % 1f < 0.05f) : (Vector2.Zero, 0, false);
+        }
+        if (Shot.Args.ContainsKey("low") && _player.Driver is { } plain)
+        {
+            // low=<s>: with any drive=, the low key then (and again at up=<s>).
+            int keys = 0;
+            _player.Driver = t =>
+            {
+                if (t >= Shot.Number(keys == 0 ? "low" : "up", 999f) && keys < 2) { keys++; _player.Sit(); }
+                return plain(t);
+            };
         }
     }
 

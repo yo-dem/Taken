@@ -109,9 +109,11 @@ public partial class CatController
         if (along < _crawlLong + CrawlOut && along > -CrawlBackOut) return;
         // Out: up on its legs, and off as it is asked; the way held goes on meaning the way it was going, until let go of.
         Crawling = null;
+        // (Going low by its own will: on as it is.)
         _rung = rung;
-        Cat.Transition(CatPose.Standing, Able(along > 0f ? rung : 0), 0.4f);
-        if (along <= 0f) (_rung, _rising) = (0, 0.42f);
+        if (_low) GoLow(rung);
+        else Cat.Transition(CatPose.Standing, Able(along > 0f ? rung : 0), 0.4f);
+        if (along <= 0f && !_low) (_rung, _rising) = (0, 0.42f);
         var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
         _heldOut = way.LengthSquared() > 0.01f ? (way.Normalized(), Mathf.Atan2(CrawlWay.X, CrawlWay.Z) - Mathf.Atan2(forward.X, forward.Z)) : null;
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"OUT OF CRAWL {_time:0.00}s at={GlobalPosition}");
