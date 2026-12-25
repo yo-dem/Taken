@@ -77,7 +77,7 @@ public sealed class Walker(Node3D body, PaperCat cat)
 /// <summary>
 /// Two cats fond of each other: they come up to each other, the kitten bumps its forehead on the other's, slides by, cheek
 /// along cheek, goes along its flank, round behind it and up its other side, brushing it all the way; they sit down side by
-/// side, and the other licks its head, a few licks at a time, for as long as they are left to.
+/// side, and the other strokes it with its head, along its shoulder, its cheek, over its head, for as long as they are left to.
 /// Never both at once: one does something and the other holds still for it, and nothing comes at even times.
 /// </summary>
 public sealed class Cuddle
@@ -98,9 +98,20 @@ public sealed class Cuddle
     private float _for, _gone;
     private float _met = -1f, _from; // when their heads met; where the kitten slides off from (ahead of the other's middle)
     private readonly RandomNumberGenerator _rng = new();
-    private int _bouts;       // of licks, still to come before a rest
-    private bool _licks;
-    private float _beat, _lick, _rate, _hard, _spot, _thanks; // time left of this; where in a lick; licks a second; how big; where on the head; the kitten's own rub after them
+    private int _strokes;     // still to come before a rest
+    private float _beat, _long, _thanks; // how far in a stroke, or the wait before one (below 0); how long it is; the kitten's own rub after them
+    private Stroke _stroke;   // this one, or the last
+
+    /// <summary>A stroke of the head: how low, how turned to the other, how far down or up it is pushed, at its beginning and at its end.</summary>
+    private readonly record struct Stroke(float Low, float Turn, float Up, float ToLow, float ToTurn, float ToUp);
+
+    private static readonly Stroke[] Ways =
+    [
+        new(1f, 0.1f, -0.7f, 0.55f, 0.25f, 0.6f),  // along its shoulder and its neck
+        new(0.6f, 0.2f, -0.8f, 0f, 0.3f, 0.75f),    // from under its chin up along its cheek
+        new(0f, 0.25f, -0.3f, 0f, 0.4f, 0.75f),   // up over its temple and its head
+        new(0.9f, 0f, -0.6f, 0.05f, 0.3f, 0.75f),    // all the way, from its shoulder to its head
+    ];
     private Vector3 _at;      // where the other stands
     private float _yaw;       // and turned
     private float _side;      // the kitten to its left (1) or right (-1)
@@ -150,10 +161,10 @@ public sealed class Cuddle
     /// <summary>It is still on its way to it.</summary>
     public bool Coming => _part == Part.Come;
 
-    /// <summary>Asked again: licked again.</summary>
+    /// <summary>Asked again: stroked again.</summary>
     public void Again()
     {
-        if (_bouts == 0) (_bouts, _beat) = (_rng.RandiRange(3, 4), 0f);
+        if (_strokes == 0) (_strokes, _beat) = (_rng.RandiRange(4, 6), 0f);
     }
 
     /// <summary>A frame of it: how the kitten moves (metres a second); null when it is over.</summary>
@@ -164,9 +175,11 @@ public sealed class Cuddle
         var move = Vector3.Zero;
         (_cat.Alert, _cat.LookPitch) = (false, 0f);
         _press = PaperCat.HeadsIn(_cat, other);
+        if (_part == Part.Beside) _press = Mathf.Max(_press, PaperCat.HeadInFlank(other, _cat));
         float lean = _part == Part.Beside || _press > 0f ? Mathf.Clamp(0.25f - _press, -1f, 1f) * (_press > 0.6f ? 5f : 2.2f) : Mathf.Clamp(0.1f - _lean, -1f, 1f) * 4f;
-        _lean = Mathf.Clamp(_lean + lean * dt, -0.9f, 1.2f);
-        (_cat.FondLean, other.FondLean) = (_lean, _lean);
+        _lean = Mathf.Clamp(_lean + lean * dt, -0.9f, _part == Part.Beside ? 2.4f : 1.2f);
+        // Side by side the kitten holds still: it is the other that leans to it.
+        (_cat.FondLean, other.FondLean) = (_part == Part.Beside ? Mathf.MoveToward(_cat.FondLean, 0f, dt * 0.6f) : _lean, _lean);
         if (_log && (int)(_for * 2f) != (int)((_for - dt) * 2f)) GD.Print($"HEADS {_part} {_for:0.0}s in={_press:0.00}cm lean={_lean:0.00}");
         switch (_part)
         {
@@ -232,18 +245,18 @@ public sealed class Cuddle
                 {
                     _cat.Transition(CatPose.Sitting, null, 0.9f);
                     other.Transition(CatPose.Sitting, null, 1.2f);
-                    (_bouts, _licks, _beat) = (_rng.RandiRange(3, 4), false, 1.7f);
+                    (_strokes, _beat) = (_rng.RandiRange(5, 7), -1.5f);
                     Now(Part.Beside);
                 }
                 break;
 
             default:
                 move = (Local(new Vector3(-_side * Beside, 0f, 0f)) - _body.GlobalPosition) with { Y = 0f } * 3f;
-                Licked(dt);
-                // Hearts, now one and now two close together, more of them while it is licked.
+                Stroked(dt);
+                // Hearts, now one and now two close together, more of them while it is stroked.
                 if ((_heart -= dt) <= 0f)
                 {
-                    _heart = _rng.Randf() < 0.25f ? 0.18f : _bouts > 0 ? _rng.RandfRange(0.3f, 0.75f) : _rng.RandfRange(0.55f, 1.2f);
+                    _heart = _rng.Randf() < 0.25f ? 0.18f : _strokes > 0 ? _rng.RandfRange(0.3f, 0.75f) : _rng.RandfRange(0.55f, 1.2f);
                     Heart?.Invoke(_cat.Crown.Lerp(other.Crown, _rng.RandfRange(0.15f, 0.85f)));
                 }
                 break;
@@ -251,56 +264,48 @@ public sealed class Cuddle
         return move;
     }
 
-    private static void Fond(PaperCat cat, float side, float bow = 0f, float up = 0f, float turn = 0f, float nod = 0f, float eyes = 1f)
+    private static void Fond(PaperCat cat, float side, float bow = 0f, float up = 0f, float turn = 0f, float low = 0f)
     {
         (cat.Fond, cat.FondSide, cat.FondBow, cat.FondUp) = (1f, side, bow, up);
-        (cat.FondTurn, cat.FondNod, cat.FondEyes, cat.LookYaw) = (turn, nod, eyes, null);
+        (cat.FondTurn, cat.FondLow, cat.FondEyes, cat.LookYaw) = (turn, low, 1f, null);
     }
 
     /// <summary>
-    /// Side by side: the other licks the kitten's head, a few licks at a time, each time somewhere else, with a breath
-    /// between; then the kitten, still till then, rubs its head up along it, and they rest.
+    /// Side by side: the other strokes the kitten with its head, now along its shoulder, now up its cheek, now over its head,
+    /// never two alike, staying pressed to it a moment after each; the kitten holds still, its head tipped over to it. Then
+    /// the kitten rubs its own head up along it, once, and they rest.
     /// </summary>
-    private void Licked(float dt)
+    private void Stroked(float dt)
     {
-        _beat -= dt;
+        _beat += dt;
         _thanks = Mathf.Max(0f, _thanks - dt);
-        if (_beat <= 0f)
+        if (_beat >= _long && _long > 0f)
         {
-            if (_licks)
-            {
-                (_licks, _beat) = (false, _rng.RandfRange(0.3f, 1f));
-                if (--_bouts == 0) (_beat, _thanks) = (_rng.RandfRange(4.5f, 8f), 1.5f);
-            }
-            else if (_bouts == 0) (_bouts, _beat) = (_rng.RandiRange(2, 4), 0.6f);
-            else
-            {
-                (_licks, _lick, _rate, _hard) = (true, 0f, _rng.RandfRange(1.9f, 2.5f), _rng.RandfRange(10f, 14f));
-                _beat = _rng.RandiRange(3, 7) / _rate;
-                _spot = _rng.RandfRange(-0.5f, 0.4f);
-            }
+            // Done, that one.
+            (_long, _beat) = (0f, -_rng.RandfRange(0.25f, 0.9f));
+            if (--_strokes == 0) (_beat, _thanks) = (-_rng.RandfRange(4.5f, 8f), 1.5f);
         }
-        float nod = 0f;
-        if (_licks)
+        else if (_beat >= 0f && _long <= 0f)
         {
-            float was = _lick;
-            _lick += _rate * dt;
-            if ((int)_lick != (int)was) (_hard, _rate) = (_rng.RandfRange(9f, 14f), Mathf.Clamp(_rate + _rng.RandfRange(-0.3f, 0.3f), 1.7f, 2.6f));
-            float u = _lick % 1f; // slowly up over it, and quickly down again
-            nod = -_hard * Mathf.Sin(Mathf.Pi * (u < 0.65f ? u / 0.65f * 0.5f : 0.5f + (u - 0.65f) / 0.35f * 0.5f));
+            if (_strokes == 0) _strokes = _rng.RandiRange(4, 7);
+            var was = _stroke;
+            while (_stroke == was) _stroke = Ways[_rng.RandiRange(0, Ways.Length - 1)];
+            (_long, _beat) = (_rng.RandfRange(1.1f, 2f), 0f);
         }
-        With.Cat.FondTongue = _licks ? Mathf.Clamp(-nod / 7f, 0f, 1f) : 0f;
-        bool at = _bouts > 0 && _for > 0.9f;
-        Fond(With.Cat, -_side, bow: at ? 0.8f : 0f, up: at ? _spot : 0f, turn: at ? 1f : 0f, nod: nod, eyes: at ? 0.85f : 1f);
-        Fond(_cat, _side, bow: at ? 0.95f : 0f, up: _thanks is > 0.5f and < 1.3f ? 0.9f : 0f, nod: 0.22f * nod);
+        bool at = _strokes > 0 && _for > 0.9f;
+        // First to where it begins, then pushing up, slower at the end; waiting, it stays there, pressed to it.
+        float u = _long > 0f ? Mathf.SmoothStep(0.28f, 1f, _beat / _long) : 1f;
+        if (!at) Fond(With.Cat, -_side);
+        else Fond(With.Cat, -_side, bow: 0.3f * (1f - u), up: Mathf.Lerp(_stroke.Up, _stroke.ToUp, u), turn: Mathf.Lerp(_stroke.Turn, _stroke.ToTurn, u), low: Mathf.Lerp(_stroke.Low, _stroke.ToLow, u));
+        // The kitten's head gives a little as it is pushed.
+        Fond(_cat, _side, bow: at ? 0.7f - 0.2f * u - 0.35f * Mathf.Lerp(_stroke.Low, _stroke.ToLow, u) : 0f, up: _thanks is > 0.5f and < 1.3f ? 0.9f : 0f);
         _cat.FondOffer = at ? 1f : 0f;
     }
 
     /// <summary>The kitten is off: both let go of it. The other stays as it is until the kitten is out of its way (<see cref="Left"/>).</summary>
     public void Over()
     {
-        (_cat.Fond, _cat.FondNod, With.Cat.Fond, With.Cat.FondNod) = (0f, 0f, 0f, 0f);
-        (_cat.FondOffer, With.Cat.FondTongue) = (0f, 0f);
+        (_cat.Fond, _cat.FondOffer, With.Cat.Fond) = (0f, 0f, 0f);
         if (_part == Part.Come) _otherWalks.Legs(0);
         if (_part != Part.Blink) With.Cat.LookYaw = null;
         if (_log) GD.Print($"FOND over ({_part}) after {_for:0.0}s");
