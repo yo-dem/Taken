@@ -146,6 +146,7 @@ public partial class CatController : CharacterBody3D
         var wanted = forward * way.Y + right * way.X;
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         wanted = HeldOut(way, wanted, viewYaw);
+        wanted = HeldPushing(way, wanted);
         if (_batting && Bat(dt, wanted, leap)) return;
         if (_bed is { } bed && GoToBed(bed, dt, wanted, leap)) return;
         if ((_rising -= dt) > 0f) (wanted, rung, leap) = (Vector3.Zero, 0, false); // backed out of a passage: up on its legs first
@@ -301,7 +302,9 @@ public partial class CatController : CharacterBody3D
         else if (!_pushing && load.Value.Distance < stopAt + 0.2f && Cat.Speed < 0.15f && (_leaning += dt) > 0.08f) _pushing = true;
         if (pushed && !_pushing && _pushShare > 0f)
         {
-            // Done with it: down on all fours again, a step back from it.
+            // Done with it: down on all fours again, a step back from it. (The way still held goes on that way, steered by the view again.)
+            if (_pushHeld is { } kept) _heldOut = (kept.Held, Mathf.Atan2(kept.Way.X, kept.Way.Z) - viewYaw);
+            _pushHeld = null;
             _leapAfter |= leap;
             _backing = true;
             _backFrom = Mathf.Max(0.001f, Nose - NearestAhead(facing, 0.08f));
@@ -316,6 +319,7 @@ public partial class CatController : CharacterBody3D
             float near1 = Mathf.Clamp((0.17f - load!.Value.Distance) / 0.065f, 0f, 1f); // (no higher than its paws reach)
             _pushShare = Mathf.Max(_pushShare, Mathf.Min(near1, _pushShare + dt / 0.28f));
             (wall, _stuck, wanted) = (null, null, load!.Value.Way);
+            _pushHeld ??= (way.Normalized(), load.Value.Way);
             rung = 2;
         }
         // Once it has begun to slow for it, it goes on slowing (never speeding up again as it slows),
@@ -496,6 +500,18 @@ public partial class CatController : CharacterBody3D
 
     private float _leaning;   // how long it has pushed on, stopped at something that can be pushed
     private bool _pushing;
+    private (Vector2 Held, Vector3 Way)? _pushHeld; // the way held as it began to push, and the way it pushes
+
+    /// <summary>
+    /// Pushing, the same way still held goes on pushing, however the view is turned: the player may go round the
+    /// cat to look at it. Another way held is steering again, as the view stands now.
+    /// </summary>
+    private Vector3 HeldPushing(Vector2 way, Vector3 wanted)
+    {
+        if (_pushHeld is not { } held) return wanted;
+        if (way.LengthSquared() < 0.01f || way.Normalized().Dot(held.Held) < 0.8f) { _pushHeld = null; return wanted; }
+        return held.Way * way.Length();
+    }
 
     /// <summary>What it could push, right ahead, squarely: how far its face is, and the way it would go.</summary>
     private (Pushable Body, float Distance, Vector3 Way)? LoadAhead(Vector3 facing, Vector3 asked)

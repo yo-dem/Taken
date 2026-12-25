@@ -398,19 +398,25 @@ public partial class Alley
 
     // ---- For checking ----
 
-    /// <summary>drive=roll: pushes the cart until letgo= seconds, then lets go (space=(s): Space then; again=(s): pushes on again from then); ahead=1 stands before it instead, shoved from afar.</summary>
+    /// <summary>drive=roll: pushes the cart until letgo= seconds, then lets go (space=(s): Space then; again=(s): pushes on again from then); ahead=1 stands before it instead, shoved from afar;
+    /// viewturn=(degrees a second) turns the view round as it pushes, away=(s) steers to the view's right from then.</summary>
     private void RollCart()
     {
         float letGo = Shot.Number("letgo", 5f), space = Shot.Number("space", -1f), again = Shot.Number("again", 99f);
         bool ahead = Shot.Args.ContainsKey("ahead");
-        _player.View = null;
+        float turn = Shot.Number("viewturn", 0f), away = Shot.Number("away", 99f);
+        var view = new Node3D { Rotation = new Vector3(0f, Mathf.Pi, 0f) }; // looks along +Z, as without one
+        AddChild(view);
+        _player.View = view;
         _player.Position = _end.ToGlobal(ahead ? new Vector3(2.6f, 0f, 2.2f) : new Vector3(Shot.Number("cx", 2.63f), 0f, Shot.Number("cz", 3.9f)));
         float said = 0f;
         _player.Driver = t =>
         {
+            if (_player.Pushing) view.RotateY(Mathf.DegToRad(turn) / 60f);
             if (ahead && t < 1f) _cart.Push(_cart.Line, 0.6f / 60f);
-            if (t > said) { said = t + 0.25f; GD.Print($"CART {t:0.00} at={_cart.At:0.000} speed={_cart.Speed:0.00} cat={_player.GlobalPosition:0.000}"); }
+            if (t > said) { said = t + 0.25f; GD.Print($"CART {t:0.00} at={_cart.At:0.000} speed={_cart.Speed:0.00} cat={_player.GlobalPosition:0.000} pushing={_player.Pushing} view={view.RotationDegrees.Y:0}"); }
             bool going = !ahead && t > 0.5f && (t < letGo || t > again);
+            if (t > away) return (Vector2.Right, 3, false);
             return (going ? Vector2.Down.Rotated(Mathf.DegToRad(Shot.Number("slant", 0f))) : Vector2.Zero, going ? 3 : 0, space > 0f && t >= space && t < space + 0.02f);
         };
     }
