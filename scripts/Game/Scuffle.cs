@@ -8,7 +8,7 @@ namespace Taken.Game;
 /// A pounce on another cat, in play: lying low the kitten turns to it, wiggles its rump and springs; the other, startled too
 /// late, goes over, shoulders first, onto its side, and hugs and kicks it from there while it scrabbles over it; it kicks
 /// itself free; a moment low, eye to eye; then the other has its turn, up on its hind legs over the kitten, that sits back and
-/// wards it off; they spring apart, turn about and run off, each its own way. Nobody is hurt. The two never do the same at
+/// wards it off; the kitten backs out from under it, turns and runs off, and the other looks after it, then trots a little way aside. Nobody is hurt. The two never do the same at
 /// the same time, and every part of a body follows the one before it, a little late and a little too far.
 /// </summary>
 public sealed class Scuffle
@@ -17,7 +17,7 @@ public sealed class Scuffle
 
     private const float Far = 0.8f;                    // it springs from no further
     private const float Meet = 0.165f;                 // from middle to middle, landing on it
-    private const float Wiggles = 1.35f, Floors = 2.1f, Looses = 0.95f, Clashes = 1.15f, Parts = 0.34f; // seconds
+    private const float Wiggles = 1.35f, Floors = 2.1f, Looses = 0.95f, Clashes = 1.15f, Parts = 0.42f, Watches = 1.35f; // seconds
 
     /// <summary>One of the two.</summary>
     private sealed class Fighter(CollisionObject3D body, PaperCat cat)
@@ -69,7 +69,7 @@ public sealed class Scuffle
     private float _for, _wag, _facing, _round, _side, _spin;
     private Vector3 _ground;             // the middle of where they scuffle
     private Vector3 _start, _was;        // where the kitten sprang from; where the other sat
-    private float _wasYaw, _gap, _kick, _yield, _chin;
+    private float _wasYaw, _gap, _kick, _yield, _chin, _watch;
     private bool _legs;                  // the kitten's legs going, as it turns to it
     private float _stay = 2.2f;          // how long the other sits looking, before it goes back to what it did
 
@@ -184,23 +184,16 @@ public sealed class Scuffle
             case Part.Clash: Clash(dt); break;
 
             case Part.Apart:
-                // Down, and a spring back from each other.
-                foreach (var one in new[] { _me, _it })
-                {
-                    float u = Mathf.Min(1f, _for / Parts);
-                    one.Be(new GestureKey(0f) { Neck = new(-20f * (1f - u), 0f, 0f) }, dt, 1.5f, 1f);
-                    one.Cat.Roll(0f, 0.03f * 4f * u * (1f - u));
-                }
+                // The kitten has had enough: it backs out from under the other, that only comes down on its paws where it is.
                 Near("Apart", dt);
-                _gap = Mathf.MoveToward(_gap, 0.255f, dt * 1.1f);
-                foreach (var (one, sign) in new[] { (_me, -1f), (_it, 1f) }) Put(one, _ground + Way(_round) * (sign * _gap / 2f), YawOf(Way(_round) * -sign), dt, 20f);
+                _it.Be(Watching(_for), dt, 1f, 0.8f);
+                Put(_it, _it.From, _it.FromYaw, dt, 20f);
+                _it.Cat.LookYaw = YawOf(-To);
+                _me.Be(Backing(_for), dt, 1.2f, 0.8f);
+                _gap = Mathf.MoveToward(_gap, 0.25f, dt * 0.26f);
+                Put(_me, _it.From - Way(_round) * _gap, _round, dt, 20f);
                 if (_for < Parts) break;
-                foreach (var one in new[] { _me, _it })
-                {
-                    one.Done();
-                    (one.From, one.FromYaw, one.Turning) = (one.Body.GlobalPosition, one.Body.GlobalRotation.Y, true);
-                    one.Cat.AboutTurn(Mathf.AngleDifference(one.FromYaw, one.Yaw), 0f);
-                }
+                Turned(_me);
                 Now(Part.Turn);
                 break;
 
@@ -445,21 +438,65 @@ public sealed class Scuffle
         Put(_me, mid - Way(_round) * (_gap / 2f + _yield), _round, dt, 14f);
         if (_for < Clashes) return;
         _gap = To.Length();
+        (_it.From, _it.FromYaw, _watch) = (_it.Body.GlobalPosition, _it.Body.GlobalRotation.Y, 0f);
         Flee();
         Now(Part.Apart);
     }
 
     // ----- Apart -----
 
+    /// <summary>The other, come down again: low, its ears back, its eyes on the kitten; then easing up.</summary>
+    private static GestureKey Watching(float t)
+    {
+        float low = Rise(t, 0f, 0.3f) * (1f - Rise(t, Parts + Watches - 0.45f, Parts + Watches - 0.1f));
+        return new GestureKey(0f) { Lift = new(0f, -1.3f * low, -0.6f * low), Neck = new(-6f * low, 0f, 0f), Tail = new(0f, 60f * low * Mathf.Sin(t * 8f), 0f), Ears = new(-26f * low, 8f * low, 0f) };
+    }
+
+    /// <summary>The kitten going backwards, low, in quick short steps, its paws staying where they are set down.</summary>
+    private static GestureKey Backing(float t)
+    {
+        const float Stroke = 1.5f, Beat = 0.21f; // cm; seconds a step cycle
+        float much = Rise(t, 0f, 0.08f) * (1f - Rise(t, Parts - 0.12f, Parts));
+        var key = new GestureKey(0f) { Lift = new(0f, -1f * much, 0f), Neck = new(-14f * much, 0f, 0f), Ears = new(-26f * much, 0f, 0f) };
+        foreach (int paw in new[] { LH, LF, RH, RF })
+        {
+            float p = Mathf.PosMod(t / Beat + (paw is LH or RF ? 0f : 0.5f), 1f);
+            // Down, the floor carries it forward under the body; up, it goes back.
+            key.Paw[paw] = (p < 0.5f ? new Vector3(0f, 0f, Mathf.Lerp(-Stroke, Stroke, p * 2f)) : new Vector3(0f, 1.1f * Mathf.Sin((p - 0.5f) * Mathf.Tau), Mathf.Lerp(Stroke, -Stroke, p * 2f - 1f))) * much;
+        }
+        return key;
+    }
+
+    /// <summary>It turns round to where it goes.</summary>
+    private static void Turned(Fighter one)
+    {
+        one.Done();
+        one.Cat.Roll(0f);
+        (one.From, one.FromYaw, one.Turning) = (one.Body.GlobalPosition, one.Body.GlobalRotation.Y, true);
+        one.Cat.AboutTurn(Mathf.AngleDifference(one.FromYaw, one.Yaw), 0f);
+    }
+
     /// <summary>Round, and off; there, the other sits down. How it moves (metres a second).</summary>
     private Vector3 RunOff(Fighter one, float dt)
     {
+        // The kitten runs; the other looks after it first, then trots off a little way aside.
+        bool runs = one == _me;
+        if (!runs && _watch < Watches)
+        {
+            _watch += dt;
+            one.Be(Watching(Parts + _watch), dt, 1f, 0.8f);
+            one.Cat.LookYaw = YawOf(-To);
+            if (_watch < Watches) return Vector3.Zero;
+            one.Cat.LookYaw = null;
+            Turned(one);
+        }
         if (one.Turning)
         {
-            if (one.Cat.EndAbout(Gait.Run) || !one.Cat.Turning)
+            if (one.Cat.EndAbout(runs ? Gait.Run : Gait.Trot) || !one.Cat.Turning)
             {
                 one.Turning = false;
-                one.Walk.Going(3);
+                one.Walk.Going(runs ? 3 : 2);
+                one.Walk.Runs = runs;
             }
             else
             {
@@ -480,22 +517,22 @@ public sealed class Scuffle
         return move;
     }
 
-    /// <summary>Where each runs to: away from the other, as far as there is room.</summary>
+    /// <summary>Where each goes: the kitten far off, the other a little way and aside, never the one the other's mirror image.</summary>
     private void Flee()
     {
         foreach (var (one, away) in new[] { (_me, _round + Mathf.Pi), (_it, _round) })
         {
-            float best = float.MinValue;
+            float best = float.MinValue, most = one == _me ? 1f : 0.45f, aside = one == _me ? 0.2f * _side : 0.85f * _side;
+            var from = one == _me ? _it.From - Way(_round) * 0.25f : _it.From;
             foreach (float off in new[] { 0f, 0.35f, -0.35f, 0.7f, -0.7f, 1f, -1f })
-                foreach (float far in new[] { 1f, 0.8f, 0.6f, 0.45f, 0.3f, 0.18f })
+                foreach (float part in new[] { 1f, 0.8f, 0.6f, 0.4f })
                 {
-                    float yaw = away + off;
-                    var from = _ground + Way(away) * 0.14f;
-                    if (far - 0.15f * Mathf.Abs(off) <= best || !Free(from, yaw, far)) continue;
-                    (best, one.To, one.Yaw) = (far - 0.15f * Mathf.Abs(off), from + Way(yaw) * far, yaw);
+                    float yaw = away + off, far = most * part, worth = far - 0.15f * Mathf.Abs(off - aside);
+                    if (worth <= best || !Free(from, yaw, far)) continue;
+                    (best, one.To, one.Yaw) = (worth, from + Way(yaw) * far, yaw);
                 }
             if (best > float.MinValue) continue;
-            (one.To, one.Yaw) = (_ground + Way(away) * 0.16f, away);
+            (one.To, one.Yaw) = (from + Way(away) * 0.05f, away);
         }
     }
 
@@ -514,7 +551,7 @@ public sealed class Scuffle
     public bool Left(float dt)
     {
         RunOff(_it, dt);
-        _it.Cat.LookYaw = _it.There ? YawOf(-To) : null;
+        if (_it.There) _it.Cat.LookYaw = YawOf(-To);
         if (!_it.There || (_stay -= dt) > 0f) return false;
         _it.Cat.LookYaw = null;
         With.Held(false);
