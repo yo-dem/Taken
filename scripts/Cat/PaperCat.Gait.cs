@@ -176,6 +176,14 @@ public partial class PaperCat
         float nod = g.Nod * After(0.07f);
         if (g.HeadLow != Vector2.Zero) Move("neck", new(0f, -g.HeadLow.X, g.HeadLow.Y));
         Pose("neck", Euler(g.NeckDown - chest * 0.4f + nod, -twistChest * 0.5f + bend, tip * 0.2f));
+        if (g.ThroatIn != Vector3.Zero)
+        {
+            // (Up and back as the body lies, whatever the neck does.)
+            int throat = B("throat");
+            var neck = _skeleton.GetBonePoseRotation(B("neck"));
+            Move("throat", neck.Inverse() * new Vector3(0f, g.ThroatIn.X, -g.ThroatIn.Y));
+            _skeleton.SetBonePoseScale(throat, Vector3.One * (1f - g.ThroatIn.Z));
+        }
         Pose("head", Euler(-4f - g.NeckDown - chest * 0.6f - nod * 0.5f, -twistChest * 0.5f + bend * 1.5f, tip * 0.2f));
         float flop = g.Nod * 1.2f * After(0.12f);
         foreach (var (ear, sign) in new[] { ("ear.L", -1f), ("ear.R", 1f) }) Pose(ear, Euler(-g.EarsBack + flop, 0f, g.EarsOut.X * sign));

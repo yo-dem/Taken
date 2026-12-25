@@ -60,6 +60,9 @@ public readonly record struct Gait
     /// <summary>The head drawn down between the shoulders, and ahead (cm).</summary>
     public Vector2 HeadLow { get; init; }
 
+    /// <summary>The throat drawn in under the lowered head (cm up, cm back), and how much slimmer (0 to 1), or it hangs there like a bag.</summary>
+    public Vector3 ThroatIn { get; init; }
+
     /// <summary>The leading front paw (the right, the second to land) reaching further and lifting higher than the other.</summary>
     public Vector2 Lead { get; init; }
 
@@ -145,7 +148,7 @@ public readonly record struct Gait
         Rung = 1, Rate = 2.3f, Duty = 0.62f, Lands = WalkOrder, Sweep = 6f, Reach = new(0.7f, 0.5f),
         Lift = new(1f, 0.7f), Out = new(0.55f, 0.5f), Roll = new(18f, 24f),
         Crouch = 2.7f, Bob = new(0.1f, 0f), Sway = 0.35f, Twist = 9f, Tip = 4f,
-        NeckDown = 26f, HeadLow = new(2.6f, 1.4f), EarsOut = new(28f, 0.95f), TailBack = 1.5f, TailSwing = 5f,
+        NeckDown = 26f, HeadLow = new(2.6f, 1.4f), ThroatIn = new(2f, 1.3f, 0.35f), EarsOut = new(28f, 0.95f), TailBack = 1.5f, TailSwing = 5f,
         Scapula = 0.55f, Hike = 0.35f, Nod = 1.5f, Bounce = 1.5f, Going = 1f,
     };
 
@@ -181,7 +184,7 @@ public readonly record struct Gait
         Hike = Mathf.Lerp(a.Hike, b.Hike, t),
         Nod = Mathf.Lerp(a.Nod, b.Nod, t),
         Bounce = Mathf.Lerp(a.Bounce, b.Bounce, t),
-        HeadLow = a.HeadLow.Lerp(b.HeadLow, t),
+        HeadLow = a.HeadLow.Lerp(b.HeadLow, t), ThroatIn = a.ThroatIn.Lerp(b.ThroatIn, t),
         Lead = a.Lead.Lerp(b.Lead, t),
         HindLead = a.HindLead.Lerp(b.HindLead, t),
         Going = Mathf.Lerp(a.Going, b.Going, t),
