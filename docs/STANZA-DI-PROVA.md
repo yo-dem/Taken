@@ -9,7 +9,6 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | Tastiera e mouse | Gamepad | Cosa fa |
 |---|---|---|
 | WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
-| tasto destro del mouse | | corre avanti, come W |
 | + Shift (tenuto premuto) | levetta spinta in parte, o + dorsale destro | trotta (circa 0,35 m/s) e si ferma sui bordi |
 | Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta su un altro ripiano vicino (fino a 68 cm) o, se non c'è, giù |
 | C | B | si siede; se sta correndo prima rallenta, poi si siede; seduto o acciambellato, si alza |
@@ -18,6 +17,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
 | Esc | | lascia il mouse |
 | rotella | | visuale più vicina o più lontana |
+| tasto destro del mouse (tenuto premuto) | grilletto sinistro | guarda ingrandito (2 volte); intanto la rotella ingrandisce ancora, fino a 8 volte; lasciato, tutto torna come prima e la volta dopo riparte da 2 |
 
 All'avvio il gatto è seduto, e la telecamera arriva da lontano e dall'alto e si avvicina rallentando fino al gatto (circa 4 s, a 1 m da lui); la rotella la interrompe subito, e intanto puoi già girarla col mouse.
 

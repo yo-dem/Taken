@@ -10,14 +10,13 @@ public static class Controls
 {
     public const string Forward = "move_forward", Back = "move_back", Left = "move_left", Right = "move_right";
     public const string StickForward = "stick_forward", StickBack = "stick_back", StickLeft = "stick_left", StickRight = "stick_right";
-    public const string Trot = "trot", Leap = "leap", Sit = "sit", Paw = "paw", Memory = "memory";
+    public const string Trot = "trot", Leap = "leap", Sit = "sit", Paw = "paw", Memory = "memory", Zoom = "zoom";
     public const string LookLeft = "look_left", LookRight = "look_right", LookUp = "look_up", LookDown = "look_down";
 
     public static void Ensure()
     {
         if (InputMap.HasAction(Forward)) return;
         Keys(Forward, Key.W, Key.Up);
-        InputMap.ActionAddEvent(Forward, new InputEventMouseButton { ButtonIndex = MouseButton.Right }); // holding it runs ahead
         Keys(Back, Key.S, Key.Down);
         Keys(Left, Key.A, Key.Left);
         Keys(Right, Key.D, Key.Right);
@@ -27,6 +26,9 @@ public static class Controls
         Keys(Paw, Key.E);
         Keys(Memory, Key.Tab, Key.I);
 
+        Add(Zoom);
+        InputMap.ActionAddEvent(Zoom, new InputEventMouseButton { ButtonIndex = MouseButton.Right });
+        Axis(Zoom, JoyAxis.TriggerLeft, 1f);
         Axis(StickForward, JoyAxis.LeftY, -1f);
         Axis(StickBack, JoyAxis.LeftY, 1f);
         Axis(StickLeft, JoyAxis.LeftX, -1f);

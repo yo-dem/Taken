@@ -29,6 +29,12 @@ public partial class FollowCamera : Node3D
     /// <summary>How far over to that view it is, 0 to 1.</summary>
     public float AsideShare => Mathf.SmoothStep(0f, 1f, _aside);
 
+    // Zoomed in, while the right button is held: from this many times, the wheel then nearer or further; the next time
+    // it begins afresh. The view rises a little then, so that the cat is not in the way of what is looked at.
+    private const float ZoomFirst = 2f, ZoomLeast = 1.3f, ZoomMost = 8f, ZoomRise = 0.15f, Wide = 55f;
+    private float _zoom = ZoomFirst, _near; // how many times, and how far into it the view is (0 to 1)
+    private bool _zooming;
+
     private float _aside;
     private Transform3D _asideAt;
     private Vector3 _ownLook, _ownOff; // the view gliding over from, or back to: where it looks, and its place from the pivot, unturned
@@ -50,7 +56,7 @@ public partial class FollowCamera : Node3D
         _arm = new SpringArm3D { SpringLength = Distance, Margin = 0.03f, CollisionMask = 0 };
         _arm.Shape = new SphereShape3D { Radius = 0.03f };
         AddChild(_arm);
-        _camera = new Camera3D { Fov = 55f, Near = 0.02f, Far = 80f };
+        _camera = new Camera3D { Fov = Wide, Near = 0.02f, Far = 80f };
         _arm.AddChild(_camera);
         _camera.MakeCurrent();
         if (Target is not null) GlobalPosition = Aim();
@@ -122,6 +128,12 @@ public partial class FollowCamera : Node3D
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
                 break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }:
+                Input.MouseMode = Input.MouseModeEnum.Captured; // (it looks about, zoomed in)
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel when _zooming:
+                _zoom = Mathf.Clamp(_zoom * (wheel.ButtonIndex == MouseButton.WheelUp ? 1.15f : 1f / 1.15f), ZoomLeast, ZoomMost);
+                break;
             case InputEventKey { PhysicalKeycode: Key.Escape, Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 break;
@@ -137,8 +149,8 @@ public partial class FollowCamera : Node3D
                 break;
             case InputEventMouseMotion m when Input.MouseMode == Input.MouseModeEnum.Captured:
                 if (Aside is not null) break;
-                Yaw -= m.Relative.X * 0.004f;
-                Pitch -= m.Relative.Y * 0.003f;
+                Yaw -= m.Relative.X * 0.004f * Finer;
+                Pitch -= m.Relative.Y * 0.003f * Finer;
                 break;
         }
     }
@@ -149,8 +161,9 @@ public partial class FollowCamera : Node3D
         _dt = dt;
         var look = Input.GetVector(Controls.LookLeft, Controls.LookRight, Controls.LookUp, Controls.LookDown);
         if (Aside is not null) look = Vector2.Zero;
-        Yaw -= look.X * 2.5f * dt;
-        Pitch -= look.Y * 1.8f * dt;
+        Zoom(dt);
+        Yaw -= look.X * 2.5f * dt * Finer;
+        Pitch -= look.Y * 1.8f * dt * Finer;
         if (_intro >= 0f && (_intro += dt) >= IntroSeconds) _intro = -1f;
         if (Target is not null) GlobalPosition = GlobalPosition.Lerp(Aim(), 1f - Mathf.Exp(-dt * 10f));
         Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
@@ -191,9 +204,25 @@ public partial class FollowCamera : Node3D
 
     private const float AsideSeconds = 0.8f;
 
+    /// <summary>Zoomed in, the view turns as much slower as it is nearer.</summary>
+    private float Finer => Mathf.Tan(Mathf.DegToRad(_camera.Fov / 2f)) / Mathf.Tan(Mathf.DegToRad(Wide / 2f));
+
+    private void Zoom(float dt)
+    {
+        bool held = Input.IsActionPressed(Controls.Zoom) || Taken.Tools.Shot.Args.ContainsKey("zoom"); // (zoom=<times> holds it, for checking)
+        if (held && !_zooming) _zoom = Taken.Tools.Shot.Number("zoom", ZoomFirst);
+        _zooming = held;
+        float soon = 1f - Mathf.Exp(-dt * 12f);
+        _near += ((held ? 1f : 0f) - _near) * soon;
+        if (!held && _near < 0.001f) _near = 0f;
+        float times = 1f / Finer, want = held ? _zoom : 1f;
+        times = Mathf.Abs(want - times) < 0.001f ? want : times * Mathf.Pow(want / times, soon);
+        _camera.Fov = times == 1f ? Wide : 2f * Mathf.RadToDeg(Mathf.Atan(Mathf.Tan(Mathf.DegToRad(Wide / 2f)) / times));
+    }
+
     // A point just above the cat's back; looking up, lower, nearly at the ground (the camera goes down
     // with it, behind the cat, to look up at the sky).
-    private Vector3 Aim() => Target!.GlobalPosition + new Vector3(0f, 0.09f - LookUpDrop * Mathf.SmoothStep(0f, Mathf.DegToRad(17f), Mathf.Max(Pitch, 0f)), 0f);
+    private Vector3 Aim() => Target!.GlobalPosition + new Vector3(0f, 0.09f + ZoomRise * _near - LookUpDrop * Mathf.SmoothStep(0f, Mathf.DegToRad(17f), Mathf.Max(Pitch, 0f)), 0f);
 
     // Looking up (as Roads does): past level the camera does not go round under the cat; it comes down
     // nearly to the ground, closer, and tilts its view up, so the sky fills the screen.

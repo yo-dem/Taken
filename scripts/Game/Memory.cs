@@ -19,10 +19,12 @@ public partial class Memory : CanvasLayer
     public static readonly List<Drawing> Seen = [];
     private static Drawing? _last;
 
-    private const float SeenFrom = 2f, Looking = 0.5f; // how near the cat must be (metres), and for how long it must look
+    // How near the cat must come to the wall it hangs on, how far aside of it at most (metres), and for how long it must look.
+    private const float SeenFrom = 0.6f, SeenAside = 0.25f, Looking = 0.5f;
     private const float FlyFor = 2.4f;
 
     private readonly Page _page = new();
+    private readonly CanvasGroup _whole = new(); // it fades as one, never a piece showing through another
     private readonly Dictionary<Drawing, float> _looked = [];
     private bool _open;
     private float _shown;             // how far open it is (0 to 1)
@@ -39,9 +41,9 @@ public partial class Memory : CanvasLayer
         Layer = 10;
         ProcessMode = ProcessModeEnum.Always; // it goes on while the game stands still
         _page.Draws = Draw;
-        _page.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _page.MouseFilter = Control.MouseFilterEnum.Ignore;
-        AddChild(_page);
+        AddChild(_whole);
+        _whole.AddChild(_page);
         // For checking: gallery=<n> has the first n in it already, and opens it.
         if (!Shot.Args.ContainsKey("gallery")) return;
         for (int i = 0; i < (int)Shot.Number("gallery", 0f); i++) Remember(Drawing.All[i % Drawing.All.Count]);
@@ -105,6 +107,9 @@ public partial class Memory : CanvasLayer
             _corner = Mathf.Max(0f, _corner - dt);
         }
         _page.Visible = _shown > 0f || _flying is not null || _corner > 0f;
+        _page.Size = GetViewport().GetVisibleRect().Size; // (in a group it has no anchors to go by)
+        _whole.Visible = _page.Visible;
+        _whole.SelfModulate = Colors.White with { A = _shown > 0f ? Mathf.SmoothStep(0f, 1f, _shown) : 1f };
         if (_page.Visible) _page.QueueRedraw();
     }
 
@@ -136,7 +141,9 @@ public partial class Memory : CanvasLayer
             if (Seen.Contains(drawing)) continue;
             var camera = GetViewport().GetCamera3D();
             Vector3 at = on.GlobalPosition, eyes = Player.GlobalPosition + Vector3.Up * 0.1f, front = on.GlobalBasis.Z;
-            bool sees = (eyes - at).Dot(front) > 0.1f && (eyes - at with { Y = eyes.Y }).Length() < SeenFrom && camera.IsPositionInFrustum(at) && (camera.GlobalPosition - at).Dot(front) > 0f
+            // Right before it, and turned to it: only that one, never the next along the wall.
+            bool sees = (eyes - at).Dot(front) is > 0.05f and < SeenFrom && Mathf.Abs((eyes - at).Dot(on.GlobalBasis.X.Normalized())) < SeenAside && Player.GlobalBasis.Z.Dot(front) < -0.5f
+                && !camera.IsPositionBehind(at) && (camera.GlobalPosition - at).Dot(front) > 0f
                 && Clear(eyes, at + front * 0.04f) && Clear(camera.GlobalPosition, at + front * 0.04f);
             float was = _looked.GetValueOrDefault(drawing), now = sees ? was + dt : 0f;
             _looked[drawing] = now;
@@ -178,8 +185,8 @@ public partial class Memory : CanvasLayer
         }
         if (_shown <= 0f) return;
 
-        float open = Mathf.SmoothStep(0f, 1f, _shown);
-        on.DrawRect(new Rect2(Vector2.Zero, size), Night_ with { A = 0.9f * open });
+        float open = Mathf.SmoothStep(0f, 1f, _shown); // (how far it has come up into its place; the fading is the whole's)
+        on.DrawRect(new Rect2(Vector2.Zero, size), Night_ with { A = 0.9f });
         float each = 0.66f * size.Y / Drawing.Size.Y; // pixels a metre, for the one in the middle
         var middle = new Vector2(size.X / 2f, size.Y * 0.47f + 30f * unit * (1f - open));
         if (Seen.Count == 0)
@@ -190,7 +197,7 @@ public partial class Memory : CanvasLayer
             {
                 int row = i / Across, rows = (Drawing.Whole + Across - 1) / Across;
                 var at = size / 2f + new Vector2((i % Across - (Across - 1) / 2f) * 200f, (row - (rows - 1) / 2f) * 172f + 30f * (1f - open)) * unit;
-                Place(on, at, 300f * unit, unit, open);
+                Place(on, at, 300f * unit);
             }
             return;
         }
@@ -202,16 +209,16 @@ public partial class Memory : CanvasLayer
         {
             float off = i - _slid, far = Mathf.Min(1f, Mathf.Abs(off));
             float x = off * 0.5f * size.Y * 1.3f;
-            Sheet(on, Seen[i], middle + new Vector2(x, 20f * unit * far), each * Mathf.Lerp(1f, 0.55f, far) * Mathf.Lerp(0.92f, 1f, open), Seen[i].Tilt * 0.6f, Mathf.Max(1f - open, 0.6f * far));
+            Sheet(on, Seen[i], middle + new Vector2(x, 20f * unit * far), each * Mathf.Lerp(1f, 0.55f, far) * Mathf.Lerp(0.92f, 1f, open), Seen[i].Tilt * 0.6f, 0.6f * far);
         }
         // Below, the whole story small: each found in its place, the places of the others empty.
         for (int i = 0; i < Drawing.Whole; i++)
         {
             var at = new Vector2(size.X / 2f + (i - (Drawing.Whole - 1) / 2f) * 64f * unit, size.Y * 0.905f);
             var drawing = i < Drawing.All.Count && Seen.Contains(Drawing.All[i]) ? Drawing.All[i] : null;
-            if (drawing is null) { Place(on, at, 96f * unit, unit, open); continue; }
+            if (drawing is null) { Place(on, at, 96f * unit); continue; }
             bool here = Seen[_at] == drawing;
-            Sheet(on, drawing, at, (here ? 118f : 96f) * unit, 0f, Mathf.Max(1f - open, here ? 0f : 0.45f));
+            Sheet(on, drawing, at, (here ? 118f : 96f) * unit, 0f, here ? 0f : 0.45f);
         }
         // Where there are more, a paper arrow that way.
         foreach (int way in new[] { -1, 1 })
@@ -219,19 +226,19 @@ public partial class Memory : CanvasLayer
             {
                 var tip = new Vector2(size.X / 2f + way * (size.X / 2f - 26f * unit), size.Y * 0.47f);
                 Vector2[] arrow = [tip, tip + new Vector2(-way * 20f, -17f) * unit, tip + new Vector2(-way * 14f, 0f) * unit, tip + new Vector2(-way * 20f, 17f) * unit];
-                on.DrawColoredPolygon(arrow, Pale with { A = 0.7f * open });
-                on.DrawPolyline([.. arrow, arrow[0]], Pale with { A = 0.7f * open }, unit, true);
+                on.DrawColoredPolygon(arrow, Pale with { A = 0.7f });
+                on.DrawPolyline([.. arrow, arrow[0]], Pale with { A = 0.7f }, unit, true);
             }
     }
 
     /// <summary>The place of a drawing not found yet: a faint sheet, its edge dashed; so many pixels a metre.</summary>
-    private static void Place(Page on, Vector2 at, float scale, float unit, float shown)
+    private static void Place(Page on, Vector2 at, float scale)
     {
         var half = Drawing.Size * scale / 2f;
-        on.DrawRect(new Rect2(at - half, half * 2f), Pale with { A = 0.06f * shown });
+        on.DrawRect(new Rect2(at - half, half * 2f), Pale with { A = 0.06f });
         Vector2[] corners = [at - half, at + new Vector2(half.X, -half.Y), at + half, at + new Vector2(-half.X, half.Y)];
         for (int i = 0; i < 4; i++)
-            on.DrawDashedLine(corners[i], corners[(i + 1) % 4], Pale with { A = 0.4f * shown }, Mathf.Max(1f, half.X * 0.02f), half.X * 0.13f);
+            on.DrawDashedLine(corners[i], corners[(i + 1) % 4], Pale with { A = 0.4f }, Mathf.Max(1f, half.X * 0.02f), half.X * 0.13f);
     }
 
     /// <summary>The corner's sign: two small sheets, under the bar of its strength.</summary>

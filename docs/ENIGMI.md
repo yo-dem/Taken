@@ -44,7 +44,7 @@ rompe. Non servono a nessun enigma.
 ## I disegni
 
 Raccontano la storia. Nella stanza dietro la saracinesca ce ne sono due: il padrone col gatto, e il padrone che sale su
-una nave mentre il gatto resta sul molo. Quando il gatto ne guarda uno da vicino, il disegno vola nella memoria, che si
+una nave mentre il gatto resta sul molo. Quando il gatto va proprio davanti a uno (a meno di 60 cm dal muro), uno alla volta, il disegno vola nella memoria, che si
 apre con TAB o I. I posti sono dodici: quelli vuoti, tratteggiati, fanno capire quanti disegni mancano. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.
 
 ## L'energia
