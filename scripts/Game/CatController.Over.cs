@@ -9,9 +9,10 @@ namespace Taken.Game;
 /// </summary>
 public partial class CatController
 {
-    // The widest gap: three times its own length (20 cm, without the tail). How much higher or lower the other top may be.
-    private const float WidestGap = 0.6f, OverUp = 0.25f, OverDown = 0.36f;
-    private const float OverTurn = 0.6f; // radians: how far aside of the way it faces it looks for one
+    // The widest gap: three times its own length (20 cm, without the tail), and a little to spare. How much higher or lower the other top may be.
+    private const float WidestGap = 0.68f, OverUp = 0.25f, OverDown = 0.36f;
+    private const float FarEdge = 0.65f; // the edge no further from it than this
+    private const float OverTurn = 0.8f; // radians: how far aside of the way it faces it looks for one
 
     private Vector3? _overTo; // on its way to the edge to jump there
     private float _overFor;
@@ -20,16 +21,18 @@ public partial class CatController
     private bool FindOver(Vector3 way)
     {
         (float Cost, Vector3 At)? best = null;
-        for (int k = -6; k <= 6; k++)
+        for (int k = -8; k <= 8; k++)
         {
-            float turn = OverTurn * k / 6f;
+            float turn = OverTurn * k / 8f;
             var to = way.Rotated(Vector3.Up, turn);
             if (Across(to) is not { } at) continue;
             float cost = Level(at - GlobalPosition).Length() + 0.35f * Mathf.Abs(turn);
             if (best is null || cost < best.Value.Cost) best = (cost, at);
         }
-        if (best is null) return false;
-        (_overTo, _overFor) = (best.Value.At, 0f);
+        if (best is null) { if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NONEOVER {_time:0.00}s way={way} at={GlobalPosition}"); return false; }
+        (_overTo, _overFor, _overRuns, _overStage) = (best.Value.At, 0f, false, 0);
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"TOWARD {_time:0.00}s at={GlobalPosition} to={_overTo}");
+        Idle.Wake();
         return true;
     }
 
@@ -47,14 +50,14 @@ public partial class CatController
     {
         const float Step = 0.02f;
         float yaw = Mathf.Atan2(way.X, way.Z), edge = -1f, floor = 0f;
-        for (float d = 0f; d < 0.45f + WidestGap; d += Step)
+        for (float d = 0f; d < FarEdge + WidestGap; d += Step)
         {
             var top = TopAt(GlobalPosition + way * d);
             float high = top?.High ?? -3f;
             if (edge < 0f)
             {
                 if (high > SmallStep) return null; // something in the way first
-                if (high > -SmallStep) { if (d > 0.45f) return null; continue; }
+                if (high > -SmallStep) { if (d > FarEdge) return null; continue; }
                 (edge, floor) = (d, high);
                 continue;
             }
@@ -68,6 +71,7 @@ public partial class CatController
                 var at = GlobalPosition + way * (d + inside) + Vector3.Up * high;
                 if (Supported(at, yaw, half: 0.04f, ahead: 0.07f, behind: 0.05f) && Clear(at, way)) return at;
             }
+            if (Taken.Tools.Shot.Args.ContainsKey("overlog")) GD.Print($"NOROOM d={d:0.00} edge={edge:0.00} high={high:0.00} way={way}");
             return null;
         }
         return null;
@@ -77,7 +81,7 @@ public partial class CatController
     private bool Clear(Vector3 to, Vector3 way)
     {
         var from = GlobalPosition;
-        float far = Level(to - from).Length(), apex = Mathf.Max(0f, to.Y - from.Y) + 0.06f + 0.14f * far;
+        float far = Level(to - from).Length(), apex = PaperCat.OverApex(to.Y - from.Y, far);
         var side = way.Cross(Vector3.Up) * 0.05f;
         var mid = from.Lerp(to, 0.5f) with { Y = from.Y + apex };
         foreach (float high in new[] { 0.07f, 0.2f })
@@ -89,38 +93,90 @@ public partial class CatController
         return true;
     }
 
-    /// <summary>On its way to the edge: true once it has jumped; steered away, or too long about it, it lets it be.</summary>
-    private bool GoOver(ref Vector3 wanted, ref int rung, float dt)
+    private const float RunUp = 0.36f; // how far before the edge it starts its run from, if there is room
+
+    /// <summary>Steered away from it, or too long about it, it lets it be; else that way is where it is going.</summary>
+    private void KeepOver(ref Vector3 wanted, ref int rung, ref bool still, float dt)
     {
-        if (_overTo is not { } to) return false;
+        if (_overTo is not { } to) return;
         var way = Level(to - GlobalPosition).Normalized();
-        var facing = Flat(GlobalBasis.Z);
         _overFor += dt;
-        if (_overFor > 2.5f || !IsOnFloor() || (wanted.LengthSquared() > 0.01f && wanted.Normalized().Dot(way) < 0.4f)) { _overTo = null; return false; }
-        float edge = 0f;
-        while (edge < 0.5f && TopAt(GlobalPosition + way * edge) is { High: > -SmallStep }) edge += 0.01f;
-        // Close enough, and all but facing it, whatever is left it turns as it gathers.
-        if (edge > 0.07f + Cat.Speed * 0.08f || facing.Dot(way) < 0.8f)
+        if (_overFor > 3.5f || !IsOnFloor() || (!still && wanted.Normalized().Dot(way) < 0f)) { if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTOVER {_time:0.00}s for={_overFor:0.00} floor={IsOnFloor()} at={GlobalPosition}"); _overTo = null; return; }
+        (wanted, rung, still) = (way, 3, false);
+    }
+
+    /// <summary>
+    /// The run-up: turning to it, it steps back from the edge, low, as far as there is room; then off it goes, faster and
+    /// faster, and near the edge it jumps. Already running at it, it only runs on.
+    /// </summary>
+    private void GoOver(Vector3 to, float dt)
+    {
+        var way = Level(to - GlobalPosition).Normalized();
+        float toward = Flat(GlobalBasis.Z).Dot(way), edge = EdgeOver(to);
+
+        float yaw = Mathf.Atan2(way.X, way.Z), turn = Mathf.AngleDifference(Rotation.Y, yaw);
+        if (!_overRuns)
         {
-            (wanted, rung) = (way, Cat.Speed > 0.4f ? 3 : 2);
-            // At the very edge there is no room to walk round: it turns as it gathers.
-            if (edge > 0.07f || facing.Dot(way) < 0.5f) return false;
+            bool room = edge < RunUp && Supported(GlobalPosition - way * 0.015f, Rotation.Y, half: 0.03f, ahead: 0f, behind: 0.05f);
+            bool running = Cat.Speed > 0.5f && toward > 0.8f;
+            _overRuns = running || (toward > 0.97f && (!room || edge > RunUp - 0.08f)) || _overFor > 2f;
+            var gait = _overRuns ? Asked(3) : room ? BackUp : Gait.Still;
+            int stage = _overRuns ? 3 : room ? 2 : 1;
+            if (stage != _overStage && !running) Cat.SlowTo(gait, _overRuns ? 0.16f : 0.12f);
+            _overStage = stage;
         }
+        if (_overRuns && toward > 0.9f && edge < 0.07f + Mathf.Max(0f, Cat.Speed) * 0.15f) { SpringOver(to, way, edge, dt); return; }
+
+        float spin = Mathf.Clamp(turn * 9f, -5f, 5f);
+        _spin += (spin - _spin) * (1f - Mathf.Exp(-dt * 14f));
+        Rotation = Rotation with { Y = Rotation.Y + _spin * dt };
+        var step = Flat(GlobalBasis.Z) * Cat.Speed;
+        if (!Supported(GlobalPosition + step * dt, Rotation.Y, half: 0.03f, ahead: 0f, behind: 0.02f)) step = Vector3.Zero;
+        Velocity = step;
+        Slide();
+        Cat.LookYaw = yaw;
+        Cat.LookPitch = 0f;
+        Cat.Alert = true;
+    }
+
+    private bool _overRuns;
+    private int _overStage;
+    private static readonly Gait BackUp = Gait.Trot with { Rung = 1, Rate = -2.6f, Crouch = 1.5f, Twist = 5f };
+
+    /// <summary>Space a moment late, going down off an edge already but its hind paws still on it: over instead, if there is a top across.</summary>
+    private bool OverInstead(float dt)
+    {
+        if (Cat.JumpGoal is not { Up: < 0f, Face: >= 0f } || Cat.JumpCarry.Y < -0.03f || TopAt(GlobalPosition) is not { High: > -SmallStep }) return false;
+        var way = new Vector3(Mathf.Sin(_jumpYaw), 0f, Mathf.Cos(_jumpYaw));
+        if (!FindOver(way)) return false;
+        SpringOver(_overTo!.Value, Level(_overTo!.Value - GlobalPosition).Normalized(), EdgeOver(_overTo!.Value), dt, Cat.JumpComing);
+        return true;
+    }
+
+    private float EdgeOver(Vector3 to)
+    {
+        var way = Level(to - GlobalPosition).Normalized();
+        float edge = 0f;
+        while (edge < 0.8f && TopAt(GlobalPosition + way * edge) is { High: > -SmallStep }) edge += 0.01f;
+        return edge;
+    }
+
+    private void SpringOver(Vector3 to, Vector3 way, float edge, float dt, float? coming = null)
+    {
         _overTo = null;
-        if (Ray(to + Vector3.Up * 0.05f, to + Vector3.Down * 0.1f, solid: true) is { Count: > 0 } under && (Node)under["collider"] is Pushable rolling) rolling.Brake();
+        float speed = coming ?? Mathf.Max(0f, Cat.Speed);
         // (This frame's stride first: never a frame standing still.)
-        float stride = Mathf.Min(Cat.Speed * dt, Mathf.Max(0f, edge - 0.03f));
+        float stride = Mathf.Min(speed * dt, Mathf.Max(0f, edge - 0.03f));
         GlobalPosition += way * stride;
         edge -= stride;
+        if (Ray(to + Vector3.Up * 0.05f, to + Vector3.Down * 0.1f, solid: true) is { Count: > 0 } under && (Node)under["collider"] is Pushable rolling) rolling.Brake();
         float off = Mathf.Max(0.01f, edge - 0.035f); // its hind paws well on the edge
         _jumpFrom = GlobalPosition;
         _jumpYaw = Mathf.Atan2(way.X, way.Z);
         _jumpAside = Vector3.Zero;
-        Idle.Wake();
         float up = to.Y - GlobalPosition.Y, ahead = Level(to - GlobalPosition).Length();
-        Cat.JumpOver(up, ahead, off, Cat.Speed * Mathf.Max(0f, facing.Dot(way)));
-        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"OVER {_time:0.00}s up={up:0.00} ahead={ahead:0.00} edge={edge:0.00} from={GlobalPosition} to={to}");
+        Cat.JumpOver(up, ahead, off, speed);
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"OVER {_time:0.00}s up={up:0.00} ahead={ahead:0.00} edge={edge:0.00} coming={speed:0.00} from={GlobalPosition} to={to}");
         (_rung, _spin, _runUp, _runOff, _edgeBraking) = (-1, 0f, 0f, false, false);
-        return true;
     }
 }

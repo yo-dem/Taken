@@ -13,7 +13,7 @@ public partial class PaperCat
     private bool _over;
     private float _overOff, _overBefore, _overOut; // where the body leaves the edge, when, and how fast it flies
 
-    private const float OverPush = 0.11f, OverLand = 0.36f, OverOn = 5f; // how far the body comes on over its paws, landing (cm)
+    private const float OverPush = 0.1f, OverLand = 0.36f, OverOn = 5f; // how far the body comes on over its paws, landing (cm)
 
     /// <summary>
     /// Jumps over a gap (metres): landing <paramref name="ahead"/> on and <paramref name="up"/> higher, leaving the
@@ -25,13 +25,16 @@ public partial class PaperCat
         _over = true;
         _overOff = Mathf.Min(off / PaperMesh.Cm, _jumpAhead - 1f);
         float far = _jumpAhead - OverOn - _overOff;
-        _apex = Mathf.Max(0f, _jumpUp) + 6f + 0.14f * far;
+        _apex = OverApex(_jumpUp * PaperMesh.Cm, far * PaperMesh.Cm) / PaperMesh.Cm;
         _flight = Mathf.Sqrt(2f * _apex / Gravity) + Mathf.Sqrt(2f * (_apex - _jumpUp) / Gravity);
         _overOut = far / _flight;
         // As long as its speed takes it to the edge; from a stand, time to gather itself.
-        _overBefore = Mathf.Clamp(2f * _overOff / (_jumpComing + _overOut * 0.6f), 0.17f, Mathf.Lerp(0.36f, 0.22f, Mathf.Clamp(_jumpComing / 60f, 0f, 1f)));
+        _overBefore = Mathf.Clamp(2f * _overOff / (_jumpComing + _overOut * 0.6f), 0.15f, Mathf.Lerp(0.36f, 0.24f, Mathf.Clamp(_jumpComing / 60f, 0f, 1f)));
         _blendSeconds = _overBefore * 0.7f;
     }
+
+    /// <summary>How high the arc goes, that much higher and that far on (metres).</summary>
+    public static float OverApex(float up, float far) => Mathf.Max(0f, up) + 0.1f + 0.16f * far;
 
     public bool JumpingOver => Jumping && _over;
 
@@ -60,22 +63,24 @@ public partial class PaperCat
     {
         t = Mathf.Max(0f, t - _jumpStep); // as the body is carried: where it was put this frame, before the clock went on
         var carried = OverCarry(t);
-        float gather = _overBefore - OverPush, crouch = Face["jumpCrouch"] * Mathf.Lerp(0.8f, 0.45f, Mathf.Clamp(_jumpComing / 60f, 0f, 1f));
+        float gather = _overBefore - OverPush, crouch = Mathf.Max(3.6f, Face["jumpCrouch"]);
         float s = Mathf.Clamp((t - _overBefore) / _flight, 0f, 1f), r = Mathf.Clamp((t - _overBefore - _flight) / OverLand, 0f, 1f);
         bool flying = t >= _overBefore && s < 1f, landed = s >= 1f;
         float u = Mathf.Clamp((t - gather) / OverPush, 0f, 1f); // through the push
-        const float NoseUp = -20f, NoseDown = 17f;
+        const float NoseUp = -30f, NoseDown = 18f, Stretched = 2.6f;
         float high, pitch, gaze, arc = flying ? Mathf.Sin(Mathf.Pi * s) : 0f;
         if (t < _overBefore)
         {
             float g = Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t / gather));
-            high = Mathf.Lerp(-crouch * g, 1.2f, u * u);
+            // The hind legs open like a spring, faster and faster, up to the speed it flies off with.
+            float leaving = Mathf.Min(Mathf.Sqrt(2f * Gravity * _apex) * OverPush, 3f * (crouch + Stretched));
+            high = u <= 0f ? -crouch * g : Mathf.Lerp(-crouch, Stretched, u * u * (3f - 2f * u)) + leaving * (u * u * u - u * u);
             pitch = Mathf.Lerp(-3f * g, NoseUp, Mathf.SmoothStep(0f, 1f, u));
             gaze = -4f * g;
         }
         else if (flying)
         {
-            high = 1.2f * (1f - s);
+            high = Stretched * (1f - s);
             pitch = Mathf.Lerp(NoseUp, NoseDown, Mathf.SmoothStep(0f, 1f, s));
             gaze = -4f * (1f - s) + 8f * arc; // looking where it comes down
         }

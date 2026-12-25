@@ -94,6 +94,9 @@ public partial class CatController : CharacterBody3D
         if (_sitWanted) (way, rung, leap) = (Vector2.Zero, 0, false);
 
         // A jump carries the cat by itself, from start to landing: the controls wait. So does an about-turn.
+        // (Space meanwhile is kept a moment, for a jump over to another top.)
+        if (leap || (Cat.Turning && _time - _leapLate < 0.1f)) _leapLate = _time;
+        if (leap && Cat.Jumping && OverInstead(dt)) return;
         if (Cat.Jumping || _jumped)
         {
             Carry(dt, way.LengthSquared() > 0.01f, rung);
@@ -170,6 +173,12 @@ public partial class CatController : CharacterBody3D
         else if (still && !leap) Idle.Step(dt);
         else Idle.Wake();
 
+        // Another top across a gap: with Space, over to it, turning round first if need be.
+        if ((leap || _time - _leapLate < 0.5f) && _overTo is null && _runUp <= 0f && !mouth && IsOnFloor()
+            && (FindOver(still ? Flat(GlobalBasis.Z) : wanted.Normalized()) || (still && FindOver(forward)))) (leap, _leapLate) = (false, -9f);
+        KeepOver(ref wanted, ref rung, ref still, dt);
+        if (_overTo is not null) leap = false;
+
         // Asked to go back the way it came: it turns round on the spot (skidding first, if running)
         // rather than run round a wide curve.
         float? lookRound = null;
@@ -225,12 +234,11 @@ public partial class CatController : CharacterBody3D
         // At an edge with a drop ahead it goes on down, in its stride; only trotting (Shift held), or if there is
         // no way down, it stops at it, and Space jumps down. (Only going the way it is steered: not off an edge it merely swings past, turning.) Space toward something it can reach jumps up onto it.
         var facing = Flat(GlobalBasis.Z);
-        // Another top across a gap: with Space, over to it.
-        if (leap && _runUp <= 0f && !mouth && IsOnFloor()) { if (_overTo is not null || FindOver(still ? facing : wanted.Normalized())) leap = false; }
-        if (_overTo is not null)
+        if (_overTo is { } over1 && !reversing)
         {
-            if (GoOver(ref wanted, ref rung, dt)) return;
-            if (_overTo is not null) still = false;
+            GoOver(over1, dt);
+            _rung = -1;
+            return;
         }
         var asked = wanted; // the way the player pushes, whatever is there
         if (!still && !reversing && !mouth && IsOnFloor()) wanted = Along(wanted);
@@ -430,6 +438,7 @@ public partial class CatController : CharacterBody3D
     private float _pushShare;       // how far up on what it pushes it is, 0 (on all fours) to 1
     private bool _backing;          // coming down off it, stepping back
     private float _backFrom;        // how far back it has to go
+    private float _leapLate = -9f;  // when Space was last pressed
     private bool _leapAfter;        // Space pressed meanwhile
 
     private void BackOff(float dt)

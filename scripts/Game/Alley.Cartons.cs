@@ -203,6 +203,58 @@ public partial class Alley
     }
 
     /// <summary>
+    /// drive=pair: from the first low carton to the second and back, from anywhere on them, try after try: standing near, running
+    /// at it, turning back toward it (Space a moment after, or at once); pairfrom=<n>, one=1 only that one. Says PAIR ON, FELL or NOJUMP.
+    /// </summary>
+    private void PairOfCartons()
+    {
+        const float Each = 5f;
+        var low = _screens.FindAll(s => !s.Body.HasMeta(CatController.NoClimb));
+        int first = (int)Shot.Number("pairfrom", 0f), shown = -1;
+        bool one = Shot.Args.ContainsKey("one");
+        var (way, press, kind, told) = (Vector2.Zero, 0f, 0, false);
+        string what = "";
+        _player.View = null;
+        _player.Driver = t =>
+        {
+            if (t < 1.5f)
+            {
+                if (_player.Cat.CurrentPose == CatPose.Sitting) _player.Sit();
+                return (Vector2.Zero, 0, false);
+            }
+            t -= 1.5f;
+            int n = one ? first : first + (int)(t / Each);
+            float into = one ? t : t % Each;
+            var (from, to) = (low[n % 2], low[1 - n % 2]);
+            if (n != shown)
+            {
+                (shown, told) = (n, false);
+                var random = new RandomNumberGenerator { Seed = (ulong)(900 + n) };
+                kind = n / 2 % 4;
+                var half = from.Room.Size / 2f - Vector3.One * 0.09f;
+                var at = from.Body.ToGlobal(new Vector3(random.RandfRange(-half.X, half.X), half.Y + 0.095f, random.RandfRange(-half.Z, half.Z)));
+                var line = (to.Body.GlobalPosition - at) with { Y = 0f };
+                float yaw = Mathf.Atan2(line.X, line.Z), aside = random.RandfRange(-0.4f, 0.4f);
+                way = new Vector2(-Mathf.Sin(yaw + aside), Mathf.Cos(yaw + aside));
+                _player.Position = at;
+                _player.Rotation = new Vector3(0f, yaw + (kind < 2 ? aside : Mathf.Pi + aside), 0f);
+                _player.Velocity = Vector3.Zero;
+                _view.Yaw = yaw + Mathf.DegToRad(Shot.Number("viewfrom", 90f));
+                press = 0.5f + (kind switch { 0 => 0f, 1 => random.RandfRange(0.05f, 0.3f), 2 => random.RandfRange(0.1f, 0.7f), _ => 0f });
+                what = $"PAIR #{n} {(n % 2 == 0 ? "1>2" : "2>1")} {(kind switch { 0 => "standing", 1 => "running", 2 => "turning", _ => "atonce" })} press={press - 0.5f:0.00} from={from.Body.ToLocal(at) with { Y = 0f }:0.00} aside={Mathf.RadToDeg(aside):0}";
+            }
+            if (into > Each - 0.1f && !told)
+            {
+                told = true;
+                bool On(Screen s) { var p = s.Body.ToLocal(_player.GlobalPosition); return Mathf.Abs(p.X) < s.Room.Size.X / 2f && Mathf.Abs(p.Z) < s.Room.Size.Z / 2f && Mathf.Abs(p.Y - s.Room.Size.Y / 2f) < 0.04f; }
+                GD.Print($"{what} {(On(to) ? "ON" : On(from) ? "NOJUMP" : "FELL")}");
+            }
+            bool space = into > press && into < press + 0.02f;
+            return kind == 0 || into < 0.5f || into > Mathf.Max(press + 0.15f, 0.7f) ? (Vector2.Zero, 0, space) : (way, 3, space);
+        };
+    }
+
+    /// <summary>
     /// drive=over: jumps from one top to another across a gap, on two blocks put high over the lane for it, try after try, with
     /// other gaps, heights, slants, places and gaits (overfrom=<n>, only that one with one=1); says OVER ON, FELL or NOJUMP.
     /// </summary>

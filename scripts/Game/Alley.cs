@@ -176,6 +176,7 @@ public partial class Alley : Node3D
         if (drive == "hop") HopCartons();
         if (drive == "down") DownCarton();
         if (drive == "over") OverGaps();
+        if (drive == "pair") PairOfCartons();
         if (Shot.Args.ContainsKey("bodylog")) AddChild(new BodyLog(_player, _view));
         if (drive == "roll") RollCart();
         if (drive == "roam") Roam();

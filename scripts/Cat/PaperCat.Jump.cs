@@ -25,6 +25,9 @@ public partial class PaperCat
     /// <summary>The jump going on, for showing what it jumps onto: how far up, and the face ahead (metres; negative: none).</summary>
     public (float Up, float Face) JumpGoal => (_jumpUp * PaperMesh.Cm, _jumpFace * PaperMesh.Cm);
 
+    /// <summary>How fast the jump carries it on just now (metres a second).</summary>
+    public float JumpComing => Jumping ? (CarryAt(_jumpT).Z - CarryAt(Mathf.Max(0f, _jumpT - 0.016f)).Z) / 0.016f * PaperMesh.Cm : 0f;
+
     /// <summary>How far through the jump it is until its front paws reach the edge, 0 to 1 (1 from there on).</summary>
     public float JumpReach => Jumping ? Mathf.Min(1f, _jumpT / (Before + _flight)) : 1f;
 

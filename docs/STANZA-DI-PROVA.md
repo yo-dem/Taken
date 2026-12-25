@@ -11,7 +11,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | WASD o frecce | levetta sinistra, tutta spinta | muove il gatto: corre (circa 0,9 m/s) |
 | tasto destro del mouse | | corre avanti, come W |
 | + Shift (tenuto premuto) | levetta spinta in parte, o + dorsale destro | trotta (circa 0,35 m/s) e si ferma sui bordi |
-| Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta su un altro ripiano vicino (fino a 60 cm) o, se non c'è, giù |
+| Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta su un altro ripiano vicino (fino a 68 cm) o, se non c'è, giù |
 | C | B | si siede; se sta correndo prima rallenta, poi si siede; seduto o acciambellato, si alza |
 | E | X | beve, se è vicino a una ciotola di latte; dà colpetti con una zampa a una piantina vicina, se no all'aria; tenuto premuto, continua |
 | TAB o I | Y | apre e chiude i disegni trovati (il gioco si ferma); A e D, le frecce o la rotella li fanno scorrere, Esc chiude |
@@ -114,7 +114,7 @@ Il codice è in `scripts/Cat/PaperCat.Jump.cs` (il movimento del corpo e delle z
   raddrizza, le zampe davanti fanno un passo avanti e quelle dietro salgono sopra
   (`scripts/Cat/PaperCat.Hang.cs`; cursori «Arriva a pelo», «Appeso al bordo», «Si tira su»).
   Se arrivava di corsa, la velocità si spegne mentre si raccoglie. Davanti a un blocco intero Spazio non fa nulla: è troppo alto.
-- **Da un ripiano all'altro:** vicino a un bordo, da fermo o in movimento, **Spazio** salta sul ripiano di fronte se il vuoto è al massimo 60 cm (tre volte il gatto), al massimo 25 cm più in alto o 36 più in basso. Il gatto arriva da solo fino al bordo e atterra ben dentro.
+- **Da un ripiano all'altro:** vicino a un bordo, da fermo o in movimento, **Spazio** salta sul ripiano di fronte se il vuoto è al massimo 68 cm (poco più di tre volte il gatto), al massimo 25 cm più in alto o 36 più in basso. Il gatto si gira se serve, arretra acquattato, prende la rincorsa e si slancia, atterrando ben dentro.
 - **Giù:** correndo verso un bordo il gatto non si ferma: scende nella sua falcata, senza bisogno di Spazio. Si ferma sul bordo solo se trotta (**Shift**; da lì **Spazio** scende), se lasci i comandi o se sotto non può scendere (troppo alto, o cose su cui non sale). Quanto è svelta la discesa: cursore «Scende: quanto è svelto». Scende come un gatto vero: si sporge col muso in giù e
   mette le zampe davanti sulla parete, una dopo l'altra, mentre quelle dietro reggono il peso sul
   blocco; resta un attimo in equilibrio, poi le zampe dietro lo spingono via; cade col corpo ripido, muso
