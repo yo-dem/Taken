@@ -178,6 +178,8 @@ public partial class Alley : Node3D
         if (drive == "over") OverGaps();
         // drive=leave (with at= before a drawing): looks at it 2 s, then walks off, and comes back.
         if (drive == "leave") _player.Driver = t => (t is < 2f or > 5.5f ? Vector2.Zero : new Vector2(0f, t < 3f ? -1f : t > 4f ? 1f : 0f), t is < 2f or > 5.5f or (> 3f and < 4f) ? 0 : 2, false);
+        // drive=next (with at= before the first drawing, click=): takes it, then runs across to the next: from=<s>, for go=<s>, aslant by slant=.
+        if (drive == "next") _player.Driver = t => t > Shot.Number("from", 2.2f) && t < Shot.Number("from", 2.2f) + Shot.Number("go", 0.7f) ? (new Vector2(1f, Shot.Number("slant", 0f)).Normalized(), (int)Shot.Number("gait", 3f), false) : (Vector2.Zero, 0, false);
         if (drive == "pair") PairOfCartons();
         if (Shot.Args.ContainsKey("bodylog")) AddChild(new BodyLog(_player, _view));
         if (drive == "roll") RollCart();

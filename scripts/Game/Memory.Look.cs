@@ -59,7 +59,7 @@ public partial class Memory
     private bool LookInput(InputEvent e)
     {
         if (_looking is not { } it || !(e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } || e.IsActionPressed(Controls.Paw))) return false;
-        if (_look < 0.5f) return true; // not before it is seen close
+        if (_look < 0.5f || _flying is not null) return true; // not before it is seen close
         Remember(it.Drawing);
         (_flying, _flown) = (it.Drawing, 0f);
         (_from, _fromScale) = OnScreen(it.On);

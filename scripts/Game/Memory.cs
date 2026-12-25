@@ -20,12 +20,12 @@ public partial class Memory : CanvasLayer
     private static Drawing? _last;
 
     // How near the cat must come to the wall it hangs on, how far aside of it at most (metres), and for how long it must look.
-    private const float SeenFrom = 1.2f, SeenAside = 0.28f, Looking = 0.25f;
+    private const float SeenFrom = 1.2f, SeenAside = 0.42f, Looking = 0.15f;
     private const float FlyFor = 1.6f;
 
     private readonly Page _page = new();
     private readonly CanvasGroup _whole = new(); // it fades as one, never a piece showing through another
-    private readonly Dictionary<Drawing, float> _looked = [];
+    private float _looked;
     private bool _open;
     private float _shown;             // how far open it is (0 to 1)
     private int _at;                  // which one is in the middle
@@ -139,37 +139,36 @@ public partial class Memory : CanvasLayer
         }
     }
 
-    /// <summary>The cat before a drawing, near enough, nothing between, and the drawing on the screen: it is seen.</summary>
+    /// <summary>
+    /// The cat before a drawing not taken yet, near enough, nothing between: the view goes to it, to the nearest one
+    /// only. Coming along the wall from the one before will do: it must not have its back to it, or else the player look that way.
+    /// </summary>
     private void Watch(float dt)
     {
-        if (_flying is not null) return; // one at a time
-        if (_looking is { } it)
+        if (_flying is not null && _flown < 0.65f) return; // one at a time
+        (Drawing Drawing, Node3D On)? best = null;
+        float nearest = SeenAside;
+        foreach (var it in Hung)
         {
-            // Still before it, more or less; else it is let be.
-            Vector3 to = Player.GlobalPosition - it.On.GlobalPosition, out1 = it.On.GlobalBasis.Z;
-            if (to.Dot(out1) > SeenFrom + 0.12f || Mathf.Abs(to.Dot(it.On.GlobalBasis.X.Normalized())) > SeenAside + 0.08f || Player.GlobalBasis.Z.Dot(out1) > -0.3f) Look(null);
-            return;
+            if (Seen.Contains(it.Drawing)) continue;
+            // The one it looks at already is let go of less easily, never to and fro between two.
+            float held = _looking?.Drawing == it.Drawing ? 0.12f : 0f;
+            Vector3 at = it.On.GlobalPosition, front = it.On.GlobalBasis.Z.Normalized(), to = Player.GlobalPosition - at;
+            float aside = Mathf.Abs(to.Dot(it.On.GlobalBasis.X.Normalized() with { Y = 0f })) - held;
+            if (to.Dot(front) < 0.05f || to.Dot(front) > SeenFrom + held || aside > nearest) continue;
+            float cat = Player.GlobalBasis.Z.Dot(front), view = -new Vector3(Mathf.Sin(View.Yaw), 0f, Mathf.Cos(View.Yaw)).Dot(front);
+            if (cat > 0.5f || (cat > -0.5f && view > -0.5f) || !Clear(at + front * 0.04f, Player.GlobalPosition with { Y = at.Y })) continue;
+            (best, nearest) = (it, aside);
         }
-        if (_look > 0f) return; // the view on its way back
-        foreach (var (drawing, on) in Hung)
-        {
-            if (Seen.Contains(drawing)) continue;
-            var camera = GetViewport().GetCamera3D();
-            Vector3 at = on.GlobalPosition, eyes = Player.GlobalPosition + Vector3.Up * 0.1f, front = on.GlobalBasis.Z;
-            // Right before it, and turned to it: only that one, never the next along the wall.
-            bool sees = (eyes - at).Dot(front) is > 0.05f and < SeenFrom && Mathf.Abs((eyes - at).Dot(on.GlobalBasis.X.Normalized())) < SeenAside && Player.GlobalBasis.Z.Dot(front) < -0.5f
-                && !camera.IsPositionBehind(at) && (camera.GlobalPosition - at).Dot(front) > 0f
-                && Clear(eyes, at + front * 0.04f) && Clear(camera.GlobalPosition, at + front * 0.04f);
-            float was = _looked.GetValueOrDefault(drawing), now = sees ? was + dt : 0f;
-            _looked[drawing] = now;
-            if (sees && was == 0f) Player.Behold(at);
-            if (now < Looking) continue;
-            _looked[drawing] = 0f;
-            Look((drawing, on));
-            return;
-        }
+        if (best?.Drawing == _looking?.Drawing) { _looked = 0f; return; }
+        if (best is null) { Look(null); _looked = 0f; return; }
+        if (_looked == 0f) Player.Behold(best.Value.On.GlobalPosition);
+        if ((_looked += dt) < Looking) return;
+        _looked = 0f;
+        Look(best);
     }
 
+    /// <summary>No wall between (what stands on the floor does not count: it is asked as high up as the drawing hangs).</summary>
     private bool Clear(Vector3 from, Vector3 to)
     {
         using var query = PhysicsRayQueryParameters3D.Create(from, to, uint.MaxValue ^ CatController.SlopeLayer ^ CatController.PawLayer);
