@@ -3,40 +3,70 @@ using Godot;
 namespace Taken.Cat;
 
 /// <summary>
-/// Fond of another cat close by it: leaning to it, its cheek rubbed along the other's, up and down, eyes shut, the tail's
-/// tip curling over to it. Laid over standing, going or sitting alike; the legs are left where they are.
+/// Fond of another cat close by it: leaning to it, its head bowed to it, rubbed up along it or turned to lick it, eyes shut, the
+/// tail's tip curling over to it. Whoever brings the two together says what each does and when. Laid over standing, going or sitting alike; the legs are left where they are.
 /// </summary>
 public partial class PaperCat
 {
     /// <summary>How much of it (0 to 1), and to which side the other is (1 its left, -1 its right, 0 neither: only the eyes).</summary>
     public float Fond, FondSide;
 
-    /// <summary>How hard it rubs (0 only leans, 1 rubs).</summary>
-    public float FondRub;
+    /// <summary>The head bowed (0 to 1); rubbed down (-1) or up (1) along the other; turned to it, to lick it (0 to 1).</summary>
+    public float FondBow, FondUp, FondTurn;
+
+    /// <summary>A quick nod just now, up below 0 (degrees): a lick, or being licked.</summary>
+    public float FondNod;
+
+    /// <summary>Its head tipped over to the other, to be licked (0 to 1); its tongue out (0 to 1).</summary>
+    public float FondOffer, FondTongue;
+
+    /// <summary>How shut its eyes are.</summary>
+    public float FondEyes = 1f;
 
     /// <summary>How far it leans over (1 all it can; below 0 away): whoever brings the two together sees to it that their heads touch, neither in the other.</summary>
     public float FondLean = 0.3f;
 
-    /// <summary>Where in its rubbing it begins (turns), so that two do not go as one.</summary>
-    public float FondPhase;
+    private float _fond, _fondSide, _fondBow, _fondUp, _fondTurn, _fondEyes, _fondOffer;
+    private MeshInstance3D? _tongue;
 
-    private float _fond, _fondSide, _fondRub, _fondTime;
+    /// <summary>The tongue, a small pink leaf of paper out of its mouth, only while it licks another.</summary>
+    private void Tongue(float so)
+    {
+        if (_tongue is null)
+        {
+            if (so < 0.05f) return;
+            var on = new BoneAttachment3D { BoneName = "head" };
+            _skeleton.AddChild(on);
+            on.AddChild(_tongue = new MeshInstance3D
+            {
+                Mesh = new CapsuleMesh { Radius = 0.0042f, Height = 0.015f, RadialSegments = 6, Rings = 1 }, Scale = new Vector3(1f, 1f, 0.6f), Layers = _head!.Layers, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.78f, 0.2f, 0.28f), Roughness = 0.7f },
+            });
+        }
+        _tongue.Visible = so > 0.05f;
+        // From the mouth ahead, and a little up at its tip.
+        var mouth = HeadCentre + new Vector3(0f, Face["noseHeight"] - 1.15f, Face["faceDepth"] * 0.95f + Face["muzzle"] * 0.7f) - HeadRest;
+        _tongue.Position = (mouth + new Vector3(0f, 0.25f, -0.6f + 0.8f * so)) * PaperMesh.Cm;
+        _tongue.RotationDegrees = new Vector3(78f - 25f * so, 0f, 0f);
+    }
 
     private void Fondle(Quaternion[] extra, float dt)
     {
         float Ease(float at, float to, float rate) => Mathf.MoveToward(Mathf.Lerp(at, to, 1f - Mathf.Exp(-dt * rate)), to, dt * 0.05f);
         _fond = Ease(_fond, Fond, 5f);
         _fondSide = Ease(_fondSide, FondSide, 3.5f);
-        _fondRub = Ease(_fondRub, FondRub, 3f);
-        if (_fond <= 0f) return;
-        _fondTime += dt;
-        float s = _fond * _fondSide, turn = (_fondTime * 0.62f + FondPhase) * Mathf.Tau;
-        float l = s * FondLean;
-        // Down, then up along the other's cheek, the head rolling over as it comes up.
-        float up = Mathf.Sin(turn) * _fondRub * _fond, roll = Mathf.Sin(turn - 0.9f) * _fondRub;
-        Add(extra, "spine", Euler(0f, 4f * l, -(8f + 1.5f * roll * s) * l));
-        Add(extra, "neck", Euler(5f * Mathf.Abs(s) - 5f * up, 9f * l + 4f * roll * s, -11f * l));
-        Add(extra, "head", Euler(3f * Mathf.Abs(s) - 11f * up, (5f + 8f * roll) * s, -(12f + 9f * roll) * s));
+        (_fondBow, _fondUp, _fondTurn, _fondEyes) = (Ease(_fondBow, FondBow, 8f), Ease(_fondUp, FondUp, 5f), Ease(_fondTurn, FondTurn, 4f), Ease(_fondEyes, FondEyes, 4f));
+        _fondOffer = Ease(_fondOffer, FondOffer, 4f);
+        if (_fond <= 0f)
+        {
+            if (_tongue is not null) _tongue.Visible = false;
+            return;
+        }
+        float s = _fond * _fondSide, l = s * FondLean, bow = _fond * _fondBow, up = _fond * _fondUp, turn = s * _fondTurn, nod = _fond * FondNod;
+        Add(extra, "spine", Euler(4f * bow, 4f * l + 9f * turn, -8f * l));
+        Add(extra, "neck", Euler(4f * Mathf.Abs(s) + 13f * bow * (1f - 1.6f * _fondTurn) - 5f * up + 0.3f * nod, 9f * l + 24f * turn, -11f * l));
+        Add(extra, "head", Euler(3f * Mathf.Abs(s) + 17f * bow - 11f * up + 0.7f * nod, (5f + 7f * _fondUp) * s + 50f * turn, -(11f + 8f * _fondUp + 9f * _fondOffer) * s * (1f - 0.8f * _fondTurn)));
+        Tongue(FondTongue * _fond);
         for (int k = 1; k < 4; k++) Add(extra, "tail." + k, Euler(0f, 0f, -(_pose == CatPose.Standing ? 9f : 0f) * k * 0.6f * s));
         foreach (var (ear, side) in new[] { ("ear.L", 1f), ("ear.R", -1f) }) Add(extra, ear, Euler(-9f * _fond - 30f * Mathf.Max(0f, side * s), 7f * side * _fond, 0f)); // (the one between the two heads laid back)
     }
@@ -74,5 +104,5 @@ public partial class PaperCat
         return _headPoints = [.. found];
     }
 
-    private float FondShut => Mathf.SmoothStep(0.15f, 0.8f, _fond) * 0.92f;
+    private float FondShut => Mathf.SmoothStep(0.15f, 0.8f, _fond) * 0.92f * _fondEyes;
 }
