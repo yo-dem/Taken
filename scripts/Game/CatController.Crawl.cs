@@ -123,6 +123,14 @@ public partial class CatController
     private const float NoticeFrom = 1.8f, NoticeFor = 1.5f, NoticeAgain = 5f;
     private Vector3? _noticed;             // the mouth it has seen
     private float _noticing;               // since when
+    private float _noticePitch = -8f;      // how far up it looks at it (degrees)
+
+    /// <summary>It looks at something there a moment, up on a wall perhaps.</summary>
+    public void Behold(Vector3 at)
+    {
+        var eyes = GlobalPosition + Vector3.Up * 0.1f;
+        (_noticed, _noticing, _noticePitch) = (at, 0f, Mathf.RadToDeg(Mathf.Atan2(at.Y - eyes.Y, Level(at - eyes).Length())));
+    }
 
     /// <summary>After the head has been told where to look: a passage takes its eye. Shows the player where a cat fits in.</summary>
     private void Notice(float dt, bool still)
@@ -150,7 +158,7 @@ public partial class CatController
             var to = Level(at - eyes);
             if (_noticed is not null || to.Length() is > NoticeFrom or < 0.35f || to.Dot(Level(onward)) < 0f || Mathf.Abs(at.Y - eyes.Y) > 0.4f) return;
             if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z))) > 1.7f || Ray(eyes, at).Count > 0) return;
-            (_noticed, _noticing) = (at, 0f);
+            (_noticed, _noticing, _noticePitch) = (at, 0f, -8f);
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTICE {_time:0.00}s {at} from {GlobalPosition}");
         }
 
@@ -159,7 +167,7 @@ public partial class CatController
         if (!now) return;
         var way = Level(_noticed!.Value - eyes);
         Cat.LookYaw = Mathf.Atan2(way.X, way.Z);
-        Cat.LookPitch = -8f; // down at it
+        Cat.LookPitch = _noticePitch;
     }
 
     private const int CrawlRung = -2;

@@ -14,6 +14,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | Spazio | A | salta su un mezzo blocco davanti; senza, mentre corre, il salto in corsa; sul bordo, salta giù |
 | C | B | si siede; se sta correndo prima rallenta, poi si siede; seduto o acciambellato, si alza |
 | E | X | dà colpetti con una zampa: a una piantina se è vicina, se no all'aria; tenuto premuto, continua |
+| TAB o I | Y | apre e chiude i disegni trovati (il gioco si ferma); A e D, le frecce o la rotella li fanno scorrere, Esc chiude |
 | clic, poi mouse | levetta destra | gira la visuale attorno al gatto |
 | Esc | | lascia il mouse |
 | rotella | | visuale più vicina o più lontana |

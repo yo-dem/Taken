@@ -253,7 +253,7 @@ public partial class Alley
     private OmniLight3D _roomLight = null!;
     private float _glimmer;
 
-    /// <summary>A small warm room: a lamp still lit, a cushion by a bowl, a chair, a picture of two on the wall.</summary>
+    /// <summary>A small warm room: a lamp still lit, a cushion by a bowl, a chair, two drawings on the wall: the two of them, and one leaving.</summary>
     private void Room(float front)
     {
         const float Left = 0.05f, Right = 2.25f, Back = -2.9f, High = 1.9f, T = 0.1f;
@@ -313,35 +313,21 @@ public partial class Alley
         room.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { BottomRadius = 0.05f, TopRadius = 0.065f, Height = 0.035f, RadialSegments = 10, Rings = 1 }, MaterialOverride = Plain(new Color(0.45f, 0.62f, 0.72f)), Position = bowl + Vector3.Up * 0.0175f });
         room.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { BottomRadius = 0.052f, TopRadius = 0.052f, Height = 0.002f, RadialSegments = 10, Rings = 1 }, MaterialOverride = Plain(new Color(0.16f, 0.2f, 0.24f)), Position = bowl + Vector3.Up * 0.036f }); // empty
 
-        Picture(room, new Vector3(1.12f, 0.62f, Back + 0.006f));
+        Picture(room, new Vector3(1.22f, 0.62f, Back + 0.006f), Drawing.Together);
+        Picture(room, new Vector3(0.56f, 0.6f, Back + 0.006f), Drawing.Leaving);
     }
 
-    /// <summary>A child's drawing in a frame, at the back of the room: someone tall, and beside them a small cat with orange patches.</summary>
-    private void Picture(Node3D into, Vector3 at)
+    /// <summary>Drawings hung in the lane: the memory watches for the cat to see them.</summary>
+    private readonly System.Collections.Generic.List<(Drawing Drawing, Node3D On)> _drawings = [];
+
+    /// <summary>A child's drawing in a frame, on a wall.</summary>
+    private void Picture(Node3D into, Vector3 at, Drawing drawing)
     {
-        var picture = new Node3D { Position = at, RotationDegrees = new Vector3(0f, 0f, -2.5f) };
+        var picture = new Node3D { Position = at, RotationDegrees = new Vector3(0f, 0f, drawing.Tilt) };
         into.AddChild(picture);
-        void Cut(float x, float y, float wide, float high, int layer, Color colour, float turn = 0f) =>
-            Part(picture, new Vector3(x, y, 0.004f + layer * 0.003f), new Vector3(wide, high, 0.0025f), colour, new Vector3(0f, 0f, turn));
-        Color ink = new(0.2f, 0.22f, 0.34f), orange = new(0.86f, 0.5f, 0.24f), white = new(0.96f, 0.95f, 0.92f), paper = new(0.8f, 0.76f, 0.6f);
-        Cut(0f, 0f, 0.5f, 0.42f, 0, new Color(0.34f, 0.24f, 0.18f));
-        Cut(0f, 0f, 0.45f, 0.37f, 1, paper);
-        Cut(0f, -0.14f, 0.45f, 0.09f, 2, new Color(0.5f, 0.62f, 0.42f));    // grass
-        Cut(0.15f, 0.11f, 0.065f, 0.065f, 2, new Color(0.95f, 0.75f, 0.3f), 45f); // the sun
-        // The one: a coat, a head, an arm down toward the cat.
-        Cut(-0.09f, -0.03f, 0.1f, 0.17f, 3, ink);
-        Cut(-0.09f, 0.085f, 0.06f, 0.06f, 3, new Color(0.9f, 0.72f, 0.58f));
-        Cut(-0.09f, 0.115f, 0.07f, 0.022f, 4, new Color(0.35f, 0.22f, 0.16f));
-        Cut(-0.02f, -0.02f, 0.09f, 0.02f, 4, ink, -35f);
-        Cut(-0.112f, -0.13f, 0.025f, 0.04f, 3, new Color(0.3f, 0.2f, 0.15f));
-        Cut(-0.068f, -0.13f, 0.025f, 0.04f, 3, new Color(0.3f, 0.2f, 0.15f));
-        // The other: white, patched, its tail up.
-        Cut(0.075f, -0.11f, 0.085f, 0.05f, 5, white);
-        Cut(0.09f, -0.1f, 0.035f, 0.03f, 6, orange);
-        Cut(0.03f, -0.072f, 0.048f, 0.044f, 6, white);
-        Cut(0.016f, -0.046f, 0.017f, 0.017f, 5, orange, 45f);
-        Cut(0.044f, -0.046f, 0.017f, 0.017f, 5, white, 45f);
-        Cut(0.122f, -0.075f, 0.012f, 0.07f, 5, orange, -14f);
+        foreach (var c in drawing.Cuts)
+            Part(picture, new Vector3(c.X, c.Y, 0.004f + c.Layer * 0.003f), new Vector3(c.Wide, c.High, 0.0025f), c.Colour, new Vector3(0f, 0f, c.Turn));
+        _drawings.Add((drawing, picture));
     }
 
     /// <summary>The lamp in the room is not quite steady.</summary>

@@ -40,3 +40,9 @@ Sei vasetti lungo il vicolo: sulla cassa e sul cassonetto all'inizio, sulla cass
 bordo del marciapiede oltre lo sbarramento e due a terra vicino al fioraio. Con E (X sul gamepad) il gatto si avvicina
 a quello più vicino e gli dà tre colpetti con una zampa; tenendo premuto continua. Oltre un bordo il vasetto cade e si
 rompe. Non servono a nessun enigma.
+
+## I disegni
+
+Raccontano la storia. Nella stanza dietro la saracinesca ce ne sono due: il padrone col gatto, e il padrone che sale su
+una nave mentre il gatto resta sul molo. Quando il gatto ne guarda uno da vicino, il disegno vola nella memoria, che si
+apre con TAB o I. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.

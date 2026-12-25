@@ -1,0 +1,254 @@
+using System.Collections.Generic;
+using Godot;
+using Taken.Tools;
+
+namespace Taken.Game;
+
+/// <summary>
+/// What the kitten remembers: the drawings it has seen. One it comes to look at flies off the wall (a copy: the
+/// drawing stays there) into the corner of the screen; TAB or I opens them all, one after the other, the game
+/// standing still meanwhile.
+/// </summary>
+public partial class Memory : CanvasLayer
+{
+    public required CatController Player;
+    public required FollowCamera View;
+    public required IReadOnlyList<(Drawing Drawing, Node3D On)> Hung;
+
+    /// <summary>Seen so far, in the story's order; kept from one place to the next.</summary>
+    public static readonly List<Drawing> Seen = [];
+    private static Drawing? _last;
+
+    private const float SeenFrom = 2f, Looking = 0.5f; // how near the cat must be (metres), and for how long it must look
+    private const float FlyFor = 2.4f;
+
+    private readonly Page _page = new();
+    private readonly Dictionary<Drawing, float> _looked = [];
+    private bool _open;
+    private float _shown;             // how far open it is (0 to 1)
+    private int _at;                  // which one is in the middle
+    private float _slid;              // and where the row is, on its way there
+    private Drawing? _flying;
+    private float _flown;
+    private Vector2 _from;            // where on the screen it left the wall, and how big
+    private float _fromScale;
+    private float _corner;            // how long the corner's sign still shows
+
+    public override void _Ready()
+    {
+        Layer = 10;
+        ProcessMode = ProcessModeEnum.Always; // it goes on while the game stands still
+        _page.Draws = Draw;
+        _page.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _page.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(_page);
+        // For checking: gallery=<n> has the first n in it already, and opens it.
+        if (!Shot.Args.ContainsKey("gallery")) return;
+        for (int i = 0; i < (int)Shot.Number("gallery", 0f); i++) Remember(Drawing.All[i % Drawing.All.Count]);
+        Open(true);
+        _at = (int)Shot.Number("page", _at);
+    }
+
+    /// <summary>Leaving the scene, the game never stays stopped.</summary>
+    public override void _ExitTree()
+    {
+        if (_open) GetTree().Paused = false;
+    }
+
+    private static void Remember(Drawing drawing)
+    {
+        if (Seen.Contains(drawing)) return;
+        Seen.Add(drawing);
+        Seen.Sort((a, b) => Order(a).CompareTo(Order(b)));
+        _last = drawing;
+
+        static int Order(Drawing of)
+        {
+            for (int i = 0; i < Drawing.All.Count; i++) if (Drawing.All[i] == of) return i;
+            return int.MaxValue;
+        }
+    }
+
+    private void Open(bool open)
+    {
+        _open = open;
+        GetTree().Paused = open;
+        if (!open) return;
+        _at = _last is null ? 0 : Mathf.Max(0, Seen.IndexOf(_last)); // at the last one found
+        _slid = _at;
+        _corner = 0f;
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (e.IsActionPressed(Controls.Memory)) Open(!_open);
+        else if (!_open) return;
+        else if (e is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape }) Open(false);
+        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } || Way(Controls.Right, Controls.StickRight)) Turn(1);
+        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } || Way(Controls.Left, Controls.StickLeft)) Turn(-1);
+        GetViewport().SetInputAsHandled(); // nothing of it for the game
+
+        bool Way(string key, string stick) => e.IsActionPressed(key) || (e is InputEventJoypadMotion && e.IsAction(stick) && Input.IsActionJustPressed(stick));
+        void Turn(int by) => _at = Mathf.Clamp(_at + by, 0, Mathf.Max(0, Seen.Count - 1));
+    }
+
+    public override void _Process(double delta)
+    {
+        Press((float)delta);
+        float dt = (float)delta;
+        _shown = Mathf.MoveToward(_shown, _open ? 1f : 0f, dt / 0.22f);
+        _slid += (_at - _slid) * (1f - Mathf.Exp(-dt * 11f));
+        if (!_open)
+        {
+            Watch(dt);
+            if (_flying is not null && (_flown += dt / FlyFor) >= 1f) (_flying, _corner) = (null, 5f);
+            _corner = Mathf.Max(0f, _corner - dt);
+        }
+        _page.Visible = _shown > 0f || _flying is not null || _corner > 0f;
+        if (_page.Visible) _page.QueueRedraw();
+    }
+
+    private float _pressing;
+
+    /// <summary>For checking: tab=&lt;s&gt; presses real keys then: TAB, half a second later A, then D, then I to close.</summary>
+    private void Press(float dt)
+    {
+        if (!Shot.Args.ContainsKey("tab")) return;
+        float was = _pressing - Shot.Number("tab", 1f), now = was + dt;
+        _pressing += dt;
+        foreach (var (at, key) in new[] { (0f, Key.Tab), (0.5f, Key.A), (1f, Key.D), (1.5f, Key.I) })
+        {
+            if (was < at && now >= at) Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
+            if (was < at + 0.1f && now >= at + 0.1f)
+            {
+                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key });
+                GD.Print($"MEMORY {key}: open={_open} paused={GetTree().Paused} at={_at} of {Seen.Count} cat={Player.GlobalPosition:0.00}");
+            }
+        }
+    }
+
+    /// <summary>The cat before a drawing, near enough, nothing between, and the drawing on the screen: it is seen.</summary>
+    private void Watch(float dt)
+    {
+        if (_flying is not null) return; // one at a time
+        foreach (var (drawing, on) in Hung)
+        {
+            if (Seen.Contains(drawing)) continue;
+            var camera = GetViewport().GetCamera3D();
+            Vector3 at = on.GlobalPosition, eyes = Player.GlobalPosition + Vector3.Up * 0.1f, front = on.GlobalBasis.Z;
+            bool sees = (eyes - at).Dot(front) > 0.1f && (eyes - at with { Y = eyes.Y }).Length() < SeenFrom && camera.IsPositionInFrustum(at) && (camera.GlobalPosition - at).Dot(front) > 0f
+                && Clear(eyes, at + front * 0.04f) && Clear(camera.GlobalPosition, at + front * 0.04f);
+            float was = _looked.GetValueOrDefault(drawing), now = sees ? was + dt : 0f;
+            _looked[drawing] = now;
+            if (sees && was == 0f) Player.Behold(at);
+            if (now < Looking) continue;
+            Remember(drawing);
+            (_flying, _flown) = (drawing, 0f);
+            _from = camera.UnprojectPosition(at);
+            _fromScale = _from.DistanceTo(camera.UnprojectPosition(at + Vector3.Up * 0.1f)) / 0.1f;
+            if (Shot.Args.ContainsKey("jumplog")) GD.Print($"SEEN {drawing.Id} cat={Player.GlobalPosition:0.00}");
+            return;
+        }
+    }
+
+    private bool Clear(Vector3 from, Vector3 to)
+    {
+        using var query = PhysicsRayQueryParameters3D.Create(from, to, uint.MaxValue ^ CatController.SlopeLayer ^ CatController.PawLayer);
+        query.Exclude = [Player.GetRid()];
+        return Player.GetWorld3D().DirectSpaceState.IntersectRay(query).Count == 0;
+    }
+
+    // ---- Drawing it all ----
+
+    private static readonly Color Night_ = new(0.045f, 0.04f, 0.075f), Pale = new(0.86f, 0.83f, 0.74f);
+
+    private void Draw(Page on)
+    {
+        var size = on.Size;
+        float unit = size.Y / 648f; // as on a window that high
+        var corner = new Vector2(size.X - 58f * unit, 52f * unit);
+        if (_corner > 0f && _shown <= 0f) Corner(on, corner, unit, Mathf.Min(1f, Mathf.Min(_corner, 5f - _corner + 0.4f) / 0.4f));
+        if (_flying is { } flying)
+        {
+            // Off the wall to the middle of the screen, a moment there to look at it, then small into the corner.
+            float t = _flown, rise = Mathf.SmoothStep(0f, 0.28f, t), go = Mathf.SmoothStep(0.68f, 1f, t);
+            float large = 0.62f * size.Y / Drawing.Size.Y, scale = Mathf.Lerp(Mathf.Lerp(_fromScale, large, rise), 34f * unit / Drawing.Size.X, go);
+            var at = _from.Lerp(size / 2f, rise).Lerp(corner, go) + Vector2.Up * 40f * unit * Mathf.Sin(Mathf.Pi * go);
+            Sheet(on, flying, at, scale, flying.Tilt * (1f - rise) + 10f * Mathf.Sin(Mathf.Pi * go), 0f);
+        }
+        if (_shown <= 0f) return;
+
+        float open = Mathf.SmoothStep(0f, 1f, _shown);
+        on.DrawRect(new Rect2(Vector2.Zero, size), Night_ with { A = 0.9f * open });
+        float each = 0.66f * size.Y / Drawing.Size.Y; // pixels a metre, for the one in the middle
+        var middle = new Vector2(size.X / 2f, size.Y * 0.47f + 30f * unit * (1f - open));
+        if (Seen.Count == 0)
+        {
+            // Nothing yet: the place where one would be.
+            var room = Drawing.Size * each * 0.8f;
+            foreach (var (a, b) in new[] { (new Vector2(-1f, -1f), new Vector2(1f, -1f)), (new(1f, -1f), new(1f, 1f)), (new(1f, 1f), new(-1f, 1f)), (new(-1f, 1f), new(-1f, -1f)) })
+                on.DrawDashedLine(middle + a * room / 2f, middle + b * room / 2f, Pale with { A = 0.35f * open }, 2f * unit, 12f * unit);
+        }
+        // The furthest first, the middle one over them all.
+        var order = new List<int>();
+        for (int i = 0; i < Seen.Count; i++) if (Mathf.Abs(i - _slid) < 2.5f) order.Add(i);
+        order.Sort((a, b) => Mathf.Abs(b - _slid).CompareTo(Mathf.Abs(a - _slid)));
+        foreach (int i in order)
+        {
+            float off = i - _slid, far = Mathf.Min(1f, Mathf.Abs(off));
+            float x = off * 0.5f * size.Y * 1.3f;
+            Sheet(on, Seen[i], middle + new Vector2(x, 20f * unit * far), each * Mathf.Lerp(1f, 0.55f, far) * Mathf.Lerp(0.92f, 1f, open), Seen[i].Tilt * 0.6f, Mathf.Max(1f - open, 0.6f * far));
+        }
+        for (int i = 0; i < Seen.Count && Seen.Count > 1; i++) // one dot each
+            on.DrawCircle(new Vector2(size.X / 2f + (i - (Seen.Count - 1) / 2f) * 20f * unit, size.Y * 0.885f), (i == _at ? 5f : 3.5f) * unit, Pale with { A = (i == _at ? 0.95f : 0.35f) * open }, true, -1f, true);
+        Words(on, new Vector2(0f, size.Y * 0.95f), size.X, (Seen.Count > 1 ? "A / D: scorri      " : "") + "TAB o I: chiudi", 14f * unit, Pale with { A = 0.6f * open });
+    }
+
+    /// <summary>The corner's sign: two small sheets, and the key that opens them.</summary>
+    private static void Corner(Page on, Vector2 at, float unit, float shown)
+    {
+        foreach (var (turn, shade) in new[] { (-11f, 0.62f), (5f, 0.95f) })
+        {
+            on.DrawSetTransform(at, Mathf.DegToRad(turn));
+            on.DrawRect(new Rect2(-17f * unit, -14f * unit, 34f * unit, 28f * unit), new Color(0.34f, 0.24f, 0.18f, shown));
+            on.DrawRect(new Rect2(-14.5f * unit, -11.5f * unit, 29f * unit, 23f * unit), new Color(0.8f * shade, 0.76f * shade, 0.6f * shade, shown));
+        }
+        on.DrawSetTransform(Vector2.Zero);
+        Words(on, new Vector2(at.X - 50f * unit, at.Y + 34f * unit), 100f * unit, "TAB", 13f * unit, Pale with { A = 0.8f * shown });
+    }
+
+    private static void Words(Page on, Vector2 at, float wide, string text, float high, Color colour) =>
+        on.DrawString(ThemeDB.FallbackFont, at, text, HorizontalAlignment.Center, wide, Mathf.Max(8, (int)high), colour);
+
+    /// <summary>A drawing laid flat on the screen: every piece with a little shadow under it and a paler cut edge; so many pixels a metre.</summary>
+    private static void Sheet(Page on, Drawing drawing, Vector2 at, float scale, float tilt, float dim)
+    {
+        float turn = -Mathf.DegToRad(tilt), thin = Mathf.Max(1f, scale * 0.0011f);
+        var cuts = new List<Cut>(drawing.Cuts);
+        for (int layer = 0; layer <= 9; layer++)
+            foreach (var c in cuts)
+            {
+                if (c.Layer != layer) continue;
+                var place = at + new Vector2(c.X, -c.Y).Rotated(turn) * scale;
+                var half = new Vector2(c.Wide, c.High) * scale / 2f;
+                float own = turn - Mathf.DegToRad(c.Turn);
+                if (layer != 1) // (the sheet lies in its frame)
+                {
+                    on.DrawSetTransform(place + new Vector2(0.0028f, 0.0036f) * scale * (layer == 0 ? 3f : 1f), own);
+                    on.DrawRect(new Rect2(-half, half * 2f), new Color(0f, 0f, 0f, 0.28f * (1f - dim)));
+                }
+                on.DrawSetTransform(place, own);
+                on.DrawRect(new Rect2(-half, half * 2f), c.Colour.Lerp(Night_, dim));
+                var edge = c.Colour.Lerp(Colors.White, 0.28f).Lerp(Night_, dim);
+                on.DrawPolyline([-half, new(half.X, -half.Y), half, new(-half.X, half.Y), -half], edge, thin, true);
+            }
+        on.DrawSetTransform(Vector2.Zero);
+    }
+
+    /// <summary>What it is all drawn on.</summary>
+    private sealed partial class Page : Control
+    {
+        public System.Action<Page> Draws = _ => { };
+        public override void _Draw() => Draws(this);
+    }
+}

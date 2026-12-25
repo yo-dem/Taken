@@ -107,7 +107,7 @@ public partial class CatController
     {
         if (Cat.Gesturing) Cat.Interrupt(0.2f);
         // It has gone over: it looks after it a moment.
-        if (_plant is { Stands: false } gone) (_noticed, _noticing) = (gone.GlobalPosition, 0f);
+        if (_plant is { Stands: false } gone) (_noticed, _noticing, _noticePitch) = (gone.GlobalPosition, 0f, -8f);
         (_batting, _plant) = (false, null);
         return false;
     }

@@ -100,7 +100,7 @@ public partial class Alley : Node3D
         var hint = new Label
         {
             Text = "WASD, tasto destro / levetta: corre    Shift: trotta, e si ferma sui bordi    Spazio (A): salta su un mezzo blocco, o mentre corre    C (B): si siede    E (X): zampata\n"
-                + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano",
+                + "Clic: prendi il mouse per girare la visuale    Esc: lascia il mouse    Rotella: vicino / lontano    TAB o I (Y): i disegni trovati",
             Position = new Vector2(16f, 12f),
             Modulate = new Color(0.75f, 0.75f, 0.75f),
             Visible = !Shot.Args.ContainsKey("drive"),
@@ -108,10 +108,11 @@ public partial class Alley : Node3D
         hint.AddThemeFontSizeOverride("font_size", 14);
         hud.AddChild(hint);
         AddChild(hud);
+        AddChild(new Memory { Player = _player, View = _view, Hung = _drawings });
 
         if (Shot.Args.ContainsKey("coplanar")) CallDeferred(MethodName.PrintCoplanar);
         // For checking: shot= saves a frame; drive=run runs up the lane to the street.
-        if (Shot.Args.ContainsKey("shot")) AddChild(new Shot { Name = "Shot" });
+        if (Shot.Args.ContainsKey("shot")) AddChild(new Shot { Name = "Shot", ProcessMode = ProcessModeEnum.Always });
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
         if (drive == "paw") PawPlant();
