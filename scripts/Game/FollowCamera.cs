@@ -29,26 +29,6 @@ public partial class FollowCamera : Node3D
     /// <summary>How far over to that view it is, 0 to 1.</summary>
     public float AsideShare => Mathf.SmoothStep(0f, 1f, _aside);
 
-    /// <summary>
-    /// The cat is in a refuge, whose mouth faces this way: the view goes round to look in by it, and can be turned
-    /// only as far as it still sees in.
-    /// </summary>
-    public Vector3? Mouth;
-
-    private const float MouthTurn = 28f, MouthDown = -18f, MouthUp = 2f, MouthNear = 0.6f; // degrees either way; and no nearer than this
-    private float _atMouth; // 0 to 1: how much the distance is the refuge's
-
-    /// <summary>Turns the view, softly, back to where it sees into the refuge.</summary>
-    private void LookIn(float dt)
-    {
-        _atMouth = Mathf.MoveToward(_atMouth, Mouth is null ? 0f : 1f, dt / 0.6f);
-        if (Mouth is not { } mouth) return;
-        float back = 1f - Mathf.Exp(-dt * 5f), most = Mathf.DegToRad(MouthTurn);
-        float off = Mathf.AngleDifference(Mathf.Atan2(mouth.X, mouth.Z), Yaw);
-        Yaw -= (off - Mathf.Clamp(off, -most, most)) * back;
-        Pitch -= (Pitch - Mathf.Clamp(Pitch, Mathf.DegToRad(MouthDown), Mathf.DegToRad(MouthUp))) * back;
-    }
-
     private float _aside;
     private Transform3D _asideAt;
     private Vector3 _ownLook, _ownOff; // the view gliding over from, or back to: where it looks, and its place from the pivot, unturned
@@ -171,11 +151,10 @@ public partial class FollowCamera : Node3D
         if (Aside is not null) look = Vector2.Zero;
         Yaw -= look.X * 2.5f * dt;
         Pitch -= look.Y * 1.8f * dt;
-        LookIn(dt);
         if (_intro >= 0f && (_intro += dt) >= IntroSeconds) _intro = -1f;
         if (Target is not null) GlobalPosition = GlobalPosition.Lerp(Aim(), 1f - Mathf.Exp(-dt * 10f));
         Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
-        if (_intro < 0f && IsInsideTree()) Rise(dt, Mathf.Min(Pitch, 0f), Yaw, Out * Closer());
+        if (_intro < 0f && IsInsideTree()) Rise(dt, Mathf.Min(Pitch, 0f), Yaw, Distance * Closer());
         Place();
         // Aside: over from behind the cat, or back, in an even glide; the arm goes on meanwhile where it would be.
         if (Aside is { } at) _asideAt = _aside <= 0f ? at : _asideAt.InterpolateWith(at, 1f - Mathf.Exp(-dt * 9f));
@@ -233,13 +212,10 @@ public partial class FollowCamera : Node3D
         return (Distance + (IntroDistance - Distance) * k, Mathf.DegToRad(IntroRise) * k, Mathf.DegToRad(IntroTurn) * k);
     }
 
-    // How far out it is meant to be: in a refuge not so near that it would be in there too.
-    private float Out => Mathf.Lerp(Distance, Mathf.Max(Distance, MouthNear), Mathf.SmoothStep(0f, 1f, _atMouth));
-
     private void Place()
     {
         Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
-        var (distance, rise, turn) = _intro >= 0f ? Glide() : (Out, 0f, 0f);
+        var (distance, rise, turn) = _intro >= 0f ? Glide() : (Distance, 0f, 0f);
         distance *= Closer();
         Rotation = new Vector3(Mathf.Max(Mathf.Min(Pitch, 0f) - rise - _rise, Mathf.DegToRad(-80f)), Yaw + turn, 0f);
         _camera.Rotation = new Vector3(Mathf.Max(Pitch, 0f), 0f, 0f); // the view tilted up, from where the camera is

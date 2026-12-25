@@ -56,4 +56,4 @@ metà barra. Nel gioco non compare mai nessuna scritta.
 ## I rifugi
 
 La scatola aperta sul marciapiede è il primo rifugio; ce ne saranno altri. Un rifugio non diventa mai trasparente, così
-si sente che è un posto sicuro. Quando il gatto è dentro, la visuale gira da sola davanti all'apertura.
+si sente che è un posto sicuro. La visuale resta libera: lì dentro, e solo lì, va bene se a volte il gatto non si vede.

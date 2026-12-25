@@ -54,7 +54,7 @@ public partial class Alley
         const float Deep = 0.46f, High = 0.44f, Wide = 0.5f, T = 0.012f, Flap = 0.17f;
         var card = Plain(new Color(0.66f, 0.5f, 0.36f));
         var inner = Plain(new Color(0.56f, 0.42f, 0.31f));
-        var refuge = new Refuge(new Aabb(min, new Vector3(Deep, High, Wide)), Vector3.Right);
+        var refuge = new Refuge(new Aabb(min, new Vector3(Deep, High, Wide)));
         _refuges.Add(refuge);
         int first = GetChildCount();
         Box(min, new Vector3(Deep, T, Wide), inner);
@@ -85,12 +85,11 @@ public partial class Alley
 
     /// <summary>
     /// A refuge: something the cat goes into and is safe in. It never turns transparent, so that it feels closed and
-    /// safe: with the cat inside, the camera goes round to its mouth and looks in from there. Its room, and the way
-    /// its mouth faces.
+    /// safe, even if the cat is out of sight in there meanwhile. The view stays the player's: it is not turned.
     /// </summary>
-    private sealed record Refuge(Aabb Room, Vector3 Mouth)
+    private sealed record Refuge(Aabb Room)
     {
-        public readonly List<StaticBody3D> Bodies = []; // its sides: they do not push the camera about meanwhile
+        public readonly List<StaticBody3D> Bodies = []; // its sides: they do not push the camera in on the cat meanwhile
     }
 
     private readonly List<Refuge> _refuges = [];
@@ -136,7 +135,7 @@ public partial class Alley
         look.NextPass = now > 0f ? veil : null;
     }
 
-    /// <summary>Which refuge the cat is in, if any: the camera is told.</summary>
+    /// <summary>Which refuge the cat is in, if any: the camera takes no notice of its sides then, and stays where it is.</summary>
     private void Shelter()
     {
         if (Shot.Args.ContainsKey("camlog")) GD.Print($"REFUGECAM {_refuge is not null} yaw={Mathf.RadToDeg(_view.Yaw):0} pitch={Mathf.RadToDeg(_view.Pitch):0} cat={_player.GlobalPosition:0.00}");
@@ -146,8 +145,6 @@ public partial class Alley
         foreach (var body in _refuge?.Bodies ?? []) _view.Ignore(body, false);
         foreach (var body in now?.Bodies ?? []) _view.Ignore(body);
         _refuge = now;
-        _view.Mouth = now?.Mouth;
-        if (now is not null) _player.KeepWay();
         if (Shot.Args.ContainsKey("jumplog")) GD.Print(now is null ? "REFUGE out" : "REFUGE in");
     }
 
