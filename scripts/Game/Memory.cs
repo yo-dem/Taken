@@ -43,6 +43,7 @@ public partial class Memory : CanvasLayer
         _page.Draws = Draw;
         _page.MouseFilter = Control.MouseFilterEnum.Ignore;
         ReadyLook();
+        Player.Drawings = Waiting;
         AddChild(_whole);
         _whole.AddChild(_page);
         // For checking: gallery=<n> has the first n in it already, and opens it.
@@ -50,6 +51,13 @@ public partial class Memory : CanvasLayer
         for (int i = 0; i < (int)Shot.Number("gallery", 0f); i++) Remember(Drawing.All[i % Drawing.All.Count]);
         Open(true);
         _at = (int)Shot.Number("page", _at);
+    }
+
+    /// <summary>Those not taken yet, for the cat to turn its head to.</summary>
+    private IEnumerable<(Vector3 At, Vector3 Front)> Waiting()
+    {
+        foreach (var (drawing, on) in Hung)
+            if (!Seen.Contains(drawing)) yield return (on.GlobalPosition, on.GlobalBasis.Z);
     }
 
     /// <summary>Leaving the scene, the game never stays stopped.</summary>

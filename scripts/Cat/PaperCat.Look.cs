@@ -15,12 +15,15 @@ public partial class PaperCat
     /// <summary>How far up (positive) or down to look, in degrees.</summary>
     public float LookPitch;
 
+    /// <summary>It looks that way sitting too (else only on its legs).</summary>
+    public bool LooksSitting;
+
     private float _lookYaw, _lookPitch, _neckYaw; // degrees, smoothed, against the body
 
     private void Look(Quaternion[] extra, float dt)
     {
         float want = 0f, wantPitch = 0f;
-        if (LookYaw is { } yaw && _pose == CatPose.Standing)
+        if (LookYaw is { } yaw && (_pose == CatPose.Standing || (LooksSitting && _pose == CatPose.Sitting)))
         {
             float rel = Mathf.RadToDeg(Mathf.AngleDifference(GlobalRotation.Y, yaw));
             float most = Mathf.Lerp(75f, 35f, _gait.Going); // on the move it keeps to the way ahead

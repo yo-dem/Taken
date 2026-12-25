@@ -42,6 +42,9 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
     private bool RoomToStretch => Room?.Invoke(0.03f, 0.11f, 0.10f) ?? true;
     private bool RoomToCurl => Room?.Invoke(0.06f, 0.07f, 0.08f) ?? true;
 
+    /// <summary>Curled up, until woken.</summary>
+    public bool Asleep => _asleep;
+
     /// <summary>Prints each beat as it starts, for checking.</summary>
     public bool Log;
 

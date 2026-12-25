@@ -136,6 +136,7 @@ public partial class CatController
     private void Notice(float dt, bool still)
     {
         _noticing += dt;
+        if (Drawn(dt)) return;
         var eyes = GlobalPosition + Vector3.Up * 0.1f;
         if (_noticed is { } last && (eyes.DistanceTo(last) > NoticeFrom + 0.5f || (still && _noticing > NoticeAgain))) _noticed = null;
         if (_noticed is null)
@@ -170,6 +171,53 @@ public partial class CatController
         var way = Level(_noticed!.Value - eyes);
         Cat.LookYaw = Mathf.Atan2(way.X, way.Z);
         Cat.LookPitch = _noticePitch;
+    }
+
+    /// <summary>The drawings not taken yet, where they hang and which way they face: they call it, again and again, until it goes to them.</summary>
+    public System.Func<System.Collections.Generic.IEnumerable<(Vector3 At, Vector3 Front)>>? Drawings;
+
+    private const float DrawnFrom = 3.2f, DrawnFor = 1.6f, DrawnRest = 0.8f; // from how far (metres), how long it looks, and how long between (seconds)
+    private float _drawn;      // since it began to look at this one
+    private Vector3? _drawnTo;
+
+    /// <summary>Its head turns to a drawing, ears up, a moment; then as before, and to it again; with two, to one and the other.</summary>
+    private bool Drawn(float dt)
+    {
+        if (Cat.Gesturing || Idle.Asleep)
+        {
+            // Washing, asleep: let be, and to it at once when that is done.
+            (_drawn, _drawnTo, Cat.LooksSitting) = (0f, null, false);
+            return Idle.Asleep;
+        }
+        _drawn += dt;
+        if (_drawnTo is null || _drawn > DrawnFor + DrawnRest || (_drawn < DrawnFor && !Sees(_drawnTo.Value)))
+        {
+            // The nearest first; after it the other, if it sees that too.
+            Vector3? next = null;
+            float best = float.MaxValue;
+            foreach (var (at, front) in Drawings?.Invoke() ?? [])
+            {
+                float far = Level(at - GlobalPosition).Length() + (at == _drawnTo && !Beholding ? 10f : 0f);
+                if (far >= best || (GlobalPosition - at).Dot(front) < 0.05f || !Sees(at)) continue;
+                (best, next) = (far, at);
+            }
+            if (next is not null && Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"DRAWN {_time:0.00}s to {next:0.00} from {GlobalPosition:0.00}");
+            (_drawnTo, _drawn) = (next, 0f);
+        }
+        bool now = _drawnTo is not null && (_drawn < DrawnFor || Beholding);
+        Cat.LooksSitting = now;
+        if (!now) return false;
+        var to = _drawnTo!.Value - GlobalPosition - Vector3.Up * 0.12f;
+        (Cat.LookYaw, Cat.LookPitch, Cat.Alert) = (Mathf.Atan2(to.X, to.Z), Mathf.RadToDeg(Mathf.Atan2(to.Y, Level(to).Length())), true);
+        return true;
+
+        // Near enough, not right behind it, and no wall between (asked as high up as it hangs, over what stands on the floor).
+        bool Sees(Vector3 at)
+        {
+            var way = Level(at - GlobalPosition);
+            return way.Length() < DrawnFrom && Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(way.X, way.Z))) < 2.1f
+                && Ray(GlobalPosition with { Y = at.Y }, at - way.Normalized() * 0.05f).Count == 0;
+        }
     }
 
     private const int CrawlRung = -2;

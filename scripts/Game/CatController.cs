@@ -170,7 +170,7 @@ public partial class CatController : CharacterBody3D
         }
         else if (_runUp < 0f) _runUp = Mathf.Min(0f, _runUp + dt);
         if (_sitWanted) { } // about to sit: the idle waits
-        else if (still && !leap) Idle.Step(dt);
+        else if (still && !leap) Idle.Step(_drawnTo is null ? dt : dt * 0.4f); // with a drawing to look at, the rest comes seldom
         else Idle.Wake();
 
         // Another top across a gap: with Space, over to it, turning round first if need be.
