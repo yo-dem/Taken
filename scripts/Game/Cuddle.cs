@@ -84,7 +84,7 @@ public sealed class Cuddle
 {
     private const float Aside = 0.035f, Front = 0.235f; // face to face, before the bump: how far aside of each other, and ahead (their middles)
     private const float Apart = 0.088f, Flank = 0.07f;  // sliding by, cheek to cheek, and then along its flank
-    private const float Beside = 0.103f, Behind = 0.105f; // side by side, sitting; how far behind its middle the kitten goes round it
+    private const float Beside = 0.108f, Behind = 0.105f; // side by side, sitting; how far behind its middle the kitten goes round it
 
     private enum Part { Blink, Come, Bump, Along, Beside }
 

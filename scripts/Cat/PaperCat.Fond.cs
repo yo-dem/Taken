@@ -17,7 +17,7 @@ public partial class PaperCat
     /// <summary>A quick nod just now, up below 0 (degrees): a lick, or being licked.</summary>
     public float FondNod;
 
-    /// <summary>Its head tipped over to the other, to be licked (0 to 1); its tongue out (0 to 1).</summary>
+    /// <summary>Its head tipped over to the other and its ears let down to the sides, to be licked (0 to 1); its tongue out (0 to 1).</summary>
     public float FondOffer, FondTongue;
 
     /// <summary>How shut its eyes are.</summary>
@@ -65,10 +65,13 @@ public partial class PaperCat
         float s = _fond * _fondSide, l = s * FondLean, bow = _fond * _fondBow, up = _fond * _fondUp, turn = s * _fondTurn, nod = _fond * FondNod;
         Add(extra, "spine", Euler(4f * bow, 4f * l + 9f * turn, -8f * l));
         Add(extra, "neck", Euler(4f * Mathf.Abs(s) + 13f * bow * (1f - 1.6f * _fondTurn) - 5f * up + 0.3f * nod, 9f * l + 24f * turn, -11f * l));
-        Add(extra, "head", Euler(3f * Mathf.Abs(s) + 17f * bow - 11f * up + 0.7f * nod, (5f + 7f * _fondUp) * s + 50f * turn, -(11f + 8f * _fondUp + 9f * _fondOffer) * s * (1f - 0.8f * _fondTurn)));
+        Add(extra, "head", Euler(3f * Mathf.Abs(s) + 17f * bow - 11f * up + 0.7f * nod, (5f + 7f * _fondUp) * s + 50f * turn, -(11f + 8f * _fondUp + 17f * _fondOffer) * s * (1f - 0.8f * _fondTurn)));
         Tongue(FondTongue * _fond);
         for (int k = 1; k < 4; k++) Add(extra, "tail." + k, Euler(0f, 0f, -(_pose == CatPose.Standing ? 9f : 0f) * k * 0.6f * s));
-        foreach (var (ear, side) in new[] { ("ear.L", 1f), ("ear.R", -1f) }) Add(extra, ear, Euler(-9f * _fond - 30f * Mathf.Max(0f, side * s), 7f * side * _fond, 0f)); // (the one between the two heads laid back)
+        // The ears back, the one between the two heads more; being licked, both let down, the outer to its side, as in creeping, the inner back, out of the other's face, giving a little at each lick.
+        float down = _fond * _fondOffer;
+        foreach (var (ear, side) in new[] { ("ear.L", 1f), ("ear.R", -1f) })
+            Add(extra, ear, Euler((-9f * _fond - 30f * Mathf.Max(0f, side * s)) - 22f * down * Mathf.Max(0f, side * s) + 0.8f * nod * Mathf.Max(0f, side * s), 7f * side * _fond, -side * down * (side * s > 0f ? 14f : 38f)));
     }
 
     private Vector3[]? _headPoints; // the head's corners, without the ears, against its bone
@@ -103,6 +106,9 @@ public partial class PaperCat
         }
         return _headPoints = [.. found];
     }
+
+    /// <summary>How far the ears sink into the crown as they come down (cm), or their inner corners would lift off it.</summary>
+    private float FondEars => 1.1f * _fond * _fondOffer;
 
     private float FondShut => Mathf.SmoothStep(0.15f, 0.8f, _fond) * 0.92f * _fondEyes;
 }
