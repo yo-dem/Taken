@@ -10,7 +10,7 @@ carrello, il vaso). Niente luci: andando avanti, anche di sbieco o un po' di lat
 Attorno allo sbarramento ci sono pochi scatoloni caduti dal mucchio: sei prima, dopo la scatola in cui si entra, e due
 oltre. Su quelli singoli si sale con Spazio, le pile sono troppo alte e si aggirano. L'ultima pila sta davanti al
 passaggio e lo nasconde finché non le si gira attorno. Gli scatoloni tra la telecamera e il gatto
-diventano trasparenti: resta un leggero velo azzurrino, così si capisce che l'ostacolo c'è.
+diventano trasparenti: restano gli spigoli, del colore del cartone, così si capisce che l'ostacolo c'è.
 
 Basta andare avanti lì vicino, anche non proprio di fronte: il gatto va da solo all'imbocco, si accuccia e striscia. Dentro la visuale passa di
 lato e gli scatoloni si vedono in sezione, solo quello che sta davanti al gatto è tolto. Avanti (o il tasto già
