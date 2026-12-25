@@ -7,8 +7,9 @@ sinistra. Lì cominciano le scatole per terra. Poi una baracca di mattoni, costr
 metro, e due scatole affiancate lo chiudono da muro a muro: si passa solo saltandoci sopra con Spazio e scendendo dall'altra
 parte. Più avanti ci sono la scatola rifugio, gli altri scatoloni, lo sbarramento con il cunicolo e la saracinesca.
 
-Qui un altro gattino, bianco a chiazze scure, lo vede passare e gli va dietro; all'angolo si mette in disparte e si lava. Nella scatola
-del vicolo dopo ce n'è uno grigio, spaventato: accucciato, segue il gatto con gli occhi e si ritrae se si avvicina.
+Qui un altro gattino, bianco a chiazze scure, lo vede passare e gli va dietro e gli gira attorno; all'angolo fa un altro giro, poi si mette
+in disparte e si lava. Davanti alla scatola del vicolo dopo ce n'è uno grigio, pauroso: se il gatto si avvicina si rifugia dentro,
+da un lato; se si allontana esce. Restando un po' fermi vicino a lui si abitua, esce e rimane fuori a leccarsi.
 
 ## 0. Lo sbarramento (a metà vicolo)
 

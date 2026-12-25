@@ -4,55 +4,112 @@ using Taken.Cat;
 namespace Taken.Game;
 
 /// <summary>
-/// A frightened cat in a refuge: flat on its belly, its ears down, it follows the kitten with its eyes as it goes by.
-/// Come close, and it draws back into the corner and shivers; left alone it creeps out again to look.
+/// A frightened cat by its refuge. It sits before it; the kitten coming near, it creeps backwards into it, to one side,
+/// its eyes on the kitten, and lies there shivering; the kitten gone, it comes out again. With the kitten staying quietly by it
+/// for a while it gets used to it: it comes out, and from then on stays out and washes.
+/// It goes along one line, from <see cref="Outside"/> to <see cref="Inside"/>, facing out.
 /// </summary>
 public partial class ShyCat : StaticBody3D
 {
     public required CatController Watched;
     public required PaperCat Cat;
-    public float Back = 0.09f; // how far back it can draw (metres)
+    public required Vector3 Outside, Inside;
 
-    private const float Sees = 3.2f, Fears = 0.85f, Calm = 1.25f;
-    private Vector3 _home;
-    private float _drawn; // how far back it is now
-    private int _going;   // -1 back, 1 out again, 0 lying there
-    private bool _afraid;
+    private const float Sees = 4f, Fears = 1.8f, Calm = 2.4f;
+    private const float Stays = 1.9f, Quiet = 0.3f, Trusts = 10f; // metres, metres a second, seconds: how near and how still the kitten, for how long
+    private static readonly Gait Flees = Gait.CrawlBack with { Rate = -3.4f }, Strolls = Gait.Walk with { Rate = 2.4f };
+
+    private enum Doing { Sits, Cowers, In, Out }
+
+    private Doing _doing = Doing.Sits;
+    private CatIdle _idle = null!;
+    private float _in, _long;     // how far in it is, of how far it can be (metres)
+    private float _trust, _clear; // seconds spent together; seconds its way has been free
     private float _time, _shiver;
+    private bool _afraid;
+
+    private bool Tame => _trust >= Trusts;
 
     public override void _Ready()
     {
-        _home = Position;
         SetMeta(CatController.NoClimb, true);
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.045f, Height = 0.17f }, Position = new Vector3(0f, 0.046f, 0.01f), RotationDegrees = new Vector3(90f, 0f, 0f) });
+        var way = Outside - Inside;
+        _long = way.Length();
+        Position = Outside;
+        Rotation = new Vector3(0f, Mathf.Atan2(way.X, way.Z), 0f);
         AddChild(Cat);
-        Cat.Transition(CatPose.Standing, Gait.Cower);
+        Cat.LooksSitting = true;
+        Cat.Transition(CatPose.Sitting);
+        _idle = new CatIdle(Cat) { Washes = true, Log = Taken.Tools.Shot.Args.ContainsKey("idlelog") };
+        Cat.Grounded = () => true;
+        Cat.Ground = at =>
+        {
+            using var query = PhysicsRayQueryParameters3D.Create(at with { Y = GlobalPosition.Y + 0.08f }, at with { Y = GlobalPosition.Y - 0.08f }, uint.MaxValue ^ CatController.SlopeLayer);
+            query.Exclude = [GetRid(), Watched.GetRid()];
+            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            return hit.Count > 0 ? ((Vector3)hit["position"]).Y : null;
+        };
     }
 
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
         _time += dt;
-        var eyes = GlobalPosition + Vector3.Up * 0.07f;
-        var to = Watched.GlobalPosition + Vector3.Up * 0.08f - eyes;
+        var to = Watched.GlobalPosition - GlobalPosition;
         float far = to.Length();
-        bool was = _afraid;
-        _afraid = far < (_afraid ? Calm : Fears);
-        if (was != _afraid && Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"SHY afraid={_afraid} far={far:0.00}");
-        if (far < Sees) (Cat.LookYaw, Cat.LookPitch) = (Mathf.Atan2(to.X, to.Z), Mathf.RadToDeg(Mathf.Atan2(to.Y, new Vector2(to.X, to.Z).Length())));
-        else (Cat.LookYaw, Cat.LookPitch) = (GlobalRotation.Y, 0f);
-
-        // Back by the crawl's own steps, and out again: the body goes as fast as its paws carry it.
-        int going = _afraid && _drawn < Back - 0.012f ? -1 : !_afraid && _drawn > 0.012f ? 1 : 0;
-        if (going != _going)
+        if (!Tame && _in > 0.6f * _long && far < Stays && Watched.Cat.Speed < Quiet)
         {
-            Cat.SlowTo(going < 0 ? Gait.CrawlBack : going > 0 ? Gait.Crawl : Gait.Cower, 0.25f);
-            _going = going;
+            _trust += dt;
+            if (Tame) Say("used to it");
         }
-        _drawn = Mathf.Clamp(_drawn - Cat.Speed * dt, 0f, Back);
-        // Shivering, hardly to be seen, while it is near.
-        _shiver = Mathf.MoveToward(_shiver, _afraid ? 1f : 0f, dt * 2f);
-        Position = _home - Basis.Z * _drawn;
+        _afraid = !Tame && far < (_afraid ? Calm : Fears);
+
+        // Which way it wants to go, and whether the kitten is in it.
+        int want = _afraid && _in < _long - 0.005f ? 1 : !_afraid && _in > 0.005f ? -1 : 0;
+        var ahead = GlobalPosition - GlobalBasis.Z * (0.16f * want);
+        bool held = want != 0 && new Vector2(Watched.GlobalPosition.X - ahead.X, Watched.GlobalPosition.Z - ahead.Z).Length() < 0.21f;
+        _clear = held ? 0f : _clear + dt;
+        if (want != 0 && _clear < (_doing is Doing.In or Doing.Out ? 0.001f : want < 0 ? 0.8f : 0.05f)) want = 0;
+
+        Do(want > 0 ? Doing.In : want < 0 ? Doing.Out : _afraid || (!Tame && _in > 0.005f) ? Doing.Cowers : Doing.Sits);
+        if (_doing == Doing.Sits && Tame) _idle.Step(dt);
+
+        // It goes as fast as its paws carry it; Speed is below nought going back.
+        if (_doing is Doing.In or Doing.Out)
+        {
+            _in = Mathf.Clamp(_in - Cat.Speed * dt, 0f, _long);
+        }
+        // Up onto the refuge's floor and down off it, the paws finding the edge by themselves.
+        var at = Outside.Lerp(Inside, _in / _long);
+        Position = at with { Y = Mathf.Lerp(Outside.Y, Inside.Y, Mathf.SmoothStep(0.35f, 0.65f, _in / _long)) };
+
+        // Its eyes on the kitten; used to it, only now and then.
+        bool looks = far < Sees && (!Tame || _time % 9f < 2.5f);
+        (Cat.LookYaw, Cat.LookPitch) = looks ? (Mathf.Atan2(to.X, to.Z), Mathf.RadToDeg(Mathf.Atan2(to.Y, new Vector2(to.X, to.Z).Length()))) : (GlobalRotation.Y, 0f);
+        // Shivering, hardly to be seen, less and less as it gets used to it.
+        _shiver = Mathf.MoveToward(_shiver, _doing == Doing.Cowers && _afraid ? 1f - _trust / Trusts : 0f, dt * 2f);
         Cat.Position = new Vector3(0.0005f * _shiver * Mathf.Sin(_time * 71f), 0f, 0f);
+    }
+
+    private void Do(Doing what)
+    {
+        if (what == _doing) return;
+        if (_doing == Doing.Sits) _idle.Wake();
+        _doing = what;
+        Say(what.ToString());
+        if (what == Doing.Sits)
+        {
+            Cat.Transition(CatPose.Sitting, null, 0.8f);
+            return;
+        }
+        var gait = what switch { Doing.In => Flees, Doing.Out => Tame ? Strolls : Gait.Crawl, _ => Gait.Cower };
+        if (Cat.CurrentPose == CatPose.Standing) Cat.SlowTo(gait, 0.25f);
+        else Cat.Transition(CatPose.Standing, gait, 0.35f);
+    }
+
+    private void Say(string what)
+    {
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"SHY {_time:0.0}s {what} in={_in:0.00} trust={_trust:0.0} far={Watched.GlobalPosition.DistanceTo(GlobalPosition):0.00}");
     }
 }

@@ -128,6 +128,7 @@ public partial class Alley : Node3D
         if (drive == "bed") GoSleep();
         if (drive == "chair") AboutChair();
         if (drive == "low") GoAboutLow();
+        if (drive is "shy" or "friend") MeetCats(drive == "shy");
         if (drive == "fall")
         {
             // Down off the tall crate by the shutter, a metre: it must be hurt.
