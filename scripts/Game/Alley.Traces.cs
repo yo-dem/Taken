@@ -120,12 +120,11 @@ public partial class Alley
         };
         look.Shader = _vanishingPaper;
         mesh.MaterialOverride = look;
-        // Tape and labels go for good; of the card itself the edges stay, and a faint blue.
+        // Tape and labels go for good; of the card itself a faint blue stays.
         var size = mesh.Mesh.GetAabb().Size;
         if (size.X + size.Y + size.Z - size[(int)size.MinAxisIndex()] - size[(int)size.MaxAxisIndex()] > 0.1f)
         {
             var veil = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/paper/veil.gdshader") };
-            veil.SetShaderParameter("extent", size / 2f);
             _veils[look] = veil;
         }
         return look;

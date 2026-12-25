@@ -71,7 +71,7 @@ public partial class Alley
     private bool _seesPast;
 
     /// <summary>
-    /// The cartons that come between the camera and the cat vanish but for their edges, and the camera takes no notice of them: among them
+    /// The cartons that come between the camera and the cat vanish but for a faint blue, and the camera takes no notice of them: among them
     /// it would else have to look straight down, and one would not see where to go.
     /// </summary>
     private void SeePast(float dt)
