@@ -71,7 +71,8 @@ public partial class PaperCat
             for (int i = 0; i < 4; i++) (_footY[i], _footTo[i], _footDown[i]) = (own, own, false);
             (_bodyFront, _bodyHind, _bodyRoll, _bodyGive, _bodyClear) = (own, own, 0f, 0f, 0f);
         }
-        _footing = Mathf.MoveToward(_footing, on ? 1f : 0f, dt / 0.15f);
+        if (OffItsFeet) _footing = 0f;
+        else _footing = Mathf.MoveToward(_footing, on ? 1f : 0f, dt / 0.15f);
         if (_footing <= 0f) return;
 
         var to = _skeleton.GlobalTransform;

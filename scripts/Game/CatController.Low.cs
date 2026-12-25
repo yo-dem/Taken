@@ -20,6 +20,7 @@ public partial class CatController
     /// </summary>
     public void Low()
     {
+        if (_scuffle is not null) return;
         if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null || _backing || _bed is not null || _batting) return;
         EndFond();
         Idle.Wake(); // a gesture under way stops

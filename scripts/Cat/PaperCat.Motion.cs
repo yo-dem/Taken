@@ -181,6 +181,7 @@ public partial class PaperCat
         // Only on the way from one pose to another; a pose that has been reached is left exactly as it is.
         if (_blend < 1f) HoldPaws(Turning ? 1f : Mathf.SmoothStep(0f, 1f, _blend)); // (turning round, its steps start from where the paws are)
         StepGesture(dt);
+        if (Romp is { } romp) PoseGesture(Romping, romp, 0f, reared: true);
 
         // The breath and the glances move the chest and the head, never the legs: the front legs hang
         // from the chest, so they are put back exactly where they were.

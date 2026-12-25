@@ -94,6 +94,7 @@ public partial class CatController : CharacterBody3D
             if (_leaving is { } left && left.Left(dt)) _leaving = null;
         }
         if (_isHeld) return;
+        if (_romped is { } prey && prey.Left(dt)) _romped = null;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
         if (Driver is null && Input.IsActionJustPressed(Controls.Low)) Low();
         if (Driver is null)
@@ -101,6 +102,7 @@ public partial class CatController : CharacterBody3D
             PawHeld = Input.IsActionPressed(Controls.Paw);
             if (Input.IsActionJustPressed(Controls.Paw)) Paw();
         }
+        if (_scuffle is not null && Scuffling(dt, way, leap)) return;
         StayLow(dt, way, ref rung, ref leap);
 
         // A jump carries the cat by itself, from start to landing: the controls wait. So does an about-turn.

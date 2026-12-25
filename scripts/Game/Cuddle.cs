@@ -28,15 +28,21 @@ public sealed class Walker(Node3D body, PaperCat cat)
     private float _spin;
     private bool _near;
 
+    /// <summary>It runs, while it is far from where it goes.</summary>
+    public bool Runs;
+
+    /// <summary>Its legs are going already, at that.</summary>
+    public void Going(int rung) => _rung = rung;
+
     /// <summary>It stands still.</summary>
     public bool Stands => _rung == 0 && cat.Speed < 0.02f && cat.CurrentPose == CatPose.Standing;
 
-    /// <summary>Its legs: 0 still, 1 strolling, 2 trotting.</summary>
+    /// <summary>Its legs: 0 still, 1 strolling, 2 trotting, 3 running.</summary>
     public void Legs(int rung)
     {
         if (rung == _rung) return;
         if (rung == 0 && cat.CurrentPose == CatPose.Standing) cat.SlowTo(Gait.Still, 0.2f);
-        else cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Strolls, _ => Gait.Trot }, rung == 0 ? 0.6f : 0.3f);
+        else cat.Transition(CatPose.Standing, rung switch { 0 => Gait.Still, 1 => Strolls, 2 => Gait.Trot, _ => Gait.Run }, rung == 0 ? 0.6f : 0.3f);
         _rung = rung;
     }
 
@@ -50,7 +56,7 @@ public sealed class Walker(Node3D body, PaperCat cat)
         var facing = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
         var on = to - facing * Mathf.Min(0.5f * far, 0.12f);
         float turn = Mathf.AngleDifference(body.GlobalRotation.Y, _near ? yaw : Mathf.Atan2(on.X, on.Z));
-        Legs(_near ? (Mathf.Abs(turn) > (_rung == 0 ? 0.12f : 0.05f) ? 1 : 0) : far > (_rung == 2 ? 0.22f : 0.3f) && Mathf.Abs(turn) < 0.6f ? 2 : 1);
+        Legs(Runs && far > 0.3f && Mathf.Abs(turn) < 0.8f ? 3 : _near ? (Mathf.Abs(turn) > (_rung == 0 ? 0.12f : 0.05f) ? 1 : 0) : far > (_rung == 2 ? 0.22f : 0.3f) && Mathf.Abs(turn) < 0.6f ? 2 : 1);
         float spin = speed > 0.005f ? Mathf.Clamp(turn * 5f, -2.6f, 2.6f) : 0f;
         _spin += (spin - _spin) * (1f - Mathf.Exp(-dt * 10f));
         body.GlobalRotation = new Vector3(0f, body.GlobalRotation.Y + _spin * dt, 0f);

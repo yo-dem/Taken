@@ -55,7 +55,7 @@ public partial class PaperCat
             _gesture = null;
             return;
         }
-        PoseGesture(g, _gestureTime);
+        PoseGesture(g, g.At(_gestureTime), _gestureTime);
     }
 
     /// <summary>
@@ -94,9 +94,8 @@ public partial class PaperCat
         if (!Gesturing) Play(Gesture.Lick);
     }
 
-    private void PoseGesture(Gesture g, float t)
+    private void PoseGesture(Gesture g, GestureKey k, float t, bool reared = false)
     {
-        var k = g.At(t);
         var home = new (Vector3 At, Quaternion Turn)[4];
         ReadPaws(home);
 
@@ -126,12 +125,13 @@ public partial class PaperCat
         float rub = g.PawRub * rubbing * Mathf.Sin(t * Mathf.Tau * g.LickRate - Mathf.DegToRad(g.PawShift));
         var atMouth = head * ((mouth - HeadRest + g.MouthHold + k.Rub + new Vector3(0f, rub, 0f)) * PaperMesh.Cm);
 
+        Quaternion? tilt = reared ? _skeleton.GetBoneGlobalPose(hips).Basis.GetRotationQuaternion() : null;
         for (int i = 0; i < 4; i++)
         {
             var target = home[i].At + k.Paw[i] * PaperMesh.Cm;
             target = target.Lerp(atMouth + k.Paw[i] * PaperMesh.Cm, k.Mouth[i]);
             var turn = Quaternion.FromEuler(k.Turn[i] * (Mathf.Pi / 180f)) * home[i].Turn;
-            PlacePaw(i, target, turn.Normalized(), g.Steady);
+            PlacePaw(i, target, turn.Normalized(), g.Steady, tilt);
         }
         _gestureShut = k.Shut;
     }

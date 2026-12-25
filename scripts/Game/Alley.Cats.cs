@@ -260,7 +260,7 @@ public partial class Alley
         _player.Driver = t =>
         {
             if (!set) { set = true; Place(Shot.Number("from", 0f)); }
-            if (t - began > 1f && !pressed) { pressed = true; _player.Paw(); if (!_player.Cuddling) GD.Print($"NOFOND {t:0.0}s n={n} at={_player.GlobalPosition:0.00}"); }
+            if (t - began > 1f && !pressed) { pressed = true; _player.Paw(); if (!_player.Cuddling && !_player.Romping) GD.Print($"NOFOND {t:0.0}s n={n} at={_player.GlobalPosition:0.00}"); }
             if (t > said && Shot.Args.ContainsKey("fondlog")) { said = t + 0.5f; GD.Print($"AT {t:0.0}s cat={_player.GlobalPosition:0.000} other={other.GlobalPosition:0.000} fond={_player.Cuddling}"); }
             if (Shot.Args.ContainsKey("round") && t - began > away + 9f) (began, pressed) = (t, false);
             if (began == t && t > 1f) Place(++n * 50f);

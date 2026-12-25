@@ -38,6 +38,9 @@ public partial class PaperCat
 
     public bool JumpingOver => Jumping && _over;
 
+    /// <summary>How far through it, to where it comes down (0 to 1).</summary>
+    public float OverReach => JumpingOver ? Mathf.Min(1f, _jumpT / (_overBefore + _flight)) : 1f;
+
     private float OverLength => _overBefore + _flight + OverLand;
 
     /// <summary>Come down from it far enough to run on.</summary>

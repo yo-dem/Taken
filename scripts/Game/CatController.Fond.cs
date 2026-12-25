@@ -33,16 +33,16 @@ public partial class CatController
     public bool Cuddling => _cuddle is not null;
 
     /// <summary>The nearest of the others it could go to, and how far it is; one behind it counts as further.</summary>
-    private (Companion? Who, float Far) CompanionNear()
+    private (Companion? Who, float Far) CompanionNear(float? from = null)
     {
         (Companion? Who, float Far) best = (null, float.MaxValue);
         foreach (var one in Companions)
         {
-            if (!GodotObject.IsInstanceValid(one.Body) || _leaving?.With == one) continue;
+            if (!GodotObject.IsInstanceValid(one.Body) || _leaving?.With == one || _romped?.With == one) continue;
             var to = one.Body.GlobalPosition - GlobalPosition;
             float far = Level(to).Length(), turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z)));
             // (One it may be frightened of it can speak to from further off.)
-            if (far > (one.Willing() ? FondFrom : 1.9f) || Mathf.Abs(to.Y) > SmallStep + 0.02f) continue;
+            if (far > (one.Willing() ? from ?? FondFrom : 1.9f) || Mathf.Abs(to.Y) > SmallStep + 0.02f) continue;
             var eyes = GlobalPosition + Vector3.Up * 0.1f;
             if (Ray(eyes, eyes + Level(to), solid: true) is { Count: > 0 } hit && (Node)hit["collider"] != one.Body) continue;
             float cost = (one.Willing() ? 0f : 0.6f) + Mathf.Max(0f, far - 0.2f) + 0.08f * turn;

@@ -6,7 +6,7 @@ namespace Taken.Game;
 /// <summary>
 /// The paw key: near a potted plant the cat goes up to it, squarely, and bats at it with a front paw, a few
 /// quick taps that send it along; held, or pressed again, it goes on after it. With nothing near it bats at the air.
-/// Near another cat they are fond of each other (<see cref="Cuddle"/>).
+/// Near another cat they are fond of each other (<see cref="Cuddle"/>); lying low, it pounces on it (<see cref="Scuffle"/>).
 /// Near a bowl with milk in it, it goes up to that instead and drinks. Steered away, or Space, and it lets it be.
 /// </summary>
 public partial class CatController
@@ -38,8 +38,11 @@ public partial class CatController
     {
         if (Beholding) return;
         if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null || _backing || _pushing || !IsOnFloor()) return;
+        if (_scuffle is not null) return;
         if (_cuddle is not null) { _cuddle.Again(); return; }
         if (_batting) { _batAgain = true; return; }
+        // Low, by another cat: a pounce.
+        if (_low && !_batting && _bed is null && CompanionNear(PounceFrom) is { Who: { } prey } && Pounce(prey)) return;
         if (_bed is not null || Idle.Asleep && CushionNear(0.13f) is not null) return;
         (_plant, _bowl) = (null, null);
         float best = float.MaxValue;
