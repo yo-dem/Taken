@@ -7,15 +7,15 @@ namespace Taken.Game;
 /// it go) or the right stick turn it round the cat; the wheel brings it nearer or further. It never
 /// goes through a wall: when something comes between it and the cat (the edge of a block the cat is
 /// climbing onto or jumping off, a wall) it rises, smoothly, to look over it, and only if that is not
-/// enough does it come in front of it. When the game starts it comes in from far off and
-/// high up, slowing as it nears the cat.
+/// enough does it come in front of it. When the game starts it comes down from
+/// high over the cat, slowing as it nears it.
 /// </summary>
 public partial class FollowCamera : Node3D
 {
     public Node3D? Target;
     public float Yaw, Pitch = Mathf.DegToRad(-14f);
     public float Distance = 1f;
-    public bool Intro = true; // the opening glide in from far off
+    public bool Intro = true; // the opening glide down from above
 
     /// <summary>
     /// A view of its own to look from instead (a passage seen from the side); it glides over to it and back. The
@@ -47,9 +47,9 @@ public partial class FollowCamera : Node3D
     private Vector3 _ownLook, _ownOff; // the view gliding over from, or back to: where it looks, and its place from the pivot, unturned
     private float _asideTurn; // how far round it is from the view behind the cat to the one aside, and which way
 
-    // The opening glide: from this far off, this much higher and turned this much aside (seconds,
-    // metres, degrees); turning the wheel or the view takes over at once.
-    private const float IntroSeconds = 4f, IntroDistance = 6f, IntroRise = 32f, IntroTurn = 50f;
+    // The opening glide: down from this much higher, turned this much aside (seconds, metres, degrees). It is never further
+    // back from the cat than it ends up: a wall may stand close behind it, as at the lane's beginning.
+    private const float IntroSeconds = 4f, IntroHigh = 3.2f, IntroTurn = 80f;
     private float _intro = -1f;
 
     private SpringArm3D _arm = null!;
@@ -143,10 +143,6 @@ public partial class FollowCamera : Node3D
                 break;
             case InputEventKey { PhysicalKeycode: Key.Escape, Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Visible;
-                break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } when _intro >= 0f:
-                Distance = Glide().distance; // takes over from where the glide is
-                _intro = -1f;
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
                 Distance = Mathf.Max(0.3f, Distance * 0.9f);
@@ -254,7 +250,9 @@ public partial class FollowCamera : Node3D
     {
         float left = 1f - Mathf.Clamp(_intro / IntroSeconds, 0f, 1f);
         float k = left * left * left; // what is left of the way, easing out
-        return (Distance + (IntroDistance - Distance) * k, Mathf.DegToRad(IntroRise) * k, Mathf.DegToRad(IntroTurn) * k);
+        float low = Mathf.Min(Pitch, 0f);
+        var at = new Vector2(Distance * Mathf.Cos(low), -Distance * Mathf.Sin(low) + IntroHigh * k); // back, and up
+        return (at.Length(), at.Angle() + low, Mathf.DegToRad(IntroTurn) * k);
     }
 
     private void Place()

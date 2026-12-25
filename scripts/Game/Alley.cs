@@ -93,7 +93,7 @@ public partial class Alley : Node3D
         _player.Plants.AddRange(_plants);
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
-        _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot") };
+        _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
         AddChild(_view);
         _view.Ignore(_player);
         _player.View = _view;
