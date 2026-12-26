@@ -91,6 +91,7 @@ public partial class Alley : Node3D
         _player.Crawlways.AddRange(_crawlways);
         _player.Pushables.Add(_cart);
         _player.Plants.AddRange(_plants);
+        _player.Things.AddRange(_things);
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
@@ -207,6 +208,7 @@ public partial class Alley : Node3D
         if (drive == "down") DownCarton();
         if (drive == "over") OverGaps();
         if (drive == "climb") ClimbGarage();
+        if (drive == "knock") KnockThings();
         // drive=leave (with at= before a drawing): looks at it 2 s, then walks off, and comes back.
         if (drive == "leave") _player.Driver = t => (t is < 2f or > 5.5f ? Vector2.Zero : new Vector2(0f, t < 3f ? -1f : t > 4f ? 1f : 0f), t is < 2f or > 5.5f or (> 3f and < 4f) ? 0 : 2, false);
         // drive=next (with at= before the first drawing, click=): takes it, then runs across to the next: from=<s>, for go=<s>, aslant by slant=.

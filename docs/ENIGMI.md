@@ -52,6 +52,13 @@ bordo del marciapiede oltre lo sbarramento e due a terra vicino al fioraio. Con 
 a quello più vicino e gli dà tre colpetti con una zampa; tenendo premuto continua. Oltre un bordo il vasetto cade e si
 rompe. Non servono a nessun enigma.
 
+## Le cose da buttare giù (solo per gioco)
+
+Sopra il banco, sullo scaffale di ferro e sulla botte alta ci sono oggetti che il gatto può far cadere a zampate con E, tenuto
+premuto o ripetuto: barattolo dei pennelli, vernice, tazza, oliatore, barchetta, sei libri, la lanterna e una bottiglia. Vetro
+e coccio si rompono, vernice e caffè macchiano il pavimento, il resto rotola e resta lì. Le quattro mensole ai muri sono
+troppo in alto: si guardano soltanto.
+
 ## Il garage
 
 Dietro la saracinesca c'è il garage di chi viveva col gatto: la bicicletta appesa con il cestino e la coperta, le botti, il

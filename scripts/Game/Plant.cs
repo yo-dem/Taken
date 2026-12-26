@@ -8,7 +8,7 @@ namespace Taken.Game;
 /// whatever stands there; past an edge it tips over it and falls, and from high enough it breaks. It never bars
 /// a way for good, nor does any puzzle need it. Alley.Plants.cs draws it.
 /// </summary>
-public partial class Plant : StaticBody3D
+public partial class Plant : StaticBody3D, IBatted
 {
     /// <summary>The pot: how wide (half) and how high, in metres.</summary>
     public const float Radius = 0.05f, High = 0.095f;
@@ -23,11 +23,14 @@ public partial class Plant : StaticBody3D
     /// <summary>Still on its foot: it can be batted at.</summary>
     public bool Stands => _state == State.Standing;
 
+    public Vector3 Place => GlobalPosition;
+    public float Reach(Vector3 way) => Radius;
+
     private enum State { Standing, Tipping, Falling, Done }
     private State _state;
     private Vector3 _way = Vector3.Back, _falls;
     private float _speed, _lean, _leaning, _tip, _tipping, _from;
-    private readonly List<(Node3D Piece, Vector3 Speed, Vector3 Spin)> _flying = [];
+    private Shatter? _shatter;
     private const float Drag = 2.6f;
 
     public override void _Ready()
@@ -55,7 +58,10 @@ public partial class Plant : StaticBody3D
             case State.Standing: Glide(dt); break;
             case State.Tipping: Tip(dt); break;
             case State.Falling: Fall(dt); break;
-            default: Scatter(dt); break;
+            default:
+                _shatter?.Step(dt);
+                if (_shatter is not { Flies: true }) SetPhysicsProcess(false);
+                break;
         }
     }
 
@@ -122,44 +128,13 @@ public partial class Plant : StaticBody3D
     /// <summary>The pot in pieces, its soil in a heap, the plant lying in it.</summary>
     private void Break(Vector3 floor)
     {
-        var random = new RandomNumberGenerator { Seed = GetInstanceId() };
         Green.Reparent(Soil);
         Pot.Visible = false;
         Soil.GlobalPosition = floor;
         Soil.Visible = true;
         Green.Transform = new Transform3D(new Basis(Vector3.Up.Cross(_way).Normalized(), 1.35f), new Vector3(0f, 0.018f, 0f));
-        for (int i = 0; i < Shards.Count; i++)
-        {
-            var out_ = _way.Rotated(Vector3.Up, i * Mathf.Tau / Shards.Count + random.RandfRange(-0.3f, 0.3f));
-            Shards[i].Visible = true;
-            Shards[i].GlobalPosition = floor + out_ * 0.03f + Vector3.Up * 0.03f;
-            _flying.Add((Shards[i], out_ * random.RandfRange(0.25f, 0.75f) + Vector3.Up * random.RandfRange(0.5f, 1.3f), new Vector3(random.RandfRange(-9f, 9f), random.RandfRange(-6f, 6f), random.RandfRange(-9f, 9f))));
-        }
+        _shatter = new Shatter(GetWorld3D(), GetRid(), Shards, floor, _way, GetInstanceId());
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"BROKEN {floor:0.000}");
-    }
-
-    private void Scatter(float dt)
-    {
-        for (int i = _flying.Count - 1; i >= 0; i--)
-        {
-            var (piece, speed, spin) = _flying[i];
-            speed += Vector3.Down * 9.8f * dt;
-            var flat = speed with { Y = 0f };
-            if (flat != Vector3.Zero && Hits(piece.GlobalPosition, flat.Normalized() * 0.04f) is not null) speed = new Vector3(0f, speed.Y, 0f);
-            piece.Rotation += spin * dt;
-            if (speed.Y < 0f && Hits(piece.GlobalPosition + Vector3.Up * 0.02f, Vector3.Down * (0.024f - speed.Y * dt)) is { } floor)
-            {
-                // One small hop, then it lies flat.
-                piece.GlobalPosition = floor + Vector3.Up * 0.004f;
-                if (speed.Y < -0.7f) { _flying[i] = (piece, new Vector3(speed.X * 0.5f, -speed.Y * 0.3f, speed.Z * 0.5f), spin * 0.6f); continue; }
-                piece.Rotation = new Vector3(0f, piece.Rotation.Y, 0f);
-                _flying.RemoveAt(i);
-                continue;
-            }
-            piece.GlobalPosition += speed * dt;
-            _flying[i] = (piece, speed, spin);
-        }
-        if (_flying.Count == 0) SetPhysicsProcess(false);
     }
 
     /// <summary>Where something solid is met on the way, if anything (not the unseen slopes, nor the paws' thin edges).</summary>
