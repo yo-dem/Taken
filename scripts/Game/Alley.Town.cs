@@ -300,6 +300,11 @@ public partial class Alley
         var look = new ShaderMaterial { Shader = shader };
         var flat = new ShaderMaterial { Shader = shader };
         flat.SetShaderParameter("flats", 1f);
+        foreach (var one in new[] { look, flat })
+        {
+            one.SetShaderParameter("noise", Night.Noise);
+            one.SetShaderParameter("grain_noise", Night.GrainNoise);
+        }
         var random = new RandomNumberGenerator { Seed = 77 };
         List<Transform3D> houses = [], blocks = [], lamps = [];
         const float Most = 2.2f; // how far round it goes, either way (radians): beyond are the houses by the lane

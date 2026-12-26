@@ -18,7 +18,7 @@ uniform vec3 moon_dir = vec3(0.93, 0.29, -0.24);
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler3D billows : filter_linear_mipmap, repeat_enable;
 
-const float DEEP = 0.6; // how thick the clouds' layer is, to its height
+const float DEEP = 0.34; // how thick the clouds' layer is, to its height
 const float LOW = 0.11; // how much the clouds' layer bends down to the horizon: the less, the further it goes
 
 float hash13(vec3 p) {
@@ -34,19 +34,23 @@ vec3 hash32(vec2 p) {
 }
 
 // How thick the vapour is at a point of the layer the clouds lie in: p.y goes from 0, their foot, to 1, the highest top.
-// Where they gather, and how high they grow there, the flat noise says; their billows are the noise in space, great ones and small.
+// Thin sheets drawn out long by the wind, in bands and threads, wide spread: no round heaps (the user found those like candy floss).
+// Where the sheets lie the flat noise says, their threads are the noise in space, stretched along the wind.
 float vapour(vec3 p, bool fine) {
-	vec2 wind = vec2(TIME * 0.006, TIME * 0.002);
-	// (The moon keeps a clearer space round it, and so does the mountain's top.)
-	vec2 off = p.xz - moon_dir.xz / (moon_dir.y + LOW) * 1.25;
-	float gather = textureLod(noise, (p.xz + wind) * 0.043 + vec2(0.18, 0.07), 0.0).r * 0.75 + textureLod(noise, (p.xz + wind) * 0.12 + 0.53, 0.0).r * 0.25;
-	gather = smoothstep(0.42, 0.74, gather) - 0.32 * exp(-dot(off, off) * 0.9);
-	float body = gather * smoothstep(0.0, 0.12, p.y) * smoothstep(0.25 + gather * 1.1, gather * 0.45, p.y);
+	const vec2 WIND = vec2(0.36, 0.933);
+	vec2 at = p.xz + vec2(0.0045, 0.0118) * TIME;
+	float u = dot(at, WIND), v = dot(at, vec2(-WIND.y, WIND.x));
+	// The wind does not blow straight: the bands bend, draw together and part again.
+	v += (textureLod(noise, at * 0.021 + 0.37, 0.0).r - 0.5) * 1.9 + (textureLod(noise, at * 0.07 + 0.11, 0.0).r - 0.5) * 0.35;
+	// (The moon keeps a clearer space round it.)
+	vec2 off = p.xz - moon_dir.xz / (moon_dir.y + LOW) * 1.15;
+	float sheet = textureLod(noise, vec2(u * 0.016 + 0.2, v * 0.034), 0.0).r * 0.7 + textureLod(noise, vec2(u * 0.05, v * 0.13 + 0.6), 0.0).r * 0.3;
+	sheet = smoothstep(0.22, 0.78, sheet) - 0.16 * exp(-dot(off, off) * 1.2);
+	float body = sheet * smoothstep(0.0, 0.25, p.y) * smoothstep(1.0, 0.35, p.y);
 	if (body <= 0.02) return 0.0;
-	vec3 q = vec3(p.x + wind.x * 1.3, p.y * 0.8, p.z + wind.y);
-	float billow = textureLod(billows, q * 0.29, 0.0).r;
-	if (fine) billow = billow * 0.72 + textureLod(billows, q * 1.07 + 0.3, 0.0).r * 0.28;
-	return max(body - (1.0 - smoothstep(0.2, 0.8, billow)) * 0.72, 0.0);
+	float thread = textureLod(billows, vec3(u * 0.13, p.y * 0.22, v * 0.5), 0.0).r;
+	if (fine) thread = thread * 0.6 + textureLod(billows, vec3(u * 0.3 + 0.3, p.y * 0.4, v * 1.5), 0.0).r * 0.27 + textureLod(billows, vec3(u * 0.75, p.y * 0.7 + 0.5, v * 4.1), 0.0).r * 0.13;
+	return max(body - (1.0 - smoothstep(0.18, 0.82, thread)) * 0.6, 0.0);
 }
 
 // The clouds, gone through step by step: the light of the moon reaches so far into them, the town's glow lies under them,
@@ -67,7 +71,7 @@ vec4 clouds(vec3 d, float dither) {
 			float lit = exp(-shade * 2.6) * 0.6 + exp(-shade * 0.7) * 0.4;
 			vec3 c = cloud_dark * (0.5 + 0.75 * p.y) + cloud_pale * lit * ahead + cloud_warm * 0.12 * (1.0 - p.y);
 			c = mix(c, mix(haze, middle, smoothstep(0.02, 0.4, d.y)), 1.0 - exp(-max(t - 1.2, 0.0) * 0.17));
-			float stop = 1.0 - exp(-here * step_ * 7.5);
+			float stop = 1.0 - exp(-here * step_ * 9.0);
 			light += c * stop * through;
 			through *= 1.0 - stop;
 			if (through < 0.03) break;
@@ -114,7 +118,7 @@ void sky() {
 		// Stars: nearly half shine still; the others tremble, each by its own amount and at its own pace.
 		vec3 p = d * 260.0;
 		vec3 cell = floor(p);
-		if (hash13(cell) > 0.993 - 0.008 * milk) {
+		if (hash13(cell) > 0.993 - 0.008 * milk && distance(d, m) > 0.045) { // (none through the moon)
 			float kind = hash13(cell + 17.3), pace = hash13(cell + 41.9), phase = hash13(cell + 73.1) * TAU;
 			float bright = hash13(cell + 101.7), hue = hash13(cell + 139.3);
 			float r = length(fract(p) - 0.5);
@@ -151,8 +155,10 @@ void sky() {
 		if (on > 0.0 && rr < 1.3) {
 			vec3 ball = vec3(on_moon, sqrt(max(1.0 - rr, 0.0)));
 			float seas = smoothstep(0.4, 0.68, textureLod(noise, on_moon / (1.0 + ball.z) * 0.17 + vec2(0.31, 0.62), 2.0).r);
-			float sun = smoothstep(-0.25, 0.95, dot(ball, normalize(vec3(-0.5, 0.36, 0.7))));
-			vec3 face = vec3(0.8, 0.76, 0.74) * (1.0 - 0.24 * seas) * sun * (0.84 + 0.16 * on_moon.y);
+			// Not quite full: the light comes round from beyond it, and fades over the ball toward the dark side, which the earth's own light shows dimly.
+			float sun = max(dot(ball, normalize(vec3(-0.78, 0.36, 0.42))) + 0.02, 0.0);
+			sun = smoothstep(0.0, 0.62, sun) * (0.2 + 0.8 * sun);
+			vec3 face = (vec3(1.0, 0.95, 0.9) * sun + vec3(0.085, 0.09, 0.125) * (0.25 + 0.75 * ball.z)) * (1.0 - 0.26 * seas) * (0.86 + 0.14 * on_moon.y);
 			c += face * smoothstep(1.1, 0.86, sqrt(rr));
 		}
 		float near = max(on, 0.0);
@@ -164,7 +170,7 @@ void sky() {
 		// before it; old snow above, broken by crags, a little light along the flank toward the moon. Its foot is lost altogether.
 		float x = az * TAU - 0.13;
 		if (el > 0.0 && el < 0.23 && abs(x) < 0.8) {
-			float side = x < 0.0 ? 2.9 : 3.5; // one flank longer than the other
+			float side = mix(2.9, 3.5, smoothstep(-0.16, 0.16, x)); // one flank longer than the other, passing softly into it
 			float rough = (textureLod(billows, vec3(x * 2.3, 0.2, 0.6), 0.0).r - 0.5) * 0.016 + (textureLod(billows, vec3(x * 9.0, 0.7, 0.1), 0.0).r - 0.5) * 0.006;
 			float top = 0.187 + 0.007 * smoothstep(-0.03, 0.03, x) - 0.004 * exp(-x * x / 0.0002);
 			float line = min(0.222 * exp(-abs(x) * side), top) + rough * smoothstep(0.0, 0.12, abs(x) + 0.05);
