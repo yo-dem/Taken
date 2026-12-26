@@ -40,6 +40,12 @@ public partial class CatController : CharacterBody3D
     /// <summary>The layer of thin edges only the paws find: the body goes over them on unseen slopes.</summary>
     public const uint PawLayer = 1u << 9;
 
+    /// <summary>
+    /// A stair: the layer of the unseen incline through the middle of its slabs, that all but the paws take for the floor; and
+    /// that of the slabs themselves, that only the paws find.
+    /// </summary>
+    public const uint StairLayer = 1u << 10, SlabLayer = 1u << 11;
+
     private int _rung; // the gait last asked for: 0 still, 1 walk, 2 trot, 3 run
     private float _time, _spin;
 
@@ -68,14 +74,21 @@ public partial class CatController : CharacterBody3D
             Position = new Vector3(0f, 0.046f, 0.01f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
         });
-        CollisionMask |= SlopeLayer;
+        CollisionMask |= SlopeLayer | StairLayer;
         Cat.Grounded = () => IsOnFloor() || _turned;
         Cat.Ground = at =>
         {
             // The floor as it is seen: the unseen slopes at a kerb only carry the body.
             float y = GlobalPosition.Y;
-            using var query = PhysicsRayQueryParameters3D.Create(at with { Y = y + SmallStep + 0.01f }, at with { Y = y - SmallStep - 0.01f }, uint.MaxValue ^ SlopeLayer);
+            using var query = PhysicsRayQueryParameters3D.Create(at with { Y = y + SmallStep + 0.01f }, at with { Y = y - SmallStep - 0.01f }, uint.MaxValue ^ SlopeLayer ^ StairLayer);
             query.Exclude = [GetRid()];
+            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            return hit.Count > 0 ? ((Vector3)hit["position"]).Y : null;
+        };
+        Cat.Incline = at =>
+        {
+            float y = GlobalPosition.Y;
+            using var query = PhysicsRayQueryParameters3D.Create(at with { Y = y + SmallStep }, at with { Y = y - SmallStep }, StairLayer);
             var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
             return hit.Count > 0 ? ((Vector3)hit["position"]).Y : null;
         };
@@ -104,6 +117,7 @@ public partial class CatController : CharacterBody3D
         }
         if (_scuffle is not null && Scuffling(dt, way, leap)) return;
         StayLow(dt, way, ref rung, ref leap);
+        if (leap && !Cat.Jumping && ByStair(Flat(GlobalBasis.Z))) leap = false; // on a stair, or right before it, it only walks and runs
 
         // A jump carries the cat by itself, from start to landing: the controls wait. So does an about-turn.
         // (Space meanwhile is kept a moment, for a jump over to another top.)
@@ -688,9 +702,24 @@ public partial class CatController : CharacterBody3D
     {
         using var query = PhysicsRayQueryParameters3D.Create(from, to); // freed at once: many a frame
         query.Exclude = [GetRid()];
-        if (solid) (query.HitFromInside, query.CollisionMask) = (true, uint.MaxValue ^ SlopeLayer);
-        if (body) query.CollisionMask = uint.MaxValue ^ PawLayer; // only what the body itself meets
+        query.CollisionMask = uint.MaxValue ^ SlabLayer;
+        if (solid) (query.HitFromInside, query.CollisionMask) = (true, uint.MaxValue ^ SlabLayer ^ SlopeLayer);
+        if (body) query.CollisionMask = uint.MaxValue ^ SlabLayer ^ PawLayer; // only what the body itself meets
         return GetWorld3D().DirectSpaceState.IntersectRay(query);
+    }
+
+    /// <summary>Whether a ray has met a stair from above: floor going up or down, no wall.</summary>
+    private static bool Stair(Godot.Collections.Dictionary hit) =>
+        hit.Count > 0 && ((Vector3)hit["normal"]).Y > 0.5f && ((CollisionObject3D)hit["collider"]).CollisionLayer == StairLayer;
+
+    /// <summary>Whether it is on a stair, or one goes up or down right ahead.</summary>
+    private bool ByStair(Vector3 facing)
+    {
+        var low = GlobalPosition + Vector3.Up * 0.04f;
+        if (Stair(Ray(low, low + facing * 0.95f))) return true;
+        foreach (float on in new[] { 0f, 0.3f, 0.6f, 0.9f })
+            if (Stair(Ray(low + facing * on, low + facing * on + Vector3.Down * 0.35f))) return true;
+        return false;
     }
 
     /// <summary>
@@ -705,6 +734,9 @@ public partial class CatController : CharacterBody3D
         if (Ray(GlobalPosition + low, at + low).Count > 0) return null;
         var hit = Ray(at + Vector3.Up * 0.05f, at + Vector3.Down * 0.08f);
         if (hit.Count > 0) return null;
+        // Down a stair, or off its foot, the floor goes on, lower the further ahead.
+        hit = Ray(at + Vector3.Up * 0.05f, at + Vector3.Down * (0.08f + 0.3f * ahead));
+        if (hit.Count > 0 && (Stair(hit) || Stair(Ray(GlobalPosition + low, GlobalPosition - low)))) return null;
         hit = Ray(at + Vector3.Up * 0.05f, at + Vector3.Down * 3f);
         return hit.Count > 0 ? ((Vector3)hit["position"]).Y - GlobalPosition.Y : -3f;
     }
@@ -841,7 +873,7 @@ public partial class CatController : CharacterBody3D
             var from = GlobalPosition + Vector3.Up * high;
             var hit = Ray(from, from + facing * 1.5f, solid: true);
             if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-way.Normalized()) < Square) continue;
-            if (((Node)hit["collider"]).HasMeta(Leg)) continue; // it goes round that
+            if (((Node)hit["collider"]).HasMeta(Leg) || Stair(hit)) continue; // it goes round that; and up a stair
             var met = (Vector3)hit["position"];
             float distance = (met - GlobalPosition).Dot(facing);
             if (nearest is { } n && n.Distance <= distance + 0.01f) continue;
@@ -862,7 +894,7 @@ public partial class CatController : CharacterBody3D
             {
                 var from = GlobalPosition + Vector3.Up * high + facing.Cross(Vector3.Up) * aside;
                 var hit = Ray(from, from + facing * reach, solid: true);
-                if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-facing) < square || ((Node)hit["collider"]).HasMeta(Leg)) continue; // (glancing: it slides along)
+                if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-facing) < square || ((Node)hit["collider"]).HasMeta(Leg) || Stair(hit)) continue; // (glancing: it slides along)
                 var met = (Vector3)hit["position"];
                 float distance = (met - from).Length();
                 if (distance < nearest && !(RiseOf(met, facing) < SmallStep)) nearest = distance;
@@ -893,7 +925,7 @@ public partial class CatController : CharacterBody3D
     {
         var from = GlobalPosition + Vector3.Up * high + way.Cross(Vector3.Up) * aside;
         var hit = Ray(from, from + way * most, solid: true);
-        return hit.Count == 0 ? 99f : ((Vector3)hit["position"] - from).Length();
+        return hit.Count == 0 || Stair(hit) ? 99f : ((Vector3)hit["position"] - from).Length();
     }
 
     /// <summary>
@@ -906,7 +938,7 @@ public partial class CatController : CharacterBody3D
         if (RoundLeg(way) is { } round) return round;
         var from = GlobalPosition + Vector3.Up * 0.1f;
         var hit = Ray(from, from + way * 1.2f, solid: true);
-        if (hit.Count > 0)
+        if (hit.Count > 0 && !Stair(hit))
         {
             var normal = Flat((Vector3)hit["normal"]);
             float across = -normal.Dot(way);
@@ -1098,6 +1130,9 @@ public partial class CatController : CharacterBody3D
         var (yaw, at) = Cat.AboutCarry;
         Rotation = Rotation with { Y = _roundYaw + yaw };
         GlobalPosition = _roundFrom + Basis.FromEuler(new Vector3(0f, _roundYaw, 0f)) * at;
+        // On a stair, or at its ends, at the height it has there.
+        if (Ray(GlobalPosition + Vector3.Up * 0.12f, GlobalPosition + Vector3.Down * 0.12f) is { Count: > 0 } floor && (Stair(floor) || Stair(Ray(_roundFrom + Vector3.Up * 0.05f, _roundFrom + Vector3.Down * 0.05f))))
+            GlobalPosition = GlobalPosition with { Y = ((Vector3)floor["position"]).Y };
         Velocity = Vector3.Zero;
         Cat.LookYaw = Rotation.Y;
     }

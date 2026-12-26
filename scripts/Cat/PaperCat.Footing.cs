@@ -16,6 +16,12 @@ public partial class PaperCat
     /// </summary>
     public System.Func<Vector3, float?>? Ground;
 
+    /// <summary>
+    /// How high the incline of a stair is at a point (world, metres), if the cat is on one: its body goes up or down along it,
+    /// evenly, not rocking from slab to slab after its paws.
+    /// </summary>
+    public System.Func<Vector3, float?>? Incline;
+
     /// <summary>Whether the cat has a floor under it; falling, its paws hang as the pose has them.</summary>
     public System.Func<bool>? Grounded;
 
@@ -128,8 +134,9 @@ public partial class PaperCat
 
         // The body, softly after the paws.
         float soft = 1f - Mathf.Exp(-dt * Mathf.Lerp(8f, 18f, going));
-        _bodyFront += ((_footY[1] + _footY[3]) * 0.5f - _bodyFront) * soft;
-        _bodyHind += ((_footY[0] + _footY[2]) * 0.5f - _bodyHind) * soft;
+        float After(float paws, float along) => sat || Incline?.Invoke(to.Origin + ahead * along) is not { } at ? paws : Mathf.Lerp(at, paws, 0.15f);
+        _bodyFront += (After((_footY[1] + _footY[3]) * 0.5f, 0.0315f) - _bodyFront) * soft;
+        _bodyHind += (After((_footY[0] + _footY[2]) * 0.5f, -0.0315f) - _bodyHind) * soft;
         _bodyRoll += ((_footY[0] + _footY[1] - _footY[2] - _footY[3]) * 0.5f - _bodyRoll) * soft;
         most = Mathf.Max(most, Mathf.Max(Mathf.Abs(_bodyFront - own), Mathf.Abs(_bodyHind - own)));
         FootingNow = (new float[4], 0f, 0f, 1f);

@@ -2,7 +2,12 @@
 
 ## La strettoia (dopo la prima svolta)
 
-Il gatto parte in un primo vicolo, libero fino in fondo: una vetrina accesa lo attira verso l'angolo, dove si svolta a
+Il livello comincia sul tetto della casa di chi faceva il vino: un pergolato con la vite e le lampadine, una sedia, un
+cuscino, i vasetti lungo il parapetto, la città lontana. Dal vano con la ringhiera una scala a lastroni scende lungo tre pareti
+fino alla cantina (il tino, il torchio, l'alambicco di rame sulle braci, le botti, le damigiane), e si esce sotto la
+saracinesca rimasta a mezz'aria. Si può sempre tornare su.
+
+Fuori c'è un primo vicolo, libero fino in fondo: una vetrina accesa lo attira verso l'angolo, dove si svolta a
 sinistra. Lì cominciano le scatole per terra. Poi una baracca di mattoni, costruita dentro il vicolo, lascia poco più di un
 metro, e due scatole affiancate lo chiudono da muro a muro: si passa solo saltandoci sopra con Spazio e scendendo dall'altra
 parte. Più avanti ci sono la scatola rifugio, gli altri scatoloni, lo sbarramento con il cunicolo e la saracinesca.

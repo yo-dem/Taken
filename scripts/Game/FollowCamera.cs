@@ -285,8 +285,17 @@ public partial class FollowCamera : Node3D
         float clear = Clear(Rotation.X, Rotation.Y, distance);
         if (clear >= 1f) return distance;
         var at = GlobalPosition + Basis.FromEuler(new Vector3(Rotation.X, Rotation.Y, 0f)) * Vector3.Back * distance;
-        if (clear * distance < 0.4f && Free(at)) return distance;
+        // (Not from beyond a wall: what goes on up, higher than anything it climbs, does not only hide it a moment.)
+        if (clear * distance < 0.4f && Free(at) && !Beyond(at)) return distance;
         return Mathf.Max(distance * clear - 0.03f, 0.05f);
+    }
+
+    private bool Beyond(Vector3 at)
+    {
+        var up = Vector3.Up * 0.7f;
+        using var query = PhysicsRayQueryParameters3D.Create(From() + up, at + up);
+        query.Exclude = _ignored;
+        return GetWorld3D().DirectSpaceState.IntersectRay(query).Count > 0;
     }
 
     /// <summary>Whether a camera could stand here, inside nothing.</summary>

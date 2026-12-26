@@ -15,7 +15,7 @@ public partial class Alley
     // closed end at -0.5 to the wall of the corner at FirstLong; in the world it comes along -x, between z = Corner and -0.5.
     private const float FirstLong = 14f, Corner = -0.5f - Width;
     private Node3D _first = null!;
-    private static readonly Vector3 Starts = new(2.1f, 0f, 1.7f); // (in the first lane) where the cat begins, on dry ground
+    private static readonly Vector3 Starts = new(2.1f, 0f, 1.7f); // (in the first lane) near its closed end, on dry ground
 
     // The narrows: the shed from the wall out to here, from z to z; what is left beside it is all the way there is.
     private const float ShedOut = 1.85f, ShedFrom = 4.95f, ShedTo = 7.35f, ShedHigh = 2.5f;
@@ -49,7 +49,6 @@ public partial class Alley
         House(1, -0.5f, 3.5f, 7f, 4, 0.9f);
         House(1, 3f, 3f, 9f, 1, 0.1f);
         House(1, 6f, 5f, 6f, 0, 0.6f, built: true); // the flank of the other lane's first house
-        DeadEnd();
 
         Crate(new Vector3(2.29f, 0f, 4.6f), new Vector3(0.7f, 0.5f, 1f)); // up onto the bin from here
         Dumpster(new Vector3(2.08f, 0f, 5.6f), new Vector3(0.9f, 1f, 1.5f));

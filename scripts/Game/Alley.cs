@@ -57,6 +57,7 @@ public partial class Alley : Node3D
         Drains();
         Cartons();
         Barrier();
+        WineHouse();
 
         // What the wet ground gives back: the lane seen once from its middle, kept.
         AddChild(new ReflectionProbe
@@ -80,10 +81,10 @@ public partial class Alley : Node3D
             CullMask = 0xFFFFF & ~(1u << 18),
         });
 
-        // It begins in the first lane; for checking (drive=), by default in the other.
+        // It begins on the roof (Alley.Roof.cs); for checking (drive=), by default in the other.
         bool begins = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("at");
-        _player = new CatController { Name = "Player", Position = begins ? _first.ToGlobal(Starts) : new Vector3(1.8f, 0f, 2.5f) };
-        if (begins) _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
+        _player = new CatController { Name = "Player", Position = begins ? _first.ToGlobal(RoofStarts) : new Vector3(1.8f, 0f, 2.5f) };
+        if (begins) _player.Rotation = new Vector3(0f, Mathf.Pi / 2f, 0f);
         if (Shot.Args.TryGetValue("at", out var place) && place.Split(',') is [var px, var pz]) // at=x,z puts the cat there
             _player.Position = new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0.1f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture));
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
@@ -97,7 +98,8 @@ public partial class Alley : Node3D
         _propped.Fallen = OpenHollow;
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
-        _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
+        _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? -Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
+        if (begins) _view.Pitch = Mathf.DegToRad(-5f); // the sky in it
         AddChild(_view);
         _view.Ignore(_player);
         _player.View = _view;
@@ -128,6 +130,7 @@ public partial class Alley : Node3D
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
         if (drive == "paw") PawPlant();
         if (drive == "first") WalkFirst();
+        if (drive == "roof") WalkRoof();
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();
         if (drive == "chair") AboutChair();
@@ -290,6 +293,7 @@ public partial class Alley : Node3D
         Sway();
         Ripples();
         Glimmer();
+        RestWineHouse();
         SeePast((float)delta);
         Shelter();
         RestFarCats();

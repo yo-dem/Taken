@@ -72,7 +72,7 @@ public partial class WetPaws : Node3D
             // Set down: it lies still over the ground, close to it.
             if (speed > 0.15f) { _down[i] = false; continue; }
             if (_down[i]) continue;
-            var query = PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 0.03f, at + Vector3.Down * 0.03f, uint.MaxValue ^ CatController.SlopeLayer);
+            var query = PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 0.03f, at + Vector3.Down * 0.03f, uint.MaxValue ^ CatController.SlopeLayer ^ CatController.StairLayer);
             query.Exclude = [Player.GetRid()];
             var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
             if (hit.Count == 0) continue;
@@ -99,7 +99,7 @@ public partial class WetPaws : Node3D
         foreach (var off in new[] { ahead, -ahead, side, -side })
         {
             var p = at + off * Size * 0.4f;
-            var query = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 0.01f, p + Vector3.Down * 0.004f, uint.MaxValue ^ CatController.SlopeLayer);
+            var query = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 0.01f, p + Vector3.Down * 0.004f, uint.MaxValue ^ CatController.SlopeLayer ^ CatController.StairLayer);
             query.Exclude = [Player.GetRid()];
             if (GetWorld3D().DirectSpaceState.IntersectRay(query).Count == 0) return false;
         }

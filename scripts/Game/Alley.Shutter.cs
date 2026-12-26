@@ -11,7 +11,7 @@ namespace Taken.Game;
 /// down, and the shutter goes up; let go of, the tray comes up again, slowly, and the shutter down: a quick cat
 /// gets in, and the shutter jams there. Behind the shutter, the garage of someone who kept a cat (Alley.Garage.cs).
 /// All of it is built in the end's own space (<see cref="_end"/>), turned about: there the wall is at z = -0.5 and
-/// the lane comes toward +z. At the lane's other end, behind the cat as it begins, a shutter like it, shut for good.
+/// the lane comes toward +z. A shutter like it, stuck half way up, is at the beginning (Alley.Cellar.cs).
 /// </summary>
 public partial class Alley
 {
@@ -31,15 +31,6 @@ public partial class Alley
     private const float Rising = 0.08f;  // how fast the tray comes up again, let go of (metres a second)
     private bool _jammed;                // the cat has been in: the shutter stays a cat's height up
     private float _sunk, _sinking;       // how far the tray is down (metres), and how fast it goes
-
-    /// <summary>Behind the cat as it begins: a wall, and in it a shutter down to the ground, that never opens.</summary>
-    private void DeadEnd()
-    {
-        Box(new Vector3(-0.5f, 0f, EndWall - 0.2f), new Vector3(Width + 1f, 8f, 0.2f), Wall(new Color(0.36f, 0.34f, 0.38f)));
-        Night.Panel(_into, new Vector3(1.5f, 2.75f, EndWall + 0.02f), new Vector3(0.25f, 0.12f, 0.08f), Cold, 2f);
-        Night.Lamp(_into, new Vector3(1.5f, 2.5f, 0f), Cold, 1.2f, 3f);
-        Shutter(_into, 0f);
-    }
 
     /// <summary>The far end: a wall across the lane, two windows lit high up in it, and the puzzle before it.</summary>
     private void FarEnd()
