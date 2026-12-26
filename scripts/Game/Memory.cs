@@ -5,8 +5,8 @@ using Taken.Tools;
 namespace Taken.Game;
 
 /// <summary>
-/// What the kitten remembers: the drawings it has seen. One it comes right up to, and the player takes (Memory.Look.cs),
-/// flies off the wall (a copy: the drawing stays there) into the corner of the screen; TAB or I opens them all, one after the other, the game
+/// What the kitten remembers: the drawings it has seen. One it comes before
+/// flies off the wall by itself (a copy: the drawing stays there), large before one a moment, into the corner of the screen; TAB or I opens them all, one after the other, the game
 /// standing still meanwhile.
 /// </summary>
 public partial class Memory : CanvasLayer
@@ -14,6 +14,9 @@ public partial class Memory : CanvasLayer
     public required CatController Player;
     public required FollowCamera View;
     public required IReadOnlyList<Hung> Hung;
+
+    /// <summary>Something is going on that a drawing coming off would hide: not now.</summary>
+    public System.Func<bool>? Waits;
 
     /// <summary>Seen so far, in the story's order; kept from one place to the next.</summary>
     public static readonly List<Drawing> Seen = [];
@@ -57,7 +60,7 @@ public partial class Memory : CanvasLayer
     private IEnumerable<(Vector3 At, Vector3 Front)> Waiting()
     {
         foreach (var hung in Hung)
-            if (hung.Stands) yield return (hung.GlobalPosition, hung.GlobalBasis.Z);
+            if (hung.Waits) yield return (hung.GlobalPosition, hung.GlobalBasis.Z);
     }
 
     /// <summary>Leaving the scene, the game never stays stopped.</summary>
@@ -113,6 +116,16 @@ public partial class Memory : CanvasLayer
         {
             if (_flying is not null && (_flown += dt / FlyFor) >= 1f) (_flying, _corner) = (null, 5f);
             _corner = Mathf.Max(0f, _corner - dt);
+            // One at a time, the nearest first.
+            if (_flying is null && Waits?.Invoke() != true)
+            {
+                Hung? next = null;
+                foreach (var hung in Hung)
+                    if (hung.Before && (next is null || Far(hung) < Far(next))) next = hung;
+                next?.Take();
+            }
+
+            float Far(Hung of) => of.GlobalPosition.DistanceSquaredTo(Player.GlobalPosition);
         }
         _page.Visible = _shown > 0f || _flying is not null || _corner > 0f;
         _page.Size = GetViewport().GetVisibleRect().Size; // (in a group it has no anchors to go by)
@@ -140,7 +153,7 @@ public partial class Memory : CanvasLayer
         }
     }
 
-    /// <summary>The cat has put its paw to it: a copy comes off, from where it is on the screen (from below, if it is out of sight).</summary>
+    /// <summary>The cat is before it: a copy comes off, from where it is on the screen (from below, if it is out of sight).</summary>
     private void Take(Hung hung)
     {
         if (Seen.Contains(hung.Of)) return;

@@ -27,6 +27,20 @@ public partial class CatController
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"STARTLED {_time:0.00}s at={GlobalPosition:0.00}");
     }
 
+    private float _boltFor; // it runs off so long, that way
+    private Vector3 _boltWay;
+
+    /// <summary>Frightened off from under something, that way (level): back from it if it faces it, else it runs.</summary>
+    public void Bolt(Vector3 way, Vector3 from, float far)
+    {
+        if (_startled > 0f || _boltFor > 0f || Cat.Jumping || _jumped || Crawling is not null || !IsOnFloor() || _scuffle is not null || _cuddle is not null) return;
+        if (Flat(GlobalBasis.Z).Dot(way) < -0.8f) Startle(from, far);
+        if (_startled > 0f) { _startled = 1.8f; return; }
+        if (_batting) LetBe();
+        (_boltFor, _boltWay, _low, _bed) = (0.7f, way, false, null);
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"BOLT {_time:0.00}s at={GlobalPosition:0.00}");
+    }
+
     /// <summary>A frame of it; false once it is over.</summary>
     private bool Startled(float dt)
     {

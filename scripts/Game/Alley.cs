@@ -93,10 +93,9 @@ public partial class Alley : Node3D
         _player.Plants.AddRange(_plants);
         _player.Things.AddRange(_things);
         foreach (var thing in _things) (thing.Striker, thing.Among) = (_player, _things);
-        _player.Pictures.AddRange(_drawings);
         foreach (var hung in _drawings) hung.Cat = _player;
         _propped.Cat = _player;
-        _propped.Moved = OpenHollow;
+        _propped.Fallen = OpenHollow;
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
@@ -121,7 +120,7 @@ public partial class Alley : Node3D
 
         // (No words on the screen, ever: the game tells what it has to tell by its drawings.)
         AddChild(new Life { Name = "Life" });
-        AddChild(new Memory { Player = _player, View = _view, Hung = _drawings });
+        AddChild(new Memory { Player = _player, View = _view, Hung = _drawings, Waits = () => _propped.Unsafe });
 
         if (Shot.Args.ContainsKey("coplanar")) CallDeferred(MethodName.PrintCoplanar);
         // For checking: shot= saves a frame; drive=run runs up the lane to the street.
@@ -216,13 +215,12 @@ public partial class Alley : Node3D
         if (drive == "hollow") GoIntoHollow();
         if (drive == "barrels") ClimbBarrels();
         if (drive == "knock") KnockThings();
-        // drive=next (with at= before the first drawing): the paw key at 1 s, then runs across to the next from=<s>, for go=<s>, aslant by slant=, and the key again.
+        // drive=next (with at= by the drawings): stands, then runs across from=<s>, for go=<s>, aslant by slant=.
         if (drive == "next")
         {
             float from = Shot.Number("from", 3f), stop = from + Shot.Number("go", 0.7f);
             _player.Driver = t =>
             {
-                if (t is > 1f and < 1.02f || t > stop + 0.3f && t < stop + 0.32f) _player.Paw();
                 return t > from && t < stop ? (new Vector2(1f, Shot.Number("slant", 0f)).Normalized(), (int)Shot.Number("gait", 3f), false) : (Vector2.Zero, 0, false);
             };
         }

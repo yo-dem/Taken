@@ -155,6 +155,7 @@ public partial class CatController : CharacterBody3D
         float viewYaw = Mathf.Atan2(forward.X, forward.Z); // the model faces +Z
         wanted = HeldOut(way, wanted, viewYaw);
         wanted = HeldPushing(way, wanted);
+        if (_boltFor > 0f) (_boltFor, wanted, rung, leap) = (_boltFor - dt, _boltWay, 3, false);
         if (_cuddle is not null && BeingFond(dt, way, wanted, leap)) return;
         if (_batting && Bat(dt, wanted, leap)) return;
         if (_bed is { } bed && GoToBed(bed, dt, wanted, leap)) return;

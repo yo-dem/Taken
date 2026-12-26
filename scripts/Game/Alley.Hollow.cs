@@ -29,12 +29,10 @@ public partial class Alley
     private void BehindPicture(Node3D room)
     {
         const float Scale = 1.4f;
-        _propped = new Propped { Name = "Propped", Of = Drawing.Leaving, Wide = Drawing.Size.X * Scale, High = Drawing.Size.Y * Scale, Slides = -0.74f, Position = new Vector3(HoleX, 0f, RoomBack + 0.006f) };
+        _propped = new Propped { Name = "Propped", Of = Drawing.Leaving, Wide = Drawing.Size.X * Scale, High = Drawing.Size.Y * Scale, Position = new Vector3(HoleX, 0f, RoomBack + 0.006f) };
         room.AddChild(_propped);
         var drawing = Picture(_propped.Board, Vector3.Zero, Drawing.Leaving);
-        drawing.Wide = _propped.Wide / 2f - 0.1f;
-        (drawing.Stand, drawing.Out) = (_propped, _propped.High / 2f * Mathf.Sin(Propped.Leans));
-        drawing.Taken += _propped.Shove;
+        (drawing.Stand, drawing.Aside) = (_propped, _propped.Wide / 2f + 0.3f);
         drawing.Transform = Transform3D.Identity.ScaledLocal(new Vector3(Scale, Scale, 0.6f));
         // Fallen plaster by it, and a cold light round its edges.
         var random = new RandomNumberGenerator { Seed = 5 };
@@ -80,7 +78,6 @@ public partial class Alley
     private void InHollow()
     {
         const float X0 = HoleX - LowWide, X1 = HoleX + LowWide, Far = HollowZ - LowWide, Near = HollowZ + LowWide, Start = RoomBack - 0.1f, On = GrateX + 0.45f;
-        const float Deep = Near - Start;
         var brick = Night.Rough(new Color(0.42f, 0.3f, 0.27f), 0.07f, 0.16f, 3f, 0.2f, 0.003f);
         brick.SetShaderParameter("brick", new Vector2(0.13f, 0.042f));
         brick.SetShaderParameter("mortar", 0.007f);
@@ -216,7 +213,7 @@ public partial class Alley
         _spine = [door, .. bend, nook0, nook1, last];
     }
 
-    /// <summary>The picture slides away: the way is there.</summary>
+    /// <summary>The picture comes down: the way is there.</summary>
     private void OpenHollow()
     {
         _hollow.Visible = true;
@@ -273,14 +270,15 @@ public partial class Alley
     }
 
     /// <summary>
-    /// drive=hollow: takes the drawing of the ship (aside= off= from there), which slides away, then in, through, to the
-    /// grating, back and out: AWAY, IN, NOOK, GRATE, BACK, OUT. from=nook begins there; turn=1 turns back in the first stretch. mad=1 (seed=) any way at all from the small place, STUCK, LOST.
+    /// drive=hollow: takes the drawing of the ship (aside= off= facing=<degrees> from there; in=<s> runs in under it then), which falls, then in, through, to the
+    /// grating, back and out: FELL, IN, NOOK, GRATE, BACK, OUT. from=nook begins there; turn=1 turns back in the first stretch. mad=1 (seed=) any way at all from the small place, STUCK, LOST.
     /// </summary>
     private void GoIntoHollow()
     {
         _player.View = null; // (its forward is then the end's -z)
         bool turn = Shot.Args.ContainsKey("turn");
         _player.Position = _end.ToGlobal(new Vector3(HoleX + Shot.Number("aside", 0f), 0.02f, RoomBack + Shot.Number("off", 0.75f)));
+        _player.Rotation = new Vector3(0f, Mathf.DegToRad(Shot.Number("facing", 0f)), 0f);
         int step = 0;
         float since = 0f, said = 0f, until = 0f, moved = 0f;
         var random = new RandomNumberGenerator { Seed = (ulong)Shot.Number("seed", 1f) };
@@ -292,7 +290,7 @@ public partial class Alley
             var at = _end.ToLocal(_player.GlobalPosition);
             if (nook && step == 0)
             {
-                if (t < 0.1f) { Memory.Seen.Add(Drawing.Leaving); _propped.Shove(); }
+                if (t < 0.1f) Memory.Seen.Add(Drawing.Leaving);
                 if (t < 4f) return (Vector2.Zero, 0, false);
                 _player.Position = _end.ToGlobal(new Vector3(2.6f, 0.02f, HollowZ - 0.1f));
                 step = 3; since = t;
@@ -312,8 +310,8 @@ public partial class Alley
             {
                 case 0:
                     if (t < 0.5f) return (Vector2.Zero, 0, false);
-                    if (t < 0.52f) _player.Paw();
-                    if (_propped.Away) Next("AWAY", t);
+                    if (_propped.Down >= 0f) Next("FELL", t);
+                    if (t > Shot.Number("in", 99f)) return (Vector2.Down, 3, false);
                     return (Vector2.Zero, 0, false);
                 case 1:
                     if (_player.Crawling is not null) Next("IN", t);

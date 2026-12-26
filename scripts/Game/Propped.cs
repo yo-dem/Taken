@@ -3,34 +3,36 @@ using Godot;
 namespace Taken.Game;
 
 /// <summary>
-/// A large drawing stood on the floor, leaning on a wall. When the cat puts its paw to it, to take what is on it into the
-/// memory, it no longer stands safely: once the copy has flown off (it would hide it) it slides away along the wall, scraping, and
-/// comes to stand a little crooked further on: never toward the cat, and not while the cat is in its way.
+/// A large drawing stood on the floor, leaning on a wall. It rocks a little when brushed. Once taken into the memory it no
+/// longer stands safely: it slips by jerks, and when the copy has flown off (it would hide it) it comes down flat on its
+/// back, the drawing up, in nobody's way. Never onto the cat: that is startled away first, and until it is out of the way, and
+/// kept out by something unseen while it falls, it only rocks.
 /// Its own place is the wall's foot, its z out into the room.
 /// </summary>
 public partial class Propped : StaticBody3D
 {
     public required Drawing Of;
     public required float Wide, High;
-
-    /// <summary>How far it slides, along its own x (metres).</summary>
-    public required float Slides;
     public CatController Cat = null!;
 
-    /// <summary>What to do as it begins to slide.</summary>
-    public System.Action? Moved;
+    /// <summary>What to do as it begins to come down.</summary>
+    public System.Action? Fallen;
 
-    /// <summary>It stands where it slid to, and leaves the way free.</summary>
-    public bool Away { get; private set; }
+    /// <summary>It has come down, and how long ago (seconds).</summary>
+    public float Down { get; private set; } = -1f;
+
+    /// <summary>Taken, and about to fall, or falling: nothing should hide it.</summary>
+    public bool Unsafe => _taken > 0f && Down < 1.5f;
 
     /// <summary>What is drawn, by its middle.</summary>
     public readonly Node3D Board = new();
 
-    /// <summary>How far from upright it stands (radians).</summary>
-    public const float Leans = 0.21f;
-    private const float Thick = 0.022f, Lasts = 0.95f, Crooked = 0.06f; // how long it slides (seconds); how it ends up (radians)
+    private const float Leans = 0.21f, Slips = 0.27f; // how it stands; and once it is no longer safe (radians)
+    private const float Warns = 0.7f;                 // so long before it could fall it frightens the cat off (seconds)
+    private const float Thick = 0.022f;
     private readonly CollisionShape3D _shape = new();
-    private float _rock, _rocking, _slid = -1f; // since it began to slide (seconds)
+    private float _lean = Leans, _leaning, _rock, _rocking, _taken;
+    private bool _falls;
 
     public override void _Ready()
     {
@@ -39,95 +41,125 @@ public partial class Propped : StaticBody3D
         AddChild(_shape);
         AddChild(Board);
         Lay();
-        if (Memory.Seen.Contains(Of)) CallDeferred(MethodName.Shove); // taken before this place was entered again
+        // Taken before this place was entered again: it lies there.
+        if (Memory.Seen.Contains(Of)) CallDeferred(MethodName.Fall);
     }
 
-    private float _due = -1f; // in so long it goes (seconds)
-
-    /// <summary>The cat's paw on it: it rocks, and before long it goes.</summary>
-    public void Shove()
-    {
-        if (_due >= 0f || _slid >= 0f) return;
-        (_due, _rocking) = (Memory.Shows, 0.35f);
-    }
-
-    /// <summary>Whether the cat is where it would slide to.</summary>
-    private bool InItsWay()
+    /// <summary>Where it comes down, and a little round it, is the cat there?</summary>
+    private bool Under()
     {
         var cat = ToLocal(Cat.GlobalPosition);
-        return cat.Z < High * Mathf.Sin(Leans) + 0.1f && cat.X < 0.1f - Wide / 2f && cat.X > Slides - Wide / 2f - 0.2f;
+        return cat.Y < 0.7f && Mathf.Abs(cat.X) < Wide / 2f + Round && cat.Z < High + Round && cat.Z > -0.1f;
     }
 
-    private void Go()
-    {
-        _slid = 0f;
-        _rocking = 0.5f;
-        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"PICTURE slides cat={Cat.GlobalPosition:0.00}");
-        Dust();
-        Moved?.Invoke();
-        GetTree().CreateTimer(0.12f).Timeout += () =>
-        {
-            var cat = ToLocal(Cat.GlobalPosition);
-            Cat.Startle(ToGlobal(new Vector3(Mathf.Clamp(cat.X, -Wide / 2f, Wide / 2f), 0f, 0f)), 0.5f);
-        };
-    }
+    private const float Round = 0.17f;
+    private float _warned;
+    private StaticBody3D? _guard;
 
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        if (_due >= 0f && (_due -= dt) <= 0f)
+        if (_falls) { Come(dt); return; }
+        var cat = ToLocal(Cat.GlobalPosition);
+        if (Mathf.Abs(cat.X) > 3f || cat.Z > 3f) return;
+        bool brushed = Mathf.Abs(cat.X) < Wide / 2f + 0.12f && cat.Z < High * Mathf.Sin(_lean) + 0.29f && Cat.Cat.Speed > 0.05f;
+        if (Memory.Seen.Contains(Of))
         {
-            if (InItsWay()) _due = 0.2f;
-            else { _due = -1f; Go(); }
-        }
-        if (_slid >= 0f && !Away)
-        {
-            _slid += dt;
-            if (_slid % 0.13f < dt) _rocking += 0.35f; // it catches on the floor, and goes on
-            if (_slid >= Lasts)
+            if (_taken == 0f) _rocking += 0.25f;
+            _taken += dt;
+            // It slips a little, by jerks, and rocks from corner to corner.
+            _lean = Leans + (Slips - Leans) * Mathf.Min(1f, Mathf.Floor(_taken * 1.4f) / 5f);
+            if (_taken % 1.4f < dt) _rocking += 0.12f;
+            float falls = Memory.Shows;
+            if (_taken > falls - Warns && Under() && (_warned -= dt) <= 0f)
             {
-                Away = true;
-                _rocking += 0.7f;
-                if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"PICTURE away cat={Cat.GlobalPosition:0.00}");
+                _rocking += 0.5f;
+                _warned = 0.5f;
+                Frighten();
             }
+            if (_taken > falls && !Under()) { Fall(); return; }
         }
-        if (Mathf.Abs(_rock) < 1e-4f && Mathf.Abs(_rocking) < 1e-3f && (_slid < 0f || Away)) return;
-        _rocking += (-190f * _rock - 6f * _rocking) * dt;
+        else if (brushed) _rocking += 0.9f * dt;
+        _rocking += (-160f * _rock - 3.5f * _rocking) * dt;
         _rock += _rocking * dt;
         Lay();
     }
 
-    private void Dust()
+    /// <summary>Off, whichever way it is nearest out of it, and has room.</summary>
+    private void Frighten()
     {
+        var cat = ToLocal(Cat.GlobalPosition);
+        float side = Mathf.Abs(cat.X) < 0.05f ? -1f : Mathf.Sign(cat.X), aside = Wide / 2f + Round - Mathf.Abs(cat.X), out_ = High + Round - cat.Z;
+        var way = aside < out_ * 0.6f ? GlobalBasis.X * side : GlobalBasis.Z;
+        Cat.Bolt(way.Normalized(), ToGlobal(new Vector3(cat.X, 0f, 0f)), High + Round + 0.05f);
+    }
+
+    private void Fall()
+    {
+        if (_falls) return;
+        (_falls, _leaning) = (true, 0.25f);
+        _shape.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"PICTURE falls cat={Cat.GlobalPosition:0.00}");
+        _guard = new StaticBody3D { Position = new Vector3(0f, 0.25f, (High + 0.05f) / 2f) };
+        _guard.SetMeta(CatController.NoClimb, true);
+        _guard.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(Wide + 0.06f, 0.5f, High + 0.05f) } });
+        AddChild(_guard);
+        Fallen?.Invoke();
+    }
+
+    private void Come(float dt)
+    {
+        if (Down >= 0f) { Down += dt; if (Down > 1.6f) SetPhysicsProcess(false); }
+        if (Down < 0f && Under() && ToLocal(Cat.GlobalPosition).Z < High * Mathf.Sin(_lean) + 0.06f && Mathf.Abs(ToLocal(Cat.GlobalPosition).X) < Wide / 2f + 0.05f && Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ONIT lean={_lean:0.00} cat={ToLocal(Cat.GlobalPosition):0.00}");
+        _leaning += 8f * Mathf.Sin(_lean) * dt;
+        _lean += _leaning * dt;
+        _rock = Mathf.MoveToward(_rock, 0f, dt * 0.2f);
+        if (_lean >= Mathf.Pi / 2f)
+        {
+            _lean = Mathf.Pi / 2f;
+            if (Down < 0f) Land();
+            _leaning = _leaning > 1f ? -0.14f * _leaning : 0f;
+        }
+        Lay();
+    }
+
+    /// <summary>Flat: only the paws feel it from now on; dust flies up all round.</summary>
+    private void Land()
+    {
+        Down = 0f;
+        _guard?.QueueFree();
+        // Close by, still and looking, it starts at the noise.
+        var far = (Cat.GlobalPosition - ToGlobal(new Vector3(0f, 0f, High / 2f))).Length();
+        if (far < 1.3f && Cat.Cat.Speed < 0.05f) Cat.Startle(ToGlobal(new Vector3(0f, 0f, High / 2f)), far + 0.1f);
+        var top = new StaticBody3D { CollisionLayer = CatController.PawLayer, CollisionMask = 0, Position = new Vector3(0f, Thick / 2f, High / 2f) };
+        top.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(Wide, Thick, High) } });
+        AddChild(top);
         var soft = new GradientTexture2D
         {
             Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1f, 0.5f), Width = 64, Height = 64,
             Gradient = new Gradient { Colors = [new Color(1f, 1f, 1f, 0.5f), new Color(1f, 1f, 1f, 0f)], Offsets = [0f, 1f] },
         };
-        var fade = new Gradient { Colors = [new Color(0.72f, 0.64f, 0.56f, 0f), new Color(0.72f, 0.64f, 0.56f, 0.36f), new Color(0.72f, 0.64f, 0.56f, 0f)], Offsets = [0f, 0.15f, 1f] };
+        var fade = new Gradient { Colors = [new Color(0.72f, 0.64f, 0.56f, 0f), new Color(0.72f, 0.64f, 0.56f, 0.42f), new Color(0.72f, 0.64f, 0.56f, 0f)], Offsets = [0f, 0.15f, 1f] };
         var dust = new CpuParticles3D
         {
-            Position = new Vector3(0f, 0.02f, 0.1f), Amount = 22, Lifetime = 1.6f, OneShot = true, Explosiveness = 0.6f, Emitting = true,
-            EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(Wide / 2f, 0.01f, 0.06f),
-            Direction = Vector3.Up, Spread = 80f, InitialVelocityMin = 0.06f, InitialVelocityMax = 0.28f, Gravity = new Vector3(0f, -0.04f, 0f), DampingMin = 0.25f, DampingMax = 0.4f,
-            ScaleAmountMin = 0.5f, ScaleAmountMax = 1.2f, ColorRamp = fade,
-            Mesh = new QuadMesh { Size = new Vector2(0.15f, 0.15f) },
+            Position = new Vector3(0f, 0.02f, High / 2f), Amount = 34, Lifetime = 1.7f, OneShot = true, Explosiveness = 0.95f, Emitting = true,
+            EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(Wide / 2f, 0.01f, High / 2f),
+            Direction = Vector3.Up, Spread = 80f, InitialVelocityMin = 0.1f, InitialVelocityMax = 0.4f, Gravity = new Vector3(0f, -0.04f, 0f), DampingMin = 0.25f, DampingMax = 0.4f,
+            ScaleAmountMin = 0.5f, ScaleAmountMax = 1.3f, ColorRamp = fade,
+            Mesh = new QuadMesh { Size = new Vector2(0.17f, 0.17f) },
             MaterialOverride = new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha, VertexColorUseAsAlbedo = true, AlbedoTexture = soft, BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, BillboardKeepScale = true, Roughness = 1f, MetallicSpecular = 0f },
         };
         AddChild(dust);
         GetTree().CreateTimer(3f).Timeout += dust.QueueFree;
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"PICTURE down cat={Cat.GlobalPosition:0.00}");
     }
 
-    /// <summary>Its foot on the floor, its top on the wall, as far along it as it has got.</summary>
+    /// <summary>Its foot on the floor, its top on the wall; as it comes down it turns a little askew.</summary>
     private void Lay()
     {
-        // Off at once, slower and slower.
-        float left = 1f - Mathf.Clamp(_slid / Lasts, 0f, 1f), gone = _slid < 0f ? 0f : 1f - left * left;
-        float roll = 0.018f + _rock * 0.6f + Crooked * gone;
-        var turn = new Basis(Vector3.Right, -Leans) * new Basis(Vector3.Back, roll);
-        // (Askew it stands on a corner.)
-        float up = High / 2f * Mathf.Cos(roll) + Wide / 2f * Mathf.Abs(Mathf.Sin(roll));
-        var middle = new Vector3(Slides * gone, up * Mathf.Cos(Leans) + 0.002f, High / 2f * Mathf.Sin(Leans));
+        float down = Mathf.Clamp((_lean - Slips) / (Mathf.Pi / 2f - Slips), 0f, 1f);
+        var turn = Basis.FromEuler(new Vector3(0f, 0.09f * down, 0f)) * new Basis(Vector3.Right, -_lean) * new Basis(Vector3.Back, 0.018f + _rock);
+        var middle = new Vector3(-0.04f * down, High / 2f * Mathf.Cos(_lean) + 0.012f * Mathf.Cos(_lean) + 0.001f, High / 2f * Mathf.Sin(_lean) + 0.03f * down);
         _shape.Transform = new Transform3D(turn, middle + turn.Z * Thick / 2f);
         Board.Transform = new Transform3D(turn, middle);
     }
