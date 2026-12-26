@@ -52,9 +52,15 @@ bordo del marciapiede oltre lo sbarramento e due a terra vicino al fioraio. Con 
 a quello più vicino e gli dà tre colpetti con una zampa; tenendo premuto continua. Oltre un bordo il vasetto cade e si
 rompe. Non servono a nessun enigma.
 
+## Il garage
+
+Dietro la saracinesca c'è il garage di chi viveva col gatto: la bicicletta appesa con il cestino e la coperta, le botti, il
+motorino sul cavalletto, il banco con gli attrezzi e una barchetta lasciata a metà, gli scaffali, le gomme. Sotto la
+bicicletta ci sono il cuscino e la ciotola. La porta in fondo è chiusa col lucchetto: per ora non porta da nessuna parte.
+
 ## I disegni
 
-Raccontano la storia. Nella stanza dietro la saracinesca ce ne sono due: il padrone col gatto, e il padrone che sale su
+Raccontano la storia. Nel garage dietro la saracinesca ce ne sono due: il padrone col gatto, e il padrone che sale su
 una nave mentre il gatto resta sul molo. Quando il gatto va proprio davanti a uno (a circa un metro dal muro), uno alla volta, la visuale si avvicina da sola, attorno si fa buio e sfocato: con un click in qualsiasi punto, o con E, il disegno vola nella memoria, che si
 apre con TAB o I. I posti sono dodici: quelli vuoti, tratteggiati, fanno capire quanti disegni mancano. Finché un disegno non è preso, il gattino lì vicino volta la testa verso di lui più e più volte. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.
 

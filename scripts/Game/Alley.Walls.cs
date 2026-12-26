@@ -7,7 +7,7 @@ namespace Taken.Game;
 public partial class Alley
 {
     /// <summary>
-    /// drive=walls (seed=<n>, only=<n> that try alone, space=1 with Space now and then): set down anywhere in the level, again and again, it goes one way, then a little aside
+    /// drive=walls (seed=<n>, only=<n> that try alone, space=1 with Space now and then, garage=1 only in the garage): set down anywhere in the level, again and again, it goes one way, then a little aside
     /// (or, one in three, the way held turns slowly, as the view does when playing). ONSPOT tells each time its legs went on with it held still.
     /// </summary>
     private void AgainstWalls()
@@ -38,7 +38,7 @@ public partial class Alley
                 if (n % 40 == 0) GD.Print($"TRIES {n} spells={spells}");
                 shown = n;
                 random.Seed = (ulong)(seed * 100003 + n);
-                do start = random.Randf() < 0.3f ? new Vector3(random.RandfRange(0.1f, 13.9f), 0f, random.RandfRange(-3.4f, -0.6f)) : new Vector3(random.RandfRange(0.1f, 2.9f), 0f, random.RandfRange(-0.5f, 27.5f));
+                do start = Shot.Args.ContainsKey("garage") ? _end.ToGlobal(new Vector3(random.RandfRange(RoomLeft, RoomRight), 0f, random.RandfRange(RoomBack, -0.9f))) : random.Randf() < 0.3f ? new Vector3(random.RandfRange(0.1f, 13.9f), 0f, random.RandfRange(-3.4f, -0.6f)) : new Vector3(random.RandfRange(0.1f, 2.9f), 0f, random.RandfRange(-0.5f, 27.5f));
                 while (!Free(ref start) && ++tries < 100000);
                 way = Vector3.Back.Rotated(Vector3.Up, random.Randf() * Mathf.Tau);
                 (gait, turning) = (random.Randf() < 0.25f ? 2 : 3, random.Randf() < 0.35f);

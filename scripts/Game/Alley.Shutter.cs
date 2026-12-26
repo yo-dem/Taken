@@ -9,7 +9,7 @@ namespace Taken.Game;
 /// counterweight is a tray hung on the other end of the rope. The florist's cart, pushed along its rails to
 /// the heap of crates, is the step up to them; from the crates onto the tray the cat's own weight takes it
 /// down, and the shutter goes up; let go of, the tray comes up again, slowly, and the shutter down: a quick cat
-/// gets in, and the shutter jams there. Behind the shutter, the room of someone who kept a cat.
+/// gets in, and the shutter jams there. Behind the shutter, the garage of someone who kept a cat (Alley.Garage.cs).
 /// All of it is built in the end's own space (<see cref="_end"/>), turned about: there the wall is at z = -0.5 and
 /// the lane comes toward +z. At the lane's other end, behind the cat as it begins, a shutter like it, shut for good.
 /// </summary>
@@ -251,51 +251,6 @@ public partial class Alley
 
     // ---- Behind the shutter ----
 
-    private OmniLight3D _roomLight = null!;
-    private float _glimmer;
-
-    /// <summary>A small warm room: a lamp still lit, a cushion by a bowl, a chair, two drawings on the wall: the two of them, and one leaving.</summary>
-    private void Room(float front)
-    {
-        const float Left = 0.05f, Right = 2.25f, Back = -2.9f, High = 1.9f, T = 0.1f;
-        var plaster = Night.Rough(new Color(0.62f, 0.46f, 0.38f), 0.12f, 0.1f, 2.5f, 0.15f, 0.0015f);
-        var boards = Plain(new Color(0.46f, 0.33f, 0.24f));
-        float deep = front - Back;
-        Box(new Vector3(Left - T, 0f, Back - T), new Vector3(Right - Left + 2f * T, High, T), plaster);
-        Box(new Vector3(Left - T, 0f, Back), new Vector3(T, High, deep), plaster);
-        Box(new Vector3(Right, 0f, Back), new Vector3(T, High, deep), plaster);
-        Box(new Vector3(Left - T, High, Back - T), new Vector3(Right - Left + 2f * T, T, deep + T), Plain(new Color(0.34f, 0.27f, 0.24f)));
-        // A floor of boards, from the threshold in; solid under them.
-        const float Floor = 0.012f;
-        Box(new Vector3(Left, -0.5f, Back), new Vector3(Right - Left, 0.5f + Floor - 0.004f, deep - 0.002f), Plain(new Color(0.12f, 0.08f, 0.06f)));
-        for (int i = 0; i < 11; i++)
-            Box(new Vector3(Left + i * 0.2f + 0.003f, 0f, Back), new Vector3(0.194f, Floor, deep), i % 3 == 1 ? Plain(new Color(0.42f, 0.3f, 0.22f)) : boards);
-        Box(new Vector3(DoorX, 0f, front), new Vector3(DoorWide, 0.008f, EndWall - front), Plain(new Color(0.3f, 0.29f, 0.3f)));
-
-        var room = new Node3D { Position = new Vector3(0f, Floor, 0f) };
-        _end.AddChild(room);
-        // The lamp on its wire.
-        var lamp = new Vector3(1.05f, 1.35f, -1.75f);
-        Stick(room, lamp + Vector3.Up * 0.05f, new Vector3(lamp.X, High - Floor, lamp.Z), 0.006f, new Color(0.08f, 0.08f, 0.08f));
-        room.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.15f, Height = 0.11f, RadialSegments = 9, Rings = 1, CapBottom = false }, MaterialOverride = Plain(new Color(0.72f, 0.36f, 0.28f)), Position = lamp + Vector3.Up * 0.02f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        Night.Panel(room, lamp - Vector3.Up * 0.035f, new Vector3(0.05f, 0.05f, 0.05f), new Color(1f, 0.75f, 0.42f), 4f);
-        _roomLight = new OmniLight3D { Position = lamp - Vector3.Up * 0.1f, LightColor = new Color(1f, 0.66f, 0.36f), LightEnergy = 1.7f, OmniRange = 2.3f, OmniAttenuation = 1.1f };
-        room.AddChild(_roomLight);
-
-        // Someone's chair, and by the side wall the cat's things: a cushion, worn hollow, and a bowl of milk.
-
-        var bed = new Vector3(1.98f, 0f, -1.75f); // along the side wall, clear of the drawings
-        Cushion(room, bed, 0.2f);
-        Chair(room, new Vector3(1.8f, 0f, -2.45f), -28f);
-
-        var bowl = new Bowl { Name = "Bowl", Position = new Vector3(2.0f, 0f, -1.05f), Clay = Plain(new Color(0.45f, 0.62f, 0.72f)), Dark = Plain(new Color(0.2f, 0.27f, 0.32f)), White = Plain(new Color(0.96f, 0.95f, 0.9f)) };
-        room.AddChild(bowl);
-        _bowls.Add(bowl);
-
-        Picture(room, new Vector3(0.56f, 0.6f, Back + 0.006f), Drawing.Together);
-        Picture(room, new Vector3(1.22f, 0.62f, Back + 0.006f), Drawing.Leaving);
-    }
-
     /// <summary>
     /// A chair, a shawl left over its back: the cat walks under it between the legs, jumps up onto the seat, and sleeps
     /// there as on a cushion. Its legs are bodies of their own, walked round (CatController.Leg); seat and back vanish but
@@ -389,13 +344,6 @@ public partial class Alley
         _drawings.Add((drawing, picture));
     }
 
-    /// <summary>The lamp in the room is not quite steady.</summary>
-    private void Glimmer()
-    {
-        _glimmer += (float)GetProcessDeltaTime();
-        _roomLight.LightEnergy = 1.7f * (1f + 0.05f * Mathf.Sin(_glimmer * 7.3f) * Mathf.Sin(_glimmer * 2.1f));
-    }
-
     // ---- For checking ----
 
     /// <summary>drive=roll: pushes the cart until letgo= seconds, then lets go (space=(s): Space then; again=(s): pushes on again from then); ahead=1 stands before it instead, shoved from afar;
@@ -445,7 +393,7 @@ public partial class Alley
             var at = where.ToLocal(_player.GlobalPosition);
             if (Shot.Args.ContainsKey("paw") && t % 1.3f < 0.017f) _player.Paw();
             if (at.DistanceTo(spot) > 0.3f) (spot, ways) = (at, 0);
-            if (at.Y < -0.05f || at.Y > 2.5f || at.X < 0f || at.X > Width) GD.Print($"OUT {t:0.0}s at={at:0.00}");
+            if (at.Y < -0.05f || at.Y > 2.5f || at.X < (at.Z < EndWall ? RoomLeft : 0f) || at.X > (at.Z < EndWall ? RoomRight : Width)) GD.Print($"OUT {t:0.0}s at={at:0.00}");
             if (t > said) GD.Print($"AT {said = t + 5f:0} {at:0.00} sunk={_sunk:0.00} cart={_cart.At:0.00}");
             if (t > until)
             {

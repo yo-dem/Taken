@@ -168,13 +168,13 @@ public partial class Alley
         float next = 0f, best = 0f, since = 0f, said = 0f;
         var (way, spot, start) = (Vector2.Zero, Vector3.Zero, Vector3.Zero);
         if (!Shot.Args.ContainsKey("view")) _player.View = null;
-        bool Free(Vector3 at) => _end.ToLocal(at) is var p && p.X is > 0.2f and < 2.1f && p.Z is > -2.75f and < -0.8f;
+        bool Free(Vector3 at) => _end.ToLocal(at) is var p && p.X is > 0.3f and < 2.35f && p.Z is > -3.9f and < -1.4f;
         _player.Driver = t =>
         {
             var at = _player.GlobalPosition;
             if (mad)
             {
-                if (!Free(at) && !(_end.ToLocal(at) is var q && q.X is > 0.05f and < 2.25f && q.Z is > -2.9f and < 0.5f)) GD.Print($"OUT {t:0.0}s at={_end.ToLocal(at):0.00}");
+                if (!Free(at) && !(_end.ToLocal(at) is var q && q.X is > RoomLeft and < RoomRight && q.Z is > RoomBack and < 0.5f)) GD.Print($"OUT {t:0.0}s at={_end.ToLocal(at):0.00}");
                 if (at.DistanceTo(spot) > 0.15f) (spot, since) = (at, t);
                 if (t > since + 6f) { GD.Print($"STUCK {t:0.0}s at={_end.ToLocal(at):0.00} from the chair {at - middle:0.00}"); since = t; }
                 if (t > next || (_player.Settled && (at - middle).Length() > 0.9f))
