@@ -101,18 +101,80 @@ public partial class Alley
     /// <summary>Gives a piece of paper a look of its own that can go (its "gone", 0 to 1).</summary>
     private ShaderMaterial Vanishing(MeshInstance3D mesh)
     {
-        var look = (ShaderMaterial)mesh.MaterialOverride.Duplicate();
+        var look = VanishingPaper((ShaderMaterial)mesh.MaterialOverride);
+        mesh.MaterialOverride = look;
+        // Tape, labels and flaps go for good; of the box itself the edges stay.
+        var size = mesh.Mesh.GetAabb().Size;
+        if (size[(int)size.MinAxisIndex()] > 0.1f) _veils[look] = Veil(size, look.GetShaderParameter("colour"));
+        return look;
+    }
+
+    private ShaderMaterial VanishingPaper(ShaderMaterial paper)
+    {
+        var look = (ShaderMaterial)paper.Duplicate();
         // The paper, with holes in it as it goes; a shader of its own, as holes cost a little everywhere.
         _vanishingPaper ??= new Shader
         {
             Code = look.Shader.Code.Replace("void fragment() {", "uniform float gone = 0.0;\nvoid fragment() {\n\tif (!IN_SHADOW_PASS && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) < gone) discard;"),
         };
         look.Shader = _vanishingPaper;
-        mesh.MaterialOverride = look;
-        // Tape, labels and flaps go for good; of the box itself the edges stay.
-        var size = mesh.Mesh.GetAabb().Size;
-        if (size[(int)size.MinAxisIndex()] > 0.1f) _veils[look] = Veil(size, look.GetShaderParameter("colour"));
         return look;
+    }
+
+    /// <summary>
+    /// A large thing of many parts that vanishes when it hides the cat, as the cartons do: what it is made of, the few lines
+    /// that are left of it, and what is solid of it (the camera takes no notice of that).
+    /// </summary>
+    private void Vanishes(Node3D into, Pieces made, Pieces lines, StaticBody3D body, Vector3 size, Color colour)
+    {
+        var looks = new List<ShaderMaterial>();
+        made.Into(into, c => { var look = VanishingPaper(Plain(c)); looks.Add(look); return look; });
+        var ink = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = (colour.Lerp(new Color(0.86f, 0.81f, 0.72f), 0.5f) * 0.45f) with { A = 0f } };
+        var outline = lines.Into(into, _ => ink);
+        (outline.Visible, outline.CastShadow) = (false, GeometryInstance3D.ShadowCastingSetting.Off);
+        _outlines[looks[0]] = (outline, ink);
+        _screens.Add(new Screen(body, new Aabb(-size / 2f, size), looks) { Furniture = true });
+    }
+
+    /// <summary>The same for a wooden crate.</summary>
+    private void VanishingCrate(Vector3 min, Vector3 size)
+    {
+        var (into, own) = (_into, new Node3D { Name = "Crate" });
+        into.AddChild(own);
+        _into = own;
+        Crate(min, size);
+        _into = into;
+        var looks = new List<ShaderMaterial>();
+        foreach (var mesh in own.FindChildren("*", "MeshInstance3D", true, false)) looks.Add(Vanishing((MeshInstance3D)mesh));
+        _screens.Add(new Screen(own.GetChild<StaticBody3D>(0), new Aabb(-size / 2f, size), looks) { Furniture = true });
+    }
+
+    private readonly Dictionary<ShaderMaterial, (MeshInstance3D Lines, StandardMaterial3D Ink)> _outlines = [];
+
+    private const float Line = 0.0025f; // how thick the lines of what has vanished are (metres, half)
+
+    /// <summary>The edges of a box, as lines.</summary>
+    private static void Edges(Pieces lines, Vector3 min, Vector3 size, Color colour)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            float a = i % 2, b = i / 2;
+            lines.Rod(min + new Vector3(0f, a * size.Y, b * size.Z), min + new Vector3(size.X, a * size.Y, b * size.Z), Line, colour, 4);
+            lines.Rod(min + new Vector3(a * size.X, 0f, b * size.Z), min + new Vector3(a * size.X, size.Y, b * size.Z), Line, colour, 4);
+            lines.Rod(min + new Vector3(a * size.X, b * size.Y, 0f), min + new Vector3(a * size.X, b * size.Y, size.Z), Line, colour, 4);
+        }
+    }
+
+    /// <summary>Something round, as lines: rings along the axis of a frame (radius, height), and lines joining them.</summary>
+    private static void Rounds(Pieces lines, Transform3D frame, Color colour, int joined, params Vector2[] rings)
+    {
+        foreach (var ring in rings) lines.Ring(frame.TranslatedLocal(Vector3.Up * ring.Y), ring.X, Line, Line, 24, colour, 4);
+        for (int i = 0; i + 1 < rings.Length; i++)
+            for (int k = 0; k < joined; k++)
+            {
+                Vector3 At(Vector2 ring) => frame * new Vector3(0f, ring.Y, ring.X).Rotated(Vector3.Up, (k + 0.5f) * Mathf.Tau / joined);
+                lines.Rod(At(rings[i]), At(rings[i + 1]), Line, colour, 4);
+            }
     }
 
     private static ShaderMaterial Veil(Vector3 size, Variant colour)
@@ -132,6 +194,11 @@ public partial class Alley
         if (Mathf.IsEqualApprox(now, want)) return;
         now = Mathf.MoveToward(now, want, dt * 5f);
         look.SetShaderParameter("gone", now);
+        if (_outlines.TryGetValue(look, out var outline))
+        {
+            outline.Lines.Visible = now > 0f;
+            outline.Ink.AlbedoColor = outline.Ink.AlbedoColor with { A = 0.7f * Mathf.Min(now, 1f) };
+        }
         if (!_veils.TryGetValue(look, out var veil)) return;
         veil.SetShaderParameter("gone", now);
         look.NextPass = now > 0f ? veil : null;
@@ -222,11 +289,12 @@ public partial class Alley
     }
 
     /// <summary>Unseen and solid, and nothing to climb: round things too slight to stand on.</summary>
-    private void Solid(Vector3 min, Vector3 size)
+    private StaticBody3D Solid(Vector3 min, Vector3 size)
     {
         var body = new StaticBody3D { Position = min + size / 2f };
         body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
         body.SetMeta(CatController.NoClimb, true);
         _into.AddChild(body);
+        return body;
     }
 }

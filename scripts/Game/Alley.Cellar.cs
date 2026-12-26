@@ -104,7 +104,16 @@ public partial class Alley
         // The night, down the stairwell.
         _cellar.AddChild(new OmniLight3D { Position = new Vector3(-0.3f, 2.5f, -3.4f), LightColor = Cold, LightEnergy = 0.7f, OmniRange = 2.6f, OmniAttenuation = 1f, LightVolumetricFogEnergy = 0.6f });
 
-        void Stands(float x0, float x1, float z0, float z1, float high) => Solid(new Vector3(x0, 0f, z0), new Vector3(x1 - x0, high, z1 - z0));
+        // Everything large vanishes but for a few lines when it comes between the view and the cat. (Each in pieces of its own.)
+        var l = new Pieces();
+        void Stands(float x0, float x1, float z0, float z1, float high, Color colour)
+        {
+            var size = new Vector3(x1 - x0, high, z1 - z0);
+            Vanishes(_cellar, p, l, Solid(new Vector3(x0, 0f, z0), size), size, colour);
+            (p, l) = (new Pieces(), new Pieces());
+        }
+        p.Into(_cellar, Plain);
+        p = new Pieces();
 
         // The vat, a lid of boards over half of it, the must dark in the other; a crate to get up by.
         var vat = new Vector3(1.5f, Floor, -3.75f);
@@ -113,12 +122,20 @@ public partial class Alley
         var round = new StaticBody3D { Position = vat + Vector3.Up * VatHigh / 2f };
         round.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = VatWide, Height = VatHigh } });
         _cellar.AddChild(round);
-        Crate(new Vector3(1.24f, Floor, vat.Z + VatWide + 0.01f), new Vector3(0.52f, 0.38f, 0.4f));
+        Rounds(l, new Transform3D(Basis.Identity, vat), Oak, 6, new(VatWide, 0f), new(VatWide * 0.95f, VatHigh));
+        Vanishes(_cellar, p, l, round, new Vector3(2f * VatWide, VatHigh, 2f * VatWide), Oak);
+        (p, l) = (new Pieces(), new Pieces());
+        VanishingCrate(new Vector3(1.24f, Floor, vat.Z + VatWide + 0.01f), new Vector3(0.52f, 0.38f, 0.4f));
 
         // The press, by the wall next to the way in.
         var press = new Vector3(2.05f, Floor, -1.2f);
         Press(p, press);
-        Stands(press.X - 0.3f, press.X + 0.3f, press.Z - 0.3f, Front, 1.35f);
+        Rounds(l, new Transform3D(Basis.Identity, press), Oak, 6, new(0.2f, 0.26f), new(0.2f, 0.66f));
+        Rounds(l, new Transform3D(Basis.Identity, press), Oak, 0, new Vector2(0.27f, 0.24f));
+        l.Rod(press + Vector3.Up * 0.66f, press + Vector3.Up * 1.22f, Line, Oak, 4);
+        l.Rod(press + new Vector3(-0.28f, 0.965f, 0.1f), press + new Vector3(0.28f, 0.965f, -0.1f), Line, Oak, 4);
+        foreach (float a in new[] { 0.5f, 2.6f, 4.7f }) l.Rod(press + new Vector3(0f, 0f, 0.24f).Rotated(Vector3.Up, a), press + new Vector3(0f, 0.22f, 0.17f).Rotated(Vector3.Up, a), Line, Oak, 4);
+        Stands(press.X - 0.3f, press.X + 0.3f, press.Z - 0.3f, Front, 1.35f, Oak);
 
         // Casks lying along the back wall under the second flight, each on its cradle; a jug under a tap.
         foreach (float x in new[] { 2.62f, 1.9f, 1.18f })
@@ -134,31 +151,39 @@ public partial class Alley
             p.Rod(new Vector3(x, 0.23f, face), new Vector3(x, 0.23f, face + 0.07f), 0.012f, Mustard * 0.8f, 8);
             p.Rod(new Vector3(x, 0.23f, face + 0.055f), new Vector3(x, 0.185f, face + 0.055f), 0.008f, Mustard * 0.8f, 8);
             p.Box(new Vector3(x, 0.255f, face + 0.045f), new Vector3(0.045f, 0.01f, 0.012f), Mustard * 0.8f);
+            if (x == 1.9f) p.Turned(new Transform3D(Basis.Identity, new Vector3(1.9f, Floor, Back + 0.66f)), [new(0.045f, 0f), new(0.065f, 0.05f), new(0.05f, 0.11f), new(0.035f, 0.13f), new(0.042f, 0.15f)], 10, Slate);
+            Rounds(l, lying, Oak, 4, new(0.264f, 0f), new(0.3f, 0.28f), new(0.264f, 0.56f));
+            Stands(x == 1.18f ? 0.8f : x - 0.36f, x == 2.62f ? StairRight : x + 0.36f, Back, Back + 0.76f, 0.8f, Oak);
         }
-        p.Turned(new Transform3D(Basis.Identity, new Vector3(1.9f, Floor, Back + 0.66f)), [new(0.045f, 0f), new(0.065f, 0.05f), new(0.05f, 0.11f), new(0.035f, 0.13f), new(0.042f, 0.15f)], 10, Slate);
-        Stands(0.8f, StairRight, Back, Back + 0.76f, 0.8f);
 
         // Demijohns in their wicker, in the corner under the landing.
         foreach (var (x, z, size) in new[] { (0.48f, Back + 0.27f, 1f), (0.06f, Back + 0.25f, 1.1f), (-0.42f, Back + 0.3f, 1.05f), (0.27f, Back + 0.58f, 0.8f), (-0.13f, Back + 0.62f, 0.85f) })
+        {
             Demijohn(p, new Vector3(x, Floor, z), size);
-        Stands(Left, 0.8f, Back, Back + 0.8f, 1f);
+            Rounds(l, new Transform3D(Basis.Identity.Scaled(Vector3.One * size), new Vector3(x, Floor, z)), Wicker, 4, new(0.12f, 0f), new(0.165f, 0.23f), new(0.035f, 0.385f), new(0.035f, 0.46f));
+        }
+        Stands(Left, 0.8f, Back, Back + 0.8f, 0.6f, Wicker);
 
         // The still, on its hearth, by the wall under the last flight.
-        Still(p);
-        Stands(Left, StairLeft - 0.03f, -5.5f, -3.2f, 1.2f);
+        Still(p, l);
+        Stands(Left, StairLeft - 0.03f, -5.5f, -3.2f, 1.28f, Copper);
 
         // Bottles on two boards, under the top of the stair.
         const float RackZ = -2.35f, RackLong = 0.95f;
         foreach (float y in new[] { 0.32f, 0.74f })
         {
             p.Box(new Vector3(Left + 0.15f, y, RackZ), new Vector3(0.27f, 0.025f, RackLong), Oak);
+            Edges(l, new Vector3(Left + 0.015f, y - 0.0125f, RackZ - RackLong / 2f), new Vector3(0.27f, 0.025f, RackLong), Oak);
             for (int i = 0; i < 8; i++)
                 Bottle(p, new Vector3(Left + 0.1f + 0.09f * (i % 2), y + 0.0125f, RackZ - 0.4f + i * 0.113f), i % 5 == 2 ? Must * 1.4f : i % 3 == 0 ? Glass : GreenGlass, 1.05f + 0.1f * (i * 3 % 4) / 3f);
         }
         foreach (float z in new[] { -1f, 1f })
-            foreach (float x in new[] { 0.03f, 0.27f }) p.Box(new Vector3(Left + x, 0.5f, RackZ + z * RackLong / 2f), new Vector3(0.03f, 1f, 0.03f), Oak * 0.8f);
-        Stands(Left, Left + 0.3f, RackZ - 0.5f, RackZ + 0.5f, 1.02f);
-        p.Into(_cellar, Plain);
+            foreach (float x in new[] { 0.03f, 0.27f })
+            {
+                p.Box(new Vector3(Left + x, 0.5f, RackZ + z * RackLong / 2f), new Vector3(0.03f, 1f, 0.03f), Oak * 0.8f);
+                l.Rod(new Vector3(Left + x, 0f, RackZ + z * RackLong / 2f), new Vector3(Left + x, 1f, RackZ + z * RackLong / 2f), Line, Oak, 4);
+            }
+        Stands(Left, Left + 0.3f, RackZ - 0.5f, RackZ + 0.5f, 1.02f, Oak);
     }
 
     /// <summary>Upright staves held by hoops, wider below; boards laid over the back half, the must in the other.</summary>
@@ -215,7 +240,7 @@ public partial class Alley
     }
 
     /// <summary>A copper still on a brick hearth, embers under it; its neck bends over to a cask with the coil in it, that drips into a jug.</summary>
-    private void Still(Pieces p)
+    private void Still(Pieces p, Pieces l)
     {
         const float X = CellarLeft + 0.33f, HearthZ = -4.95f, CaskZ = -3.75f, Hearth = 0.42f;
         var bricks = new Color(0.5f, 0.27f, 0.21f);
@@ -239,6 +264,9 @@ public partial class Alley
         // The boiler and its helmet.
         var pot = new Vector3(X, CellarFloor + Hearth + 0.015f, HearthZ);
         var upright = new Transform3D(Basis.Identity, pot);
+        Edges(l, new Vector3(X - 0.31f, CellarFloor, HearthZ - 0.35f), new Vector3(0.62f, Hearth, 0.7f), Copper);
+        Rounds(l, upright, Copper, 4, new(0.2f, 0f), new(0.28f, 0.15f), new(0.13f, 0.36f), new(0.17f, 0.47f), new(0.04f, 0.68f));
+        Rounds(l, new Transform3D(Basis.Identity, new Vector3(X, CellarFloor + 0.14f, CaskZ)), Copper, 4, new(0.22f, 0f), new(0.25f, 0.31f), new(0.22f, 0.62f));
         p.Turned(upright, [new(0.2f, 0f), new(0.27f, 0.07f), new(0.28f, 0.19f), new(0.24f, 0.3f), new(0.13f, 0.36f)], 16, Copper);
         p.Turned(upright, [new(0.135f, 0.355f), new(0.145f, 0.365f), new(0.145f, 0.385f), new(0.13f, 0.395f)], 16, Mustard * 0.8f);
         p.Turned(upright, [new(0.12f, 0.39f), new(0.17f, 0.47f), new(0.155f, 0.56f), new(0.07f, 0.63f), new(0.04f, 0.68f)], 16, Copper * 1.12f);
@@ -246,6 +274,7 @@ public partial class Alley
         // The neck, over and down; the cask, the end of the coil out of it low down, the jug.
         Vector3 V(float y, float z) => new(X, y, z);
         p.Bent(0.03f, Copper * 1.05f, pot + Vector3.Up * 0.67f, V(1.19f, HearthZ + 0.06f), V(1.24f, HearthZ + 0.2f), V(1.2f, HearthZ + 0.4f), V(0.98f, CaskZ - 0.12f), V(0.7f, CaskZ - 0.06f));
+        l.Bent(Line, Copper, pot + Vector3.Up * 0.67f, V(1.19f, HearthZ + 0.06f), V(1.24f, HearthZ + 0.2f), V(1.2f, HearthZ + 0.4f), V(0.98f, CaskZ - 0.12f), V(0.7f, CaskZ - 0.06f));
         BarrelShape(p, new Transform3D(Basis.Identity, V(CellarFloor + 0.14f, CaskZ)), 0.25f, 0.62f, 16);
         p.Box(V(CellarFloor + 0.07f, CaskZ), new Vector3(0.5f, 0.13f, 0.5f), Oak * 0.6f);
         p.Bent(0.012f, Copper, new Vector3(X + 0.2f, 0.32f, CaskZ), new Vector3(X + 0.3f, 0.32f, CaskZ), new Vector3(X + 0.315f, 0.27f, CaskZ));
@@ -260,7 +289,7 @@ public partial class Alley
     /// </summary>
     private void Stair()
     {
-        _stones = System.Array.ConvertAll(new[] { 0.44f, 0.4f, 0.48f }, v => Night.Rough(new Color(v, v * 0.96f, v * 0.93f), 0.05f, 0.24f, 1.7f, 0.25f, 0.001f));
+        _stones = System.Array.ConvertAll(new[] { 0.45f, 0.41f, 0.48f }, v => Night.Rough(new Color(v, v * 0.96f, v * 0.93f), 0.05f, 0.24f, 1.7f, 0.25f, 0.001f));
         const float First = CellarFloor + SlabsRight * Rise, Second = First + SlabsBack * Rise;
         float foot = LandingFront + (SlabsRight - 0.5f) * Tread;
         Flight(new Vector3(CellarRight, CellarFloor, foot), Vector3.Forward, Vector3.Left, SlabsRight, FlightWide, built: true);
@@ -278,26 +307,25 @@ public partial class Alley
         if (built) Box(new Vector3(x0 + 0.01f, 0f, CellarBack), new Vector3(x1 - x0 - 0.01f, high - Thick, FlightWide - 0.01f), _stones[1]);
     }
 
-    /// <summary>A flight from its foot by the wall, along, as wide as told away from it; its last slab is half of one: the landing goes on from there. A rail on its open side.</summary>
+    /// <summary>A flight from its foot by the wall, along, as wide as told away from it; its last slab is half of one: the landing goes on from there. All alike, a little out past the rail on its open side.</summary>
     private void Flight(Vector3 foot, Vector3 along, Vector3 across, int slabs, float wide, bool built)
     {
-        const float Thick = 0.045f, Nosing = 0.02f, RailHigh = 0.42f;
+        const float Thick = 0.045f, Nosing = 0.02f, Past = 0.04f, RailHigh = 0.42f;
         float end = (slabs - 0.5f) * Tread, up = slabs * Rise;
         for (int i = 0; i < slabs; i++)
         {
             float from = i * Tread, to = Mathf.Min((i + 1) * Tread, end), top = (i + 1) * Rise;
-            var middle = foot + along * (from + to) / 2f + across * wide / 2f + Vector3.Up * (top - Thick / 2f);
+            var middle = foot + along * (from + to) / 2f + across * (wide + Past) / 2f + Vector3.Up * (top - Thick / 2f);
             Vector3 Size(float l, float h, float w) => (along * l).Abs() + (across * w).Abs() + Vector3.Up * h;
-            // (Each a little longer or shorter than the next, by hand.)
-            var drawn = Size(to - from + Nosing, Thick, wide - 0.012f * (i * 3 % 4));
-            Box(middle - along * Nosing / 2f - across * 0.006f * (i * 3 % 4) - drawn / 2f, drawn, _stones[i * 5 % 3], false);
+            var drawn = Size(to - from + Nosing, Thick, wide + Past);
+            Box(middle - along * Nosing / 2f - drawn / 2f, drawn, _stones[i % 2], false);
             if (built)
             {
                 var wall = Size(to - from, foot.Y + top - Thick, wide - 0.05f);
-                Box((middle - across * 0.025f) with { Y = wall.Y / 2f } - wall / 2f, wall, _stones[1], false);
+                Box((middle - across * (Past + 0.05f) / 2f) with { Y = wall.Y / 2f } - wall / 2f, wall, _stones[1], false);
             }
             var step = new StaticBody3D { CollisionLayer = CatController.SlabLayer, CollisionMask = 0, Position = middle };
-            step.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Size(to - from, Thick, wide) } });
+            step.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Size(to - from, Thick, wide + Past) } });
             _into.AddChild(step);
         }
         // The incline: from half a tread before the first slab up to the landing, half way up each.
@@ -311,6 +339,8 @@ public partial class Alley
             return body;
         }
         Prism(CatController.StairLayer, 0f, wide, new(-Tread / 2f, 0f), new(end, up), new(end, up - 0.15f), new(Tread, -0.1f));
+        // Under it, if it is built up, solid, a little out from the wall as drawn: the view, close by it, must not see through.
+        if (built) Prism(1u, 0f, wide, new(Tread, 0f), new(end, up - 0.07f), new(end, 0f)).SetMeta(CatController.NoClimb, true);
         // The rail: solid to the cat as far down as anything it could get at.
         var rail = Prism(1u, wide - 0.02f, wide + 0.02f, new(-0.06f, -0.1f), new(-0.06f, RailHigh + 0.1f), new(end, up + RailHigh + 0.1f), new(end, built ? -0.1f : up - 0.3f), new(0.1f, -0.1f));
         rail.SetMeta(CatController.NoClimb, true);

@@ -270,6 +270,8 @@ public partial class FollowCamera : Node3D
             var dir = Basis.FromEuler(new Vector3(Rotation.X, Rotation.Y, 0f)) * Vector3.Back;
             if (want < _reach && !Free(GlobalPosition + dir * _reach, 0.03f)) _reach = want; // never inside a wall, not for a frame
             else _reach += (want - _reach) * (1f - Mathf.Exp(-_dt * (want < _reach ? 25f : 4f)));
+            // Nor going out again, through what it would look over.
+            if (!Free(GlobalPosition + dir * _reach, 0.03f)) _reach = Mathf.Min(_reach, Mathf.Max(distance * Clear(Rotation.X, Rotation.Y, distance) - 0.03f, 0.05f));
         }
         _arm.SpringLength = _reach;
     }
@@ -292,7 +294,7 @@ public partial class FollowCamera : Node3D
 
     private bool Beyond(Vector3 at)
     {
-        var up = Vector3.Up * 0.7f;
+        var up = Vector3.Up * 0.5f; // (a little more than the highest it goes up onto, from its back)
         using var query = PhysicsRayQueryParameters3D.Create(From() + up, at + up);
         query.Exclude = _ignored;
         return GetWorld3D().DirectSpaceState.IntersectRay(query).Count > 0;

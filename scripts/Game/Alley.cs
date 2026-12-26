@@ -346,14 +346,51 @@ public partial class Alley : Node3D
         var stone = Night.Rough(new Color(0.55f, 0.55f, 0.57f), 0.04f, 0.2f, 2f, 0.15f, 0.0006f, 0.05f, 0.7f);
         stone.SetShaderParameter("slab", 0.9f);
         _stone = stone;
-        Box(new Vector3(0.68f, 0f, Corner - 0.3f), new Vector3(FirstLong + 0.1f, Kerb, 0.98f), slabs);
+        Box(new Vector3(0.68f, 0f, Corner - 0.3f), new Vector3(PavementEnd - 0.68f, Kerb, 0.98f), slabs);
         Box(new Vector3(0.68f, 0f, In - 0.12f), new Vector3(0.12f, Kerb + 0.002f, Length - In + 0.12f), stone);
-        Box(new Vector3(0.8f, 0f, In - 0.12f), new Vector3(FirstLong - 0.02f, Kerb + 0.002f, 0.12f), stone);
+        Box(new Vector3(0.8f, 0f, In - 0.12f), new Vector3(PavementEnd - 0.8f, Kerb + 0.002f, 0.12f), stone);
         // Unseen slopes against the kerb, so the cat runs up onto it and off it as on level ground,
         // never knocked aside by its edge.
         Ramp(new Vector3(0.8f, 0f, In), new Vector3(0.16f, 0f, 0f), new Vector3(0f, 0f, Length - In), Kerb);
-        Ramp(new Vector3(0.8f, 0f, In), new Vector3(0f, 0f, 0.16f), new Vector3(FirstLong, 0f, 0f), Kerb);
+        Ramp(new Vector3(0.8f, 0f, In), new Vector3(0f, 0f, 0.16f), new Vector3(PavementEnd - 0.8f, 0f, 0f), Kerb);
+        RoundedEnd(new Vector3(PavementEnd, 0f, Corner), Kerb);
         Ramp(new Vector3(-0.3f, 0f, Length), new Vector3(0f, 0f, 0.16f), new Vector3(1.1f, 0f, 0f), Kerb);
+    }
+
+    // Where the first lane's pavement ends (in the world, along x), short of the wine maker's shutter: from here it comes round to the wall.
+    private const float PavementEnd = FirstLong - 1.2f;
+
+    /// <summary>The pavement's end: a quarter of a circle about a point at the wall's foot, the kerb going round it.</summary>
+    private void RoundedEnd(Vector3 at, float high)
+    {
+        const float Inner = 0.68f, Outer = 0.8f, Slope = 0.16f;
+        const int Steps = 14;
+        Vector3 On(int i, float r, float y) => at + new Vector3(Mathf.Sin(i * Mathf.Pi / 2f / Steps) * r, y, Mathf.Cos(i * Mathf.Pi / 2f / Steps) * r);
+        Vector3[] Fan(float r, float y)
+        {
+            var ring = new Vector3[Steps + 2];
+            for (int i = 0; i <= Steps; i++) ring[i] = On(i, r, y);
+            ring[^1] = at + Vector3.Up * y;
+            return ring;
+        }
+        var flags = new Pieces();
+        flags.Loft([Fan(Inner, 0f), Fan(Inner, high)], Colors.White);
+        flags.Into(this, _ => _slabs);
+        var kerb = new Pieces();
+        for (int i = 0; i < Steps; i++)
+        {
+            Vector3[] Cut(int k) => [On(k, Inner, 0f), On(k, Outer, 0f), On(k, Outer, high + 0.002f), On(k, Inner, high + 0.002f)];
+            kerb.Loft([Cut(i), Cut(i + 1)], Colors.White, ends: false);
+        }
+        kerb.Into(this, _ => _stone);
+        void Body(float foot, uint layer)
+        {
+            var body = new StaticBody3D { CollisionLayer = layer };
+            body.AddChild(new CollisionShape3D { Shape = new ConvexPolygonShape3D { Points = [.. Fan(foot, 0f), .. Fan(Outer, high)] } });
+            AddChild(body);
+        }
+        Body(Outer, 1u);
+        Body(Outer + Slope, CatController.SlopeLayer);
     }
 
     /// <summary>Both sides of the lane: buildings of a few metres each, their heights, colours and fronts varied.</summary>

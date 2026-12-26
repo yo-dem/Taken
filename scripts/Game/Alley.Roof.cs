@@ -92,7 +92,7 @@ public partial class Alley
         var ground = new Node3D { Position = new Vector3(0f, RoofHigh, 0f) };
         _roof.AddChild(ground);
         Chair(ground, new Vector3(2.75f, 0f, -3.1f), -62f);
-        Crate(new Vector3(2.55f, RoofHigh, -2.62f), new Vector3(0.46f, 0.3f, 0.42f));
+        VanishingCrate(new Vector3(2.55f, RoofHigh, -2.62f), new Vector3(0.46f, 0.3f, 0.42f));
         Bottle(p, new Vector3(2.88f, RoofHigh + 0.3f, -2.36f), GreenGlass, 1.2f);
         p.Turned(new Transform3D(Basis.Identity, new Vector3(2.76f, RoofHigh + 0.3f, -2.3f)), [new(0.022f, 0f), new(0.022f, 0.004f), new(0.004f, 0.008f), new(0.004f, 0.045f), new(0.022f, 0.06f), new(0.024f, 0.09f)], 9, Glass);
         Solid(new Vector3(2.72f, RoofHigh + 0.3f, -2.42f), new Vector3(0.24f, 0.14f, 0.18f));
@@ -260,6 +260,7 @@ public partial class Alley
         {
             var random = new RandomNumberGenerator { Seed = (ulong)Shot.Number("seed", 1f) };
             Vector3[] places = [RoofStarts, new(Mid, RoofHigh, -1.25f), route[4], route[5], new(3.28f, First / 2f + 0.03f, -3.9f), new(1.4f, CellarFloor, -2f), new(2.5f, CellarFloor, -5f), new(3.3f, RoofHigh, -1.2f), new(0.3f, CellarFloor, -4.5f), new(Mid, (Second + RoofHigh) / 2f + 0.03f, -3.7f)];
+            if (Shot.Args.ContainsKey("kerb")) places = [new(0.4f, Pavement, 1.5f), new(1f, 0f, 0.8f), new(0.3f, 0f, 0.6f), new(1.2f, 0f, 1.8f)]; // about the pavement's round end
             float until = 0f, since = 0f, set = 0f;
             var (way, spot, going, place) = (Vector2.Zero, Vector3.Zero, 3, 0);
             _player.Driver = t =>
