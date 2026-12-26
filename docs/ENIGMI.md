@@ -56,7 +56,8 @@ rompe. Non servono a nessun enigma.
 
 Sopra il banco, sullo scaffale di ferro e sulla botte alta ci sono oggetti che il gatto può far cadere a zampate con E, tenuto
 premuto o ripetuto: barattolo dei pennelli, vernice, tazza, oliatore, barchetta, sei libri, la lanterna e una bottiglia. Vetro
-e coccio si rompono, vernice e caffè macchiano il pavimento, il resto rotola e resta lì. Le quattro mensole ai muri sono
+e coccio si rompono, vernice e caffè macchiano il pavimento, il resto rotola e resta lì. Sul piano scivolano verso il bordo più vicino senza
+mai tremare, e spingono avanti ciò che incontrano. Le quattro mensole ai muri sono
 troppo in alto: si guardano soltanto.
 
 ## Il garage

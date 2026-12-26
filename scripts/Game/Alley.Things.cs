@@ -240,9 +240,9 @@ public partial class Alley
     // ---- What can be knocked down ----
 
     /// <summary>A thing by its middle on what it stands on, half as wide, high and deep as told; drawn round its own foot.</summary>
-    private Thing Loose(Node3D into, string name, Vector3 at, Vector3 half, bool round, Action<Pieces> draw, float yaw = 0f)
+    private Thing Loose(Node3D into, string name, Vector3 at, Vector3 half, bool round, Action<Pieces> draw, float yaw = 0f, float mast = 0f)
     {
-        var thing = new Thing { Name = name, Position = at, RotationDegrees = new Vector3(0f, yaw, 0f), Half = half, Round = round };
+        var thing = new Thing { Name = name, Position = at, RotationDegrees = new Vector3(0f, yaw, 0f), Half = half, Round = round, Mast = mast };
         into.AddChild(thing);
         var p = new Pieces();
         draw(p);
@@ -309,7 +309,7 @@ public partial class Alley
         });
         Breaks(brushes, 7, new Color(0.5f, 0.6f, 0.58f), 0.02f, spills: [(3, new Vector3(0.008f, 0.008f, 0.16f), Mustard), (3, new Vector3(0.008f, 0.008f, 0.17f), Oak * 1.2f)]);
 
-        var paint = Loose(room, "Paint", new Vector3(2.64f, Top, Edge), new Vector3(0.036f, 0.03f, 0.036f), true, p =>
+        var paint = Loose(room, "Paint", new Vector3(2.07f, Top, Edge), new Vector3(0.036f, 0.03f, 0.036f), true, p =>
         {
             p.Turned(At(Vector3.Zero), [new(0.034f, 0f), new(0.036f, 0.058f)], 10, Steel);
             p.Disc(new Vector3(0f, 0.0585f, 0f), Vector3.Up, 0.031f, 0.003f, Rust * 1.05f, 10);
@@ -328,8 +328,8 @@ public partial class Alley
             p.Rod(new Vector3(0f, 0.085f, 0f), new Vector3(-0.07f, 0.17f, -0.02f), 0.006f, Steel * 0.8f, 6, 0.0025f);
         });
 
-        // The boat: it does not break.
-        Loose(room, "Boat", new Vector3(2.32f, Top, Wall - 0.13f), new Vector3(0.17f, 0.055f, 0.055f), false, Boat);
+        // The boat: it does not break. (By the edge: from the wall, long as it is, it hardly came away.)
+        Loose(room, "Boat", new Vector3(2.7f, Top, BenchFace + 0.09f), new Vector3(0.17f, 0.055f, 0.055f), false, Boat, mast: 0.26f);
 
         // On the iron shelves: books, then the lantern before them; and on the tall barrel a bottle.
         float x = 3.05f, top = ShelvesHigh, z0 = RoomBack + 0.045f;

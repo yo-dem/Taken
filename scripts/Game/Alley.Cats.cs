@@ -11,6 +11,9 @@ namespace Taken.Game;
 /// </summary>
 public partial class Alley
 {
+    /// <summary>Whether the lane has its other cats. Left out for now (the user's wish): true brings them back, with all one does with them.</summary>
+    private static readonly bool WithCats = false;
+
     private readonly List<PaperCat> _others = [];
     private Node3D _boxCat = null!;
     private CatController _friend = null!;

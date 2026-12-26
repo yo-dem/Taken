@@ -92,6 +92,7 @@ public partial class Alley : Node3D
         _player.Pushables.Add(_cart);
         _player.Plants.AddRange(_plants);
         _player.Things.AddRange(_things);
+        foreach (var thing in _things) (thing.Striker, thing.Among) = (_player, _things);
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
@@ -110,7 +111,7 @@ public partial class Alley : Node3D
         Mirror();
         AddChild(_wetPaws = new WetPaws { Player = _player, Wet = Wetness, Splash = Ripple });
         AddChild(new NightWatch { Player = _player, Others = _others });
-        if (!Shot.Args.ContainsKey("nocats")) OtherCats();
+        if (WithCats || Shot.Args.ContainsKey("cats") || Shot.Args.GetValueOrDefault("drive") is "friend" or "shy" or "fond") OtherCats();
         if (Shot.Args.ContainsKey("top")) // for checking: top=<z> looks straight down on the lane there, from under the awnings (a map: up the lane to the right)
             AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 3.4f, Current = true, Position = new Vector3(Width / 2f, 1.95f, Shot.Number("top", 3f)), Basis = new Basis(Vector3.Back, Vector3.Right, Vector3.Up) });
 
@@ -208,6 +209,7 @@ public partial class Alley : Node3D
         if (drive == "down") DownCarton();
         if (drive == "over") OverGaps();
         if (drive == "climb") ClimbGarage();
+        if (drive == "barrels") ClimbBarrels();
         if (drive == "knock") KnockThings();
         // drive=leave (with at= before a drawing): looks at it 2 s, then walks off, and comes back.
         if (drive == "leave") _player.Driver = t => (t is < 2f or > 5.5f ? Vector2.Zero : new Vector2(0f, t < 3f ? -1f : t > 4f ? 1f : 0f), t is < 2f or > 5.5f or (> 3f and < 4f) ? 0 : 2, false);

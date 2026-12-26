@@ -10,7 +10,7 @@ namespace Taken.Game;
 public partial class CatController
 {
     // The widest gap: three times its own length (20 cm, without the tail), and a little to spare. How much higher or lower the other top may be.
-    private const float WidestGap = 0.68f, OverUp = 0.25f, OverDown = 0.36f;
+    private const float WidestGap = 0.68f, OverUp = 0.25f, OverDown = 0.36f, NarrowGap = 0.12f;
     private const float FarEdge = 0.65f; // the edge no further from it than this
     private const float OverTurn = 0.8f; // radians: how far aside of the way it faces it looks for one
 
@@ -64,6 +64,7 @@ public partial class CatController
             if (d - edge > WidestGap + Step) return null;
             floor = Mathf.Min(floor, high);
             if (high < floor + 0.1f) continue;
+            if (d - edge < NarrowGap) return null; // but a slit between two that stand close (barrels): up or down as ever, no run-up for it
             // The far side: a top to stand on, no higher nor lower than it can jump, or nothing over there.
             if (!top!.Value.Good || high > OverUp || high < -OverDown) return null;
             foreach (float inside in new[] { 0.13f, 0.1f, 0.16f, 0.07f })

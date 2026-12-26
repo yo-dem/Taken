@@ -7,6 +7,38 @@ namespace Taken.Game;
 /// <summary>For checking: up onto everything in the garage.</summary>
 public partial class Alley
 {
+    /// <summary>drive=barrels (gait=): from the keg up onto the barrel, the tall one, and down again, Space pressed once for each; then the same at a run, Space held.</summary>
+    private void ClimbBarrels()
+    {
+        Vector3[] tops = [new(-0.15f, 0.352f, -3.8f), new(-0.11f, 0.552f, -4.19f), new(-0.1f, 0.772f, -4.64f), new(-0.11f, 0.552f, -4.19f), new(-0.15f, 0.352f, -3.8f)];
+        _player.View = null;
+        int at = -1;
+        float began = 0f;
+        _player.Driver = t =>
+        {
+            if (at < 0)
+            {
+                (_player.Position, _player.Rotation, at) = (_end.ToGlobal(tops[0]) + Vector3.Up * 0.01f, new Vector3(0f, 0f, 0f), 0);
+                began = t;
+                return (Vector2.Zero, 0, false);
+            }
+            var here = _player.GlobalPosition;
+            if (at + 1 >= tops.Length) return (Vector2.Zero, 0, false);
+            var goal = _end.ToGlobal(tops[at + 1]);
+            var to = (goal - here) with { Y = 0f };
+            float into = t - began;
+            if (into > 0.7f && _player.Settled && Mathf.Abs(here.Y - goal.Y) < 0.03f || into > 5f)
+            {
+                GD.Print($"BARREL {at + 1} {(Mathf.Abs(here.Y - goal.Y) < 0.03f ? "ON" : "NO")} after={into:0.0} off={to.Length():0.00}");
+                at++;
+                began = t;
+                return (Vector2.Zero, 0, false);
+            }
+            if (into < 0.6f) return (Vector2.Zero, 0, false);
+            return (new Vector2(-to.X, to.Z).Normalized(), (int)Shot.Number("gait", 3f), into % 1.2f is > 0.6f and < 0.617f);
+        };
+    }
+
     /// <summary>
     /// drive=climb: from one thing onto the next in the garage, each from a few places, standing and going (n=<which> alone): ON, or NO and where it
     /// ended; then on over it and down: DOWN how it came to the floor. mad=1 (seed=): any way at all, Space now and then, beginning on each in turn: STUCK, OUT.

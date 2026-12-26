@@ -141,7 +141,7 @@ public partial class CatController
             var now = new Vector4(GlobalPosition.X, GlobalPosition.Y, GlobalPosition.Z, Rotation.Y * 0.1f);
             _batHeld = now.DistanceTo(_batWas) < 0.02f * dt ? _batHeld + dt : 0f;
             _batWas = now;
-            bool held = _bowl is null && _batHeld > 0.35f && face < BatHeldFar && Mathf.Abs(turn) < 0.7f;
+            bool held = _bowl is null && face < BatHeldFar && (_batHeld > 0.35f && Mathf.Abs(turn) < 0.7f || _batFor > 1.3f && Mathf.Abs(turn) < 1f);
             int rung = held ? 0 : Mathf.Abs(turn) > 0.12f || face > (_rung == 1 ? near + speed * 0.06f : most) ? 1 : 0;
             if (rung == 1 && face > (_rung == 2 ? 0.2f : 0.25f) && Mathf.Abs(turn) < 0.5f) rung = 2; // a walk is very slow
             if (rung != _rung)

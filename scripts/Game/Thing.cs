@@ -21,15 +21,20 @@ public interface IBatted
 }
 
 /// <summary>
-/// A thing on a bench or a shelf that the cat can send down, as cats do. Until it is struck it does not move. Struck, it goes
-/// toward the nearest edge, sideways too, never into the wall; over it, it falls as things do, rolls, and lies there, no more in anyone's
-/// way; from high enough glass and clay break. Alley.Things.cs draws and places them.
+/// A thing on a bench or a shelf that the cat can send down, as cats do. Until it is struck it does not move. Struck, it glides, worked
+/// out here and not by the physics (which made it tremble, rocking between the cat and the edge), toward the nearest edge, sideways too,
+/// never into the wall nor into anything else. Its middle past the edge, it is let go: it tips over, falls as things do, rolls, and lies
+/// there, no more in anyone's way; from high enough glass and clay break. Alley.Things.cs draws and places them.
 /// </summary>
 public partial class Thing : RigidBody3D, IBatted
 {
     /// <summary>What it is: a box with these half sizes, or, if round, a cylinder.</summary>
     public Vector3 Half;
     public bool Round;
+
+    /// <summary>How high something thin stands up from it (a mast), if it does: it then never comes to lie upside down.</summary>
+    public float Mast;
+    private CollisionShape3D? _mast;
 
     /// <summary>What breaks of it (hidden then; none: nothing does), and whether nothing is left of it after.</summary>
     public Node3D? Brittle;
@@ -44,23 +49,32 @@ public partial class Thing : RigidBody3D, IBatted
     public Vector3 Place => Middle with { Y = _from };
 
     private Vector3 Middle => GlobalTransform * new Vector3(0f, Half.Y, 0f);
-    private const float Slide = 0.35f, Breaks = 2.1f; // its friction; how fast it must come down to break (some 25 cm)
-    private float _from, _falling, _spreads = -1f, _still;
+    private const float Drag = 2.6f, Breaks = 2.1f; // how it slows, gliding; how fast it must come down to break (some 25 cm)
+    private float _from, _falling, _spreads = -1f, _still, _speed, _turning, _fell;
+    private Vector3 _way;                                 // where it glides to
+    private Vector3 _anchor;                              // where it lay a moment ago: hardly moved since, it is laid to rest
+    private float _lying = -1f;                           // being laid flat, 0 to 1
+    private (Quaternion From, Quaternion To, Vector3 At, Vector3 On) _lies;
+    private Shape3D _body = null!;
+    private readonly PhysicsShapeQueryParameters3D _query = new() { Margin = 0f };
     private Shatter? _shatter;
 
     public override void _Ready()
     {
         SetMeta(CatController.NoClimb, true);
+        _body = Round ? new CylinderShape3D { Radius = Half.X - 0.003f, Height = 2f * Half.Y - 0.01f } : new BoxShape3D { Size = 2f * Half - new Vector3(0.006f, 0.01f, 0.006f) };
         AddChild(new CollisionShape3D
         {
             Shape = Round ? new CylinderShape3D { Radius = Half.X, Height = 2f * Half.Y } : new BoxShape3D { Size = 2f * Half },
             Position = new Vector3(0f, Half.Y, 0f),
         });
+        if (Mast > 0f) AddChild(_mast = new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.03f, Mast, 0.02f) }, Position = new Vector3(0f, 2f * Half.Y + Mast / 2f, 0f), Disabled = true });
         Mass = 0.3f;
-        PhysicsMaterialOverride = new PhysicsMaterial { Friction = Slide, Bounce = 0.12f };
+        PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.35f, Bounce = 0.12f };
         CollisionMask = uint.MaxValue ^ CatController.SlopeLayer ^ CatController.PawLayer;
         ContinuousCd = true;
         (AngularDamp, LinearDamp) = (1.5f, 0.1f);
+        (_query.Shape, _query.CollisionMask) = (_body, CollisionMask);
         FreezeMode = FreezeModeEnum.Static;
         Freeze = true;
         _from = GlobalPosition.Y;
@@ -74,39 +88,128 @@ public partial class Thing : RigidBody3D, IBatted
         return Mathf.Min(Half.X / Mathf.Max(0.001f, Mathf.Abs(d.X)), Half.Z / Mathf.Max(0.001f, Mathf.Abs(d.Z)));
     }
 
+    /// <summary>What holds it back no more once it is over the edge: the cat's own body.</summary>
+    public PhysicsBody3D? Striker;
+
     public void Hit(Vector3 way, float far)
     {
         if (!Stands) return;
-        var (to, edge) = Sweep(way);
-        Freeze = false;
-        Sleeping = false;
-        (_falling, _still) = (0f, 0f);
+        (_way, float edge) = Sweep(way);
         // A good blow sends it well along; close to the edge, right over.
-        if (far > 0.02f) far = edge < 0.15f ? edge + 0.06f : 0.1f;
-        LinearVelocity = to * Mathf.Sqrt(2f * Slide * 9.8f * far) * 1.15f;
-        AngularVelocity = new Vector3(0f, (GetInstanceId() % 2 == 0 ? 1f : -1f) * Mathf.Min(1.5f, far * 25f), 0f);
+        if (far > 0.02f) far = Mathf.Min(edge + 0.06f, 0.22f);
+        _speed = Mathf.Sqrt(2f * Drag * far);
+        _turning = (GetInstanceId() % 2 == 0 ? 1f : -1f) * Mathf.Min(1.2f, far * 12f);
         SetPhysicsProcess(true);
     }
 
-    /// <summary>The way it goes, struck that way: toward the nearest edge, aside if a wall is behind it, or even back past the cat, where nothing stands before it.</summary>
+    /// <summary>
+    /// The way it goes, struck that way: toward the nearest edge it can get to as wide as it is, aside if a wall is behind it, or even
+    /// back past the cat, where nothing stands before it; the way it went before, rather than to and fro.
+    /// </summary>
     private (Vector3 Way, float Edge) Sweep(Vector3 way)
     {
         var (best, edge, least) = (way, 9f, 9f);
+        // (Best with nothing in the way; else through the other things that stand there, sending them on.)
+        for (int k = 0; k <= 45; k++)
+        {
+            if (k == 23 && edge < 9f) break;
+            float turn = (k % 23 + 1) / 2 * (k % 23 % 2 == 0 ? 0.26f : -0.26f);
+            var to = way.Rotated(Vector3.Up, turn);
+            float cost = 0.25f * Mathf.Abs(turn) - (_way.Dot(to) > 0.95f ? 0.2f : 0f), free = -1f;
+            var from = Middle with { Y = _from + 0.03f };
+            for (float d = 0.02f; d < 0.7f && d + cost < least; d += 0.02f)
+            {
+                if (Ray(from + to * d, from + to * d + Vector3.Down * 0.2f) is not null) continue;
+                if (free < 0f) free = Free(to * 0.7f, things: k < 23) * 0.7f;
+                if (free >= d) (best, edge, least) = (to, d, d + cost);
+                break;
+            }
+        }
+        if (edge < 9f) return (best, edge);
+        // None to be got to from here (the cat before it, the wall behind): where there is the most room, then.
+        least = -9f;
         for (int k = 0; k <= 22; k++)
         {
             float turn = (k + 1) / 2 * (k % 2 == 0 ? 0.26f : -0.26f);
             var to = way.Rotated(Vector3.Up, turn);
-            var from = Middle with { Y = _from + 0.03f };
-            for (float d = 0.02f; d < 0.7f; d += 0.02f)
-            {
-                var at = from + to * d;
-                if (d + 0.25f * Mathf.Abs(turn) >= least || Ray(from, at + to * Mathf.Min(0.1f, Reach(to))) is not null) break;
-                if (Ray(at, at + Vector3.Down * 0.2f) is not null) continue;
-                (best, edge, least) = (to, d, d + 0.25f * Mathf.Abs(turn));
-                break;
-            }
+            float room = Free(to * 0.2f, things: true) - 0.12f * Mathf.Abs(turn) + (_way.Dot(to) > 0.95f ? 0.2f : 0f);
+            if (room > least) (best, least) = (to, room);
         }
         return (best, edge);
+    }
+
+    /// <summary>All there are: another in its way is no wall, it is pushed along.</summary>
+    public List<Thing> Among = [];
+
+    /// <summary>How much of that way it can go (0 to 1), as big as it is, before it meets anything (what it touches already does not count), other things too or not.</summary>
+    private float Free(Vector3 way, bool things = false)
+    {
+        var space = GetWorld3D().DirectSpaceState;
+        var past = new Godot.Collections.Array<Rid> { GetRid() };
+        if (!things) foreach (var thing in Among) past.Add(thing.GetRid());
+        At(Vector3.Zero, past);
+        foreach (var hit in space.IntersectShape(_query, 8)) if (hit["collider"].AsGodotObject() is not Thing) past.Add((Rid)hit["rid"]);
+        At(Vector3.Zero, past);
+        _query.Motion = way;
+        return space.CastMotion(_query)[0];
+    }
+
+    private void At(Vector3 off, Godot.Collections.Array<Rid> past) =>
+        (_query.Transform, _query.Motion, _query.Exclude) = (new Transform3D(GlobalBasis, Middle + Vector3.Up * 0.003f + off), Vector3.Zero, past);
+
+    /// <summary>Another thing in its way: sent on before it, for some of its own speed.</summary>
+    private void Shove(Vector3 step)
+    {
+        if (_speed < 0.1f) { _speed = 0f; return; }
+        At(step + _way * 0.006f, [GetRid()]);
+        foreach (var hit in GetWorld3D().DirectSpaceState.IntersectShape(_query, 8))
+        {
+            if (hit["collider"].AsGodotObject() is not Thing { Stands: true } other || other._way == _way && other._speed >= _speed * 0.9f) continue;
+            if (other.Free(_way * 0.02f) < 1f) { _speed = 0f; continue; } // held by something itself
+            (other._way, other._speed) = (_way, _speed * 0.95f);
+            other.SetPhysicsProcess(true);
+            _speed *= 0.85f;
+        }
+    }
+
+    /// <summary>Along the top, slowing; stopping at what it meets; over the edge, let go.</summary>
+    private void Glide(float dt)
+    {
+        var step = _way * _speed * dt;
+        if (step != Vector3.Zero && Free(step + _way * 0.004f, things: true) < 1f)
+        {
+            Shove(step);
+            step = Vector3.Zero; // (from the next frame, behind it)
+        }
+        if (step != Vector3.Zero && Free(step + _way * 0.004f) < 1f) (_speed, _turning, step) = (0f, 0f, Vector3.Zero);
+        GlobalPosition += step;
+        if (_turning != 0f)
+        {
+            // Turning a little as it goes, if there is room.
+            var was = Rotation;
+            Rotation += new Vector3(0f, _turning * dt, 0f);
+            At(Vector3.Zero, [GetRid()]);
+            if (GetWorld3D().DirectSpaceState.IntersectShape(_query, 1).Count > 0) (Rotation, _turning) = (was, 0f);
+            _turning = _speed > 0f ? _turning * Mathf.Exp(-4f * dt) : 0f;
+        }
+        _speed = Mathf.Max(0f, _speed - Drag * dt);
+        var from = Middle with { Y = _from + 0.03f };
+        if (Ray(from, from + Vector3.Down * 0.2f) is not null)
+        {
+            if (_speed <= 0f) SetPhysicsProcess(false);
+            return;
+        }
+        // Its middle past the edge: over it goes, tipping.
+        Stands = false;
+        CollisionLayer = 0u; // in nobody's way any more
+        if (Striker is not null) AddCollisionExceptionWith(Striker);
+        if (_mast is not null) _mast.SetDeferred(CollisionShape3D.PropertyName.Disabled, false); // (standing it is in nobody's way)
+        Freeze = false;
+        Sleeping = false;
+        LinearVelocity = _way * Mathf.Max(0.35f, _speed);
+        AngularVelocity = Vector3.Up.Cross(_way) * 2.5f + Vector3.Up * _turning;
+        (_anchor, _still, _fell, _falling) = (GlobalPosition, 0f, 0f, 0f);
+        if (Shot.Args.ContainsKey("jumplog")) GD.Print($"FELL {Name} at={GlobalPosition:0.00}");
     }
 
     private Vector3? Ray(Vector3 from, Vector3 to)
@@ -126,19 +229,45 @@ public partial class Thing : RigidBody3D, IBatted
             _spreads = Mathf.Min(1f, _spreads + dt * 1.4f);
             Stain.Scale = new Vector3(1f, 1f, 1f) * Mathf.Max(0.05f, 1f - (1f - _spreads) * (1f - _spreads));
         }
-        if (Stands && Middle.Y < _from + Half.Y - 0.1f)
-        {
-            Stands = false;
-            CollisionLayer = 0u; // in nobody's way any more; the cat's body still nudges it
-            if (Shot.Args.ContainsKey("jumplog")) GD.Print($"FELL {Name} at={GlobalPosition:0.00}");
-        }
+        if (Stands) { Glide(dt); return; }
+        // Not left hanging on the edge.
+        _fell += dt;
+        if (!Freeze && _fell < 0.6f && Middle.Y > _from - 0.03f && LinearVelocity.Dot(_way) < 0.3f) LinearVelocity += _way * (0.3f - LinearVelocity.Dot(_way));
         float down = -LinearVelocity.Y;
-        if (!Stands && !Broken && _falling > Breaks && down < _falling * 0.5f) Land();
+        if (!Broken && _falling > Breaks && down < _falling * 0.5f) Land();
         _falling = down;
-        // At rest: asleep, or, if still up there, as if never struck.
-        _still = LinearVelocity.LengthSquared() + AngularVelocity.LengthSquared() * 0.001f < 0.0004f ? _still + dt : 0f;
-        if (_still > 0.4f && Stands) { Freeze = true; SetPhysicsProcess(false); }
-        else if (_still > 0.4f && _shatter is not { Flies: true } && _spreads is < 0f or >= 1f) SetPhysicsProcess(false);
+        // Come to rest, or only rocking where it lies (the physics would have it tremble there for long): laid flat, and done.
+        if (GlobalPosition.DistanceTo(_anchor) > 0.015f) (_anchor, _still) = (GlobalPosition, 0f);
+        else _still += dt;
+        if (_lying < 0f && (_still > 0.15f && _fell > 0.4f || _fell > 3f)) LieDown();
+        if (_lying is >= 0f and < 1f)
+        {
+            _lying = Mathf.Min(1f, _lying + dt / 0.16f);
+            float s = _lying * _lying * (3f - 2f * _lying);
+            var turned = new Basis(_lies.From.Slerp(_lies.To, s));
+            GlobalTransform = new Transform3D(turned, _lies.At.Lerp(_lies.On, s) - turned * new Vector3(0f, Half.Y, 0f));
+        }
+        if (_lying >= 1f && _shatter is not { Flies: true } && _spreads is < 0f or >= 1f) SetPhysicsProcess(false);
+    }
+
+    /// <summary>From how it lies to flat on the nearest of its sides (a round one: standing, or on its round side), on the floor under it.</summary>
+    private void LieDown()
+    {
+        Freeze = true;
+        _lying = 0f;
+        var now = GlobalBasis.GetRotationQuaternion();
+        var up = now.Inverse() * Vector3.Up;
+        var size = up.Abs();
+        Vector3 side;
+        float half;
+        if (Round) (side, half) = size.Y > 0.7f ? (new Vector3(0f, up.Y, 0f), Half.Y) : (new Vector3(up.X, 0f, up.Z), Half.X);
+        else if (_mast is not null && up.Y < 0.7f) (side, half) = (new Vector3(0f, 0f, up.Z < 0f ? -1f : 1f), Half.Z);
+        else if (size.Y >= size.X && size.Y >= size.Z) (side, half) = (new Vector3(0f, up.Y, 0f), Half.Y);
+        else if (size.X >= size.Z) (side, half) = (new Vector3(up.X, 0f, 0f), Half.X);
+        else (side, half) = (new Vector3(0f, 0f, up.Z), Half.Z);
+        var floor = Ray(Middle, Middle + Vector3.Down * 0.3f);
+        var flat = floor is null ? now : (new Quaternion((now * side).Normalized(), Vector3.Up) * now).Normalized();
+        _lies = (now, flat, Middle, floor is { } on ? Middle with { Y = on.Y + half } : Middle);
     }
 
     private void Land()
