@@ -610,7 +610,7 @@ public partial class Alley
     {
         var shader = GD.Load<Shader>("res://scenes/alley/valley_mist.gdshader");
         int n = 0;
-        foreach (var (far, high, thick) in new[] { (62f, 5f, 0.6f), (51f, 4.6f, 0.52f), (41f, 4.2f, 0.45f), (31f, 3.4f, 0.36f), (22.5f, 2.6f, 0.26f) })
+        foreach (var (far, high, thick) in new[] { (62f, 6.5f, 0.8f), (51f, 5.8f, 0.7f), (41f, 5f, 0.6f), (31f, 4f, 0.5f), (22.5f, 3f, 0.36f) })
         {
             var tool = new SurfaceTool();
             tool.Begin(Mesh.PrimitiveType.Triangles);

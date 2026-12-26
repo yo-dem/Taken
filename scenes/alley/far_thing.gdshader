@@ -5,7 +5,7 @@ render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled;
 
 uniform vec3 colour : source_color = vec3(0.3);
 uniform float glow = 0.0;
-uniform vec3 haze : source_color = vec3(0.4, 0.32, 0.5); // the air in between, the same in the sky, the town, the mist
+uniform vec3 haze : source_color = vec3(0.3, 0.29, 0.4); // the air in between, the same in the sky, the town, the mist
 uniform vec3 train = vec3(0.0); // the light of its windows on what it goes by: where it is (world z), half its length, how strong
 
 varying vec3 world;

@@ -6,7 +6,7 @@ render_mode unshaded, fog_disabled, shadows_disabled;
 
 uniform vec3 wall : source_color = vec3(0.2, 0.17, 0.27);
 uniform vec3 tiles : source_color = vec3(0.085, 0.085, 0.17);
-uniform vec3 haze : source_color = vec3(0.4, 0.32, 0.5); // the air in between, the same in the sky, the town, the mist
+uniform vec3 haze : source_color = vec3(0.3, 0.29, 0.4); // the air in between, the same in the sky, the town, the mist
 uniform float flats = 0.0; // 1: a block of flats, a lit gallery on each floor
 
 varying vec3 at;   // on the thing itself, in metres
@@ -61,5 +61,5 @@ void fragment() {
 		// The gallery along a block of flats: a rail, and a tube over every other door.
 		if (flats > 0.5 && abs(facing.z) > 0.5) c = mix(c, c * 1.5, step(f.y, 0.2));
 	}
-	ALBEDO = mix(c, haze, away * 0.95) + glow * (1.0 - 0.55 * away);
+	ALBEDO = mix(c, haze, away * 0.95) + glow * (1.0 - 0.72 * away);
 }

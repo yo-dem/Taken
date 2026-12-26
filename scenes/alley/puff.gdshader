@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, depth_draw_never, blend_mix;
 
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
-uniform vec3 haze : source_color = vec3(0.4, 0.32, 0.5); // the same in the sky, the town, the mist
+uniform vec3 haze : source_color = vec3(0.3, 0.29, 0.4); // the same in the sky, the town, the mist
 instance uniform float much = 0.0;
 instance uniform float own = 0.0;
 

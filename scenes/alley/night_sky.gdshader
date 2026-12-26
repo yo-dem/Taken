@@ -9,8 +9,8 @@ render_mode use_half_res_pass;
 
 uniform vec3 zenith : source_color = vec3(0.012, 0.016, 0.055);
 uniform vec3 middle : source_color = vec3(0.075, 0.06, 0.19);
-uniform vec3 city : source_color = vec3(0.4, 0.25, 0.4);          // the glow low down
-uniform vec3 haze : source_color = vec3(0.4, 0.32, 0.5); // the air in between, the same in the sky, the town, the mist
+uniform vec3 city : source_color = vec3(0.33, 0.27, 0.36);         // the glow low down
+uniform vec3 haze : source_color = vec3(0.3, 0.29, 0.4); // the air in between, the same in the sky, the town, the mist
 uniform vec3 cloud_dark : source_color = vec3(0.15, 0.13, 0.27); // a cloud's shade
 uniform vec3 cloud_pale : source_color = vec3(0.68, 0.66, 0.84); // and where the moon reaches it
 uniform vec3 cloud_warm : source_color = vec3(0.5, 0.25, 0.32);   // and low down, over the town
@@ -74,12 +74,18 @@ vec4 clouds(vec3 d, float dither) {
 		}
 		t += step_;
 	}
-	return vec4(light, 1.0 - through) * smoothstep(0.015, 0.12, d.y);
+	return vec4(light, 1.0 - through) * smoothstep(0.01, 0.09, d.y);
 }
 
-// The mountain's ridges: how far out its flank stands, so far round it and so far down from the top.
-float ridges(float phi, float down) {
-	return textureLod(noise, vec2(phi * 0.21 + 0.3, down * 0.35), 0.0).r * 0.62 + textureLod(noise, vec2(phi * 0.62 + 0.1, down * 0.9 + 0.5), 0.0).r * 0.38;
+// The mountain's rough ground, at a point of its flank (in the sky's radians): crags of every size, a little drawn out downhill.
+float crags(vec3 p) {
+	vec3 q = p * vec3(1.0, 0.62, 1.0);
+	return textureLod(billows, q * 3.1 + 0.13, 0.0).r * 0.55 + textureLod(billows, q * 8.3 + 0.4, 0.0).r * 0.3 + textureLod(billows, q * 21.0 + 0.7, 0.0).r * 0.15;
+}
+
+// Where its flank is, seen at x aside from its middle and so high.
+vec3 flank(float x, float el, float wide) {
+	return vec3(x, el, -sqrt(max(wide * wide - x * x, 0.0)));
 }
 
 void sky() {
@@ -152,29 +158,38 @@ void sky() {
 		float near = max(on, 0.0);
 		c += vec3(0.24, 0.22, 0.36) * pow(near, 45.0) * 0.42 + vec3(0.32, 0.29, 0.38) * pow(near, 420.0) * 0.4;
 
-		c = c * (1.0 - HALF_RES_COLOR.a) + HALF_RES_COLOR.rgb;
+		vec3 air = mix(haze, middle, 0.3); // what lies between here and there
+
+		// The lone mountain, very far: the moon stands behind it, so what one sees is its shaded side, hardly darker than the air
+		// before it; old snow above, broken by crags, a little light along the flank toward the moon. Its foot is lost altogether.
+		float x = az * TAU - 0.13;
+		if (el > 0.0 && el < 0.23 && abs(x) < 0.8) {
+			float side = x < 0.0 ? 2.9 : 3.5; // one flank longer than the other
+			float rough = (textureLod(billows, vec3(x * 2.3, 0.2, 0.6), 0.0).r - 0.5) * 0.016 + (textureLod(billows, vec3(x * 9.0, 0.7, 0.1), 0.0).r - 0.5) * 0.006;
+			float top = 0.187 + 0.007 * smoothstep(-0.03, 0.03, x) - 0.004 * exp(-x * x / 0.0002);
+			float line = min(0.222 * exp(-abs(x) * side), top) + rough * smoothstep(0.0, 0.12, abs(x) + 0.05);
+			float is_ = smoothstep(-0.0028, 0.0028, line - el);
+			if (is_ > 0.0) {
+				float wide = max(-log(clamp(el, 0.01, 0.221) / 0.222) / side, abs(x) + 0.001);
+				const float NEXT = 0.006;
+				float h = crags(flank(x, el, wide)), hx = crags(flank(x + NEXT, el, wide + NEXT * 0.5)), hy = crags(flank(x, el + NEXT, wide));
+				vec3 n = normalize(vec3(x / wide * 0.8 - (hx - h) * 5.0, 0.5 - (hy - h) * 5.0, 0.75));
+				float sky_ = 0.5 + 0.5 * n.y, moon_ = max(dot(n, normalize(vec3(-0.85, 0.5, -0.05))), 0.0);
+				float snow = smoothstep(0.1, 0.175, el + (h - 0.5) * 0.12) * smoothstep(0.05, 0.6, n.y + 0.25);
+				vec3 ground = mix(vec3(0.02, 0.022, 0.05), vec3(0.17, 0.18, 0.29), snow) * (0.45 + 0.75 * sky_) + mix(vec3(0.03), vec3(0.22, 0.22, 0.29), snow) * moon_;
+				// The air before it: some of it everywhere, all of it low down, in uneven banks.
+				float bank = textureLod(noise, vec2(az * 1.7 + TIME * 0.0005, el * 1.2), 0.0).r;
+				ground = mix(ground, c, 0.38);
+				ground = mix(ground, air, smoothstep(0.13, 0.03, el + (bank - 0.5) * 0.09) * 0.97);
+				c = mix(c, ground, is_);
+			}
+		}
+
+		// (Of the clouds before the mountain, some thinner: it shows through.)
+		vec4 vapour_ = HALF_RES_COLOR * (1.0 - 0.45 * exp(-x * x * 9.0) * smoothstep(0.24, 0.17, el) * smoothstep(0.06, 0.12, el));
+		c = c * (1.0 - vapour_.a) + vapour_.rgb;
 
 		if (el < 0.42) {
-			vec3 air = haze; // what lies between here and there
-
-			// The lone mountain: a cone, its flanks cut by gullies running down from the crater, snow on its shoulders.
-			float x = az * TAU - 0.13;
-			float ragged = texture(noise, vec2(az * 9.0, 0.3)).r - 0.5;
-			float cone = min(0.215 * exp(-abs(x) * 3.9 * (1.0 + ragged * 0.12)), 0.187 + ragged * 0.007 - 0.0035 * sqrt(max(1.0 - x * x / 0.0013, 0.0)));
-			if (el < cone + 0.003) {
-				float half_ = -log(clamp(el, 0.004, 0.19) / 0.215) / 3.9;
-				float phi = asin(clamp(x / half_, -1.0, 1.0)); // how far round the cone, seen from here
-				float down = 0.2 - el;
-				float low_ = ridges(phi - 0.05, down), high_ = ridges(phi + 0.05, down);
-				vec3 n = normalize(vec3(sin(phi) - (high_ - low_) * 2.6 * cos(phi), 0.42, cos(phi) * 0.9));
-				float lit = smoothstep(0.0, 0.95, dot(n, normalize(vec3(-0.78, 0.45, 0.42))));
-				float ridge = ridges(phi, down);
-				vec3 rock = mix(vec3(0.055, 0.045, 0.13), vec3(0.3, 0.25, 0.42), lit);
-				float snow = smoothstep(-0.014, 0.018, el - 0.128 + (ridge - 0.5) * 0.11);
-				rock = mix(rock, mix(vec3(0.17, 0.17, 0.38), vec3(0.88, 0.87, 1.0), lit), snow);
-				rock = mix(rock, mix(air, middle, 0.35), 0.5 + 0.48 * smoothstep(0.15, 0.02, el)); // the haze at its feet
-				c = mix(c, rock, smoothstep(-0.0022, 0.0022, cone - el));
-			}
 			// Hills before it, range behind range, each a little darker and clearer than the one beyond.
 			for (int i = 0; i < 3; i++) {
 				float k = float(i);
@@ -186,7 +201,7 @@ void sky() {
 			}
 			// Mist lying before them, in long banks, over the town's far side.
 			float mist = texture(noise, vec2(az * 2.0 + TIME * 0.0006, el * 1.6)).r * 0.7 + texture(noise, vec2(az * 6.0 + TIME * 0.0011, el * 5.0 + 0.4)).r * 0.3;
-			c = mix(c, air, (0.25 + 0.6 * smoothstep(0.35, 0.75, mist)) * smoothstep(0.11, 0.015, el));
+			c = mix(c, air, (0.3 + 0.65 * smoothstep(0.35, 0.7, mist)) * smoothstep(0.13, 0.02, el + (mist - 0.5) * 0.05));
 		}
 	}
 	COLOR = c;
