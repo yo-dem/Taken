@@ -5,7 +5,7 @@ namespace Taken.Game;
 
 /// <summary>
 /// Behind the shutter, the garage of someone who kept a cat: a bicycle hung on the wall, a basket on it with a blanket, just a
-/// cat's size, and under it the cushion and the bowl; barrels, a scooter over its oil stains, a bench with tools and a toy boat half made,
+/// cat's size, and under it the cushion and the bowl; barrels, a scooter, a bench with tools and a toy boat half made,
 /// shelves, tyres, a door padlocked shut. On the back wall, two drawings: the two of them, and one leaving.
 /// </summary>
 public partial class Alley
@@ -352,14 +352,6 @@ public partial class Alley
         foreach (float s in new[] { -1f, 1f }) p.Bent(0.007f, Steel, V(-0.2f, 0.68f, s * 0.1f), V(-0.29f, 0.79f, s * 0.11f), V(-0.5f, 0.795f, s * 0.11f));
         foreach (float x in new[] { -0.3f, -0.4f, -0.5f }) p.Rod(V(x, 0.795f, -0.11f), V(x, 0.795f, 0.11f), 0.006f, Steel);
         p.Into(scooter, Plain);
-        // Oil it has lost, and what was being mended with.
-        var stain = new Pieces();
-        void Spot(float x, float z, float r, float high) => stain.Turned(new Transform3D(new Basis(Vector3.Up, x * 9f).Scaled(new Vector3(1f, 1f, 0.74f)), V(x, 0f, z)), [new(r, 0f), new(r, high)], 11, new Color(0.13f, 0.105f, 0.11f));
-        Spot(0.2f, 0.02f, 0.2f, 0.0016f);
-        Spot(0.36f, 0.12f, 0.1f, 0.0022f);
-        Spot(0.02f, -0.12f, 0.07f, 0.0012f);
-        Spot(0.52f, 0.4f, 0.05f, 0.0014f); // where it stood before
-        stain.Into(scooter, Plain);
     }
 
     // ---- Barrels ----
