@@ -6,7 +6,8 @@ namespace Taken.Game;
 /// <summary>
 /// Behind the shutter, the garage of someone who kept a cat: a bicycle hung on the wall, a basket on it with a blanket, just a
 /// cat's size, and under it the cushion and the bowl; barrels, a scooter, a bench with tools and a toy boat half made,
-/// shelves, tyres, a door padlocked shut. On the back wall, two drawings: the two of them, and one leaving.
+/// shelves, tyres, a door padlocked shut. On the back wall a drawing of the two of them; another, larger, of one leaving, stands
+/// on the floor before it (Alley.Hollow.cs).
 /// </summary>
 public partial class Alley
 {
@@ -24,7 +25,11 @@ public partial class Alley
         const float Left = RoomLeft, Right = RoomRight, Back = RoomBack, High = RoomHigh, T = 0.1f, Floor = 0.012f;
         var plaster = Night.Rough(new Color(0.58f, 0.45f, 0.39f), 0.12f, 0.12f, 2.5f, 0.22f, 0.0015f);
         float deep = front - Back;
-        Box(new Vector3(Left - T, 0f, Back - T), new Vector3(Right - Left + 2f * T, High, T), plaster);
+        // The back wall, with a hole at its foot.
+        const float HoleLeft = HoleX - HoleWide / 2f, HoleRight = HoleX + HoleWide / 2f;
+        Box(new Vector3(Left - T, 0f, Back - T), new Vector3(HoleLeft - Left + T, High, T), plaster);
+        Box(new Vector3(HoleRight, 0f, Back - T), new Vector3(Right + T - HoleRight, High, T), plaster);
+        Box(new Vector3(HoleLeft, Floor + HoleHigh, Back - T), new Vector3(HoleWide, High - Floor - HoleHigh, T), plaster);
         Box(new Vector3(Left - T, 0f, Back), new Vector3(T, High, deep), plaster);
         Box(new Vector3(Right, 0f, Back), new Vector3(T, High, deep), plaster);
         Box(new Vector3(Left - T, High, Back - T), new Vector3(Right - Left + 2f * T, T, deep + T), Plain(new Color(0.3f, 0.25f, 0.23f)));
@@ -44,7 +49,8 @@ public partial class Alley
         _end.AddChild(room);
         const float Dado = 0.86f;
         Color paint = new(0.33f, 0.4f, 0.38f), rim = new(0.55f, 0.42f, 0.32f);
-        Part(room, new Vector3((Left + Right) / 2f, Dado / 2f, Back + 0.002f), new Vector3(Right - Left, Dado, 0.004f), paint);
+        foreach (var (x0, x1, y0) in new[] { (Left, HoleLeft, 0f), (HoleRight, Right, 0f), (HoleLeft, HoleRight, HoleHigh) })
+            Part(room, new Vector3((x0 + x1) / 2f, (y0 + Dado) / 2f, Back + 0.002f), new Vector3(x1 - x0, Dado - y0, 0.004f), paint).SetInstanceShaderParameter("extent", Vector3.Zero);
         Part(room, new Vector3((Left + Right) / 2f, Dado, Back + 0.004f), new Vector3(Right - Left, 0.018f, 0.009f), rim);
         foreach (var (x, way) in new[] { (Left, 1f), (Right, -1f) })
         {
@@ -70,7 +76,7 @@ public partial class Alley
         room.AddChild(bowl);
         _bowls.Add(bowl);
         Picture(room, new Vector3(0.62f, 0.6f, Back + 0.01f), Drawing.Together);
-        Picture(room, new Vector3(1.3f, 0.62f, Back + 0.01f), Drawing.Leaving);
+        BehindPicture(room); // the other one, stood on the floor, and what is behind it
 
         // All one can stand on is within a jump (CatController.HighestUp) of the floor or of something lower beside it: chair, bench;
         // keg, barrel, tall barrel; the scooter's footboard, or the trunk, then its seat; the trunk, then the shelves; the tyres.

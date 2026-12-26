@@ -12,9 +12,36 @@ public partial class CatController
 {
     /// <summary>
     /// A passage too low to walk in: the middle of its floor from one mouth to the other, and which way along the
-    /// floor lies to the right on the screen, seen from the side.
+    /// floor lies to the right on the screen, seen from the side. It may bend on the way; Closed, one comes back out as one went in.
     /// </summary>
-    public sealed record Crawlway(Vector3 From, Vector3 To, Vector3 Right);
+    public sealed record Crawlway(Vector3 From, Vector3 To, Vector3 Right)
+    {
+        /// <summary>Points in between, where it is not straight.</summary>
+        public Vector3[] Bends = [];
+        public bool Closed;
+
+        /// <summary>All of it, from the end one goes in by.</summary>
+        public Vector3[] Line(bool turned) => turned ? [To, .. System.Linq.Enumerable.Reverse(Bends), From] : [From, .. Bends, To];
+
+        /// <summary>So far along a line: where, and which way it goes there; on straight past its ends.</summary>
+        public static (Vector3 At, Vector3 Way) On(Vector3[] line, float along)
+        {
+            for (int i = 1; ; i++)
+            {
+                var to = Level(line[i] - line[i - 1]);
+                float far = to.Length();
+                if (along <= far || i == line.Length - 1) return (line[i - 1] + to / far * along, to / far);
+                along -= far;
+            }
+        }
+
+        public static float Long(Vector3[] line)
+        {
+            float all = 0f;
+            for (int i = 1; i < line.Length; i++) all += Level(line[i] - line[i - 1]).Length();
+            return all;
+        }
+    }
 
     public readonly List<Crawlway> Crawlways = [];
 
@@ -29,8 +56,10 @@ public partial class CatController
 
     private const float LedFrom = 1.2f;    // so near a mouth, along or aside, going on that way leads it in
 
-    private Vector3 _mouth, _through;      // where it went in, and the way through
-    private float _crawlLong;
+    private Vector3[] _crawlLine = [];     // the passage, from where it went in
+    private Vector3 _through;              // the way through, where it is now
+    private float _crawlLong, _crawled;    // how long it is, and how far along it the cat is
+    private int _crawlRight;               // on is to the right on the screen (1), or to the left (-1)
     private float _rising;                 // backed out: getting up, before it turns round
     private int _crawlTo;                  // 1 on, -1 back, 0 lying there
     private Vector2? _crawlHeld;           // the way held as it went in: on, as long as it is
@@ -46,7 +75,9 @@ public partial class CatController
         foreach (var crawlway in Crawlways)
             foreach (bool turned in new[] { false, true })
             {
-                var (from, to) = turned ? (crawlway.To, crawlway.From) : (crawlway.From, crawlway.To);
+                if (turned && crawlway.Closed) continue;
+                var line = crawlway.Line(turned);
+                var (from, to) = (line[0], line[1]); // (as far as its first bend)
                 var on = Level(to - from).Normalized();
                 var off = Level(GlobalPosition - from);
                 float along = off.Dot(on);
@@ -60,7 +91,8 @@ public partial class CatController
                 float turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(on.X, on.Z)));
                 if (Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing && along > -CrawlFrom && aside.Length() < near && turn < 0.35f)
                 {
-                    (Crawling, CrawlWay, _through, _mouth, _crawlLong) = (crawlway, on, on, from, Level(to - from).Length());
+                    (Crawling, CrawlWay, _through, _crawlLine, _crawlLong, _crawled) = (crawlway, on, on, line, Crawlway.Long(line), along);
+                    _crawlRight = Mathf.Sign(crawlway.Right.Dot(Crawlway.On(crawlway.Line(false), 0f).Way)) * (turned ? -1 : 1);
                     (_crawlTo, _crawlHeld, _spin, _braking, _edgeBraking, _stuck) = (0, way, 0f, false, false, null);
                     if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"CRAWL {_time:0.00}s at={GlobalPosition}");
                     return true;
@@ -82,6 +114,7 @@ public partial class CatController
     {
         Idle.Wake();
         int want = CrawlAsked(way);
+        if (want > 0 && Crawling!.Closed && _crawled > _crawlLong - 0.15f) want = 0; // as far as it goes
         if (want != _crawlTo || Cat.Speed == 0f && want != 0)
         {
             Cat.SlowTo(want > 0 ? Gait.Crawl : want < 0 ? Gait.CrawlBack : Gait.Lie, _rung == CrawlRung ? 0.35f : 0.28f);
@@ -95,7 +128,7 @@ public partial class CatController
         float speed = Cat.Speed, share = 1f - Mathf.Exp(-dt * 7f);
         float yaw = Mathf.Atan2(_through.X, _through.Z);
         Rotation = Rotation with { Y = Rotation.Y + Mathf.AngleDifference(Rotation.Y, yaw) * share };
-        var off = Level(GlobalPosition - _mouth);
+        var off = Level(GlobalPosition - Crawlway.On(_crawlLine, _crawled).At);
         var aside = off - _through * off.Dot(_through);
         var ahead = _through * speed - (aside * 6f).LimitLength(Mathf.Abs(speed) * 0.6f);
         Velocity = ahead with { Y = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt };
@@ -105,7 +138,9 @@ public partial class CatController
         Cat.Alert = false;
         Cat.PushOn(0f, PaperCat.PushNear);
 
-        float along = Level(GlobalPosition - _mouth).Dot(_through);
+        _crawled += Level(GlobalPosition - Crawlway.On(_crawlLine, _crawled).At).Dot(_through);
+        _through = Crawlway.On(_crawlLine, _crawled).Way;
+        float along = _crawled;
         if (along < _crawlLong + CrawlOut && along > -CrawlBackOut) return;
         // Out: up on its legs, and off as it is asked; the way held goes on meaning the way it was going, until let go of.
         Crawling = null;
@@ -150,8 +185,9 @@ public partial class CatController
         if (_noticed is null)
         {
             foreach (var crawlway in Crawlways)
-                foreach (var (mouth, inside) in new[] { (crawlway.From, crawlway.To), (crawlway.To, crawlway.From) })
-                    See(mouth + Vector3.Up * 0.07f, inside - mouth, NoticeFrom);
+                foreach (bool turned in new[] { false, true })
+                    if (!(turned && crawlway.Closed) && crawlway.Line(turned) is var line)
+                        See(line[0] + Vector3.Up * 0.07f, line[1] - line[0], NoticeFrom);
             foreach (var thing in Pushables)
                 foreach (float side in new[] { -1f, 1f })
                     if (thing.WayFor(thing.Line * side) is { } push)
@@ -248,7 +284,7 @@ public partial class CatController
         var d = way.Normalized();
         if (_crawlHeld is { } held && held.Normalized().Dot(d) > 0.8f) return 1;
         _crawlHeld = null;
-        float on = Mathf.Abs(d.Y) >= Mathf.Abs(d.X) ? d.Y : d.X * Mathf.Sign(Crawling!.Right.Dot(_through));
+        float on = Mathf.Abs(d.Y) >= Mathf.Abs(d.X) ? d.Y : d.X * _crawlRight;
         return on > 0f ? 1 : -1;
     }
 

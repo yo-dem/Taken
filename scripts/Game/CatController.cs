@@ -139,6 +139,7 @@ public partial class CatController : CharacterBody3D
             return;
         }
         if (_leapAfter) (leap, _leapAfter) = (true, false);
+        if (_startled > 0f && Startled(dt)) return;
 
         if (Crawling is not null)
         {

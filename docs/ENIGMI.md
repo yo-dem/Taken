@@ -69,10 +69,21 @@ bicicletta ci sono il cuscino e la ciotola. La porta in fondo è chiusa col lucc
 Il gatto può salire dappertutto: sul banco dalla sedia, sulla sella dalla pedana del motorino o dal baule, sullo scaffale dal
 "."baule o dalla sella, sulle botti a scaletta, sulle gomme da terra.
 
+## Dietro il quadro della nave
+
+Il quadro del padrone che parte è più grande dell'altro e sta per terra, appoggiato al muro di fondo del garage: attorno
+filtra una luce fredda e c'è qualche briciola di intonaco. Preso il disegno (click o E), il quadro resta in bilico e
+scivola a scatti: lo fa cadere il gatto, con la zampa (E) o passandoci accanto, e se no cade da solo dopo qualche secondo.
+Il gatto arretra spaventato. Dietro c'è una porticina a misura di gatto, con una zampa dipinta: la fece il padrone.
+
+La porticina dà nell'intercapedine della casa: un cunicolo che fa una curva, uno slargo dove il gatto può alzarsi, con il
+terzo disegno (la strada per il porto, segnata a zampate fino al faro), e poi ancora cunicolo fino a una grata. Per ora
+ci si ferma lì, e si torna indietro. La porta col lucchetto resta una falsa pista.
+
 ## I disegni
 
-Raccontano la storia. Nel garage dietro la saracinesca ce ne sono due: il padrone col gatto, e il padrone che sale su
-una nave mentre il gatto resta sul molo. Quando il gatto va proprio davanti a uno (a circa un metro dal muro), uno alla volta, la visuale si avvicina da sola, attorno si fa buio e sfocato: con un click in qualsiasi punto, o con E, il disegno vola nella memoria, che si
+Raccontano la storia. Per ora sono tre: nel garage il padrone col gatto, e il padrone che sale su
+una nave mentre il gatto resta sul molo; dietro quest'ultimo, nell'intercapedine, la strada per il porto. Quando il gatto va proprio davanti a uno (a circa un metro dal muro), uno alla volta, la visuale si avvicina da sola, attorno si fa buio e sfocato: con un click in qualsiasi punto, o con E, il disegno vola nella memoria, che si
 apre con TAB o I. I posti sono dodici: quelli vuoti, tratteggiati, fanno capire quanti disegni mancano. Finché un disegno non è preso, il gattino lì vicino volta la testa verso di lui più e più volte. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.
 
 ## Salute e fame

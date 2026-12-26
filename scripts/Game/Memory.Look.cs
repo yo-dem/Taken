@@ -44,15 +44,15 @@ public partial class Memory
         }
         var front = it.On.GlobalBasis.Z.Normalized();
         View.AsideBy = front;
-        View.Study = new Transform3D(Basis.LookingAt(-front), it.On.GlobalPosition + front * LookFrom);
+        View.Study = new Transform3D(Basis.LookingAt(-front), it.On.GlobalPosition + front * LookFrom * it.On.GlobalBasis.Y.Length());
     }
 
-    /// <summary>Where on the screen the drawing is that it looks at: its middle, and pixels a metre.</summary>
+    /// <summary>Where on the screen the drawing is that it looks at: its middle, and pixels a metre (of the drawing itself, which may hang there larger).</summary>
     private (Vector2 At, float Scale) OnScreen(Node3D on)
     {
         var camera = GetViewport().GetCamera3D();
         var at = camera.UnprojectPosition(on.GlobalPosition);
-        return (at, at.DistanceTo(camera.UnprojectPosition(on.GlobalPosition + Vector3.Up * 0.1f)) / 0.1f);
+        return (at, at.DistanceTo(camera.UnprojectPosition(on.GlobalPosition + on.GlobalBasis.Y * 0.1f)) / 0.1f);
     }
 
     /// <summary>A click, or the paw key: it takes the drawing. True if it was meant for that.</summary>

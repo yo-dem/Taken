@@ -165,7 +165,7 @@ public partial class Alley
         // (Faint as the cat goes right by it, or it would burn its fur white.)
         float by = Mathf.SmoothStep(0.1f, 0.45f, cat.DistanceTo(_gapGlow.GlobalPosition));
         _gapGlow.LightEnergy = Mathf.Lerp(0.08f, 0.12f, _view.AsideShare) * Mathf.Lerp(0.12f, 1f, by);
-        if (_player.Crawling is not null)
+        if (_player.Crawling is { } way && way == _crawlways[0])
         {
             if (!_section) _view.AsideBy = cat.Z < (HeapFrom + HeapTo) / 2f ? Vector3.Forward : Vector3.Back;
             _section = true;

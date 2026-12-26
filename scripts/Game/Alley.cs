@@ -93,6 +93,9 @@ public partial class Alley : Node3D
         _player.Plants.AddRange(_plants);
         _player.Things.AddRange(_things);
         foreach (var thing in _things) (thing.Striker, thing.Among) = (_player, _things);
+        _player.Props.Add(_propped);
+        _propped.Cat = _player;
+        _propped.Fallen = OpenHollow;
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
@@ -209,6 +212,7 @@ public partial class Alley : Node3D
         if (drive == "down") DownCarton();
         if (drive == "over") OverGaps();
         if (drive == "climb") ClimbGarage();
+        if (drive == "hollow") GoIntoHollow();
         if (drive == "barrels") ClimbBarrels();
         if (drive == "knock") KnockThings();
         // drive=leave (with at= before a drawing): looks at it 2 s, then walks off, and comes back.
@@ -291,6 +295,7 @@ public partial class Alley : Node3D
         Shelter();
         RestFarCats();
         Section();
+        Hollow((float)delta);
         // For checking: poslog=1 prints where the cat is, how high, how fast.
         _logT += (float)delta;
         if (Shot.Args.ContainsKey("footlog") && _player.Cat.FootingNow is var (paws, pitch, roll, stretch))

@@ -335,13 +335,14 @@ public partial class Alley
     private readonly System.Collections.Generic.List<(Drawing Drawing, Node3D On)> _drawings = [];
 
     /// <summary>A child's drawing in a frame, on a wall.</summary>
-    private void Picture(Node3D into, Vector3 at, Drawing drawing)
+    private Node3D Picture(Node3D into, Vector3 at, Drawing drawing)
     {
         var picture = new Node3D { Position = at, RotationDegrees = new Vector3(0f, 0f, drawing.Tilt) };
         into.AddChild(picture);
         foreach (var c in drawing.Cuts)
             Part(picture, new Vector3(c.X, c.Y, 0.004f + c.Layer * 0.003f), new Vector3(c.Wide, c.High, 0.0025f), c.Colour, new Vector3(0f, 0f, c.Turn));
         _drawings.Add((drawing, picture));
+        return picture;
     }
 
     // ---- For checking ----
