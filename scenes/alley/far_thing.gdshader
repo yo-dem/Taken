@@ -18,7 +18,7 @@ void fragment() {
 	float moon = max(dot(n, normalize(vec3(0.35, 0.8, -0.5))), 0.0);
 	vec3 c = colour * mix(vec3(0.2, 0.18, 0.3), vec3(0.95, 0.95, 1.2), moon * 0.8);
 	c += colour * vec3(1.6, 1.0, 0.55) * train.z * (1.0 - smoothstep(train.y - 1.0, train.y + 2.5, abs(world.z - train.x))) * (0.4 + 0.6 * max(n.y, 0.0));
-	float away = 1.0 - exp(-max(length(VERTEX) - 11.0, 0.0) * 0.026);
-	c = mix(c, haze, away * (glow > 0.0 ? 0.25 : 0.8));
-	ALBEDO = glow > 0.0 ? mix(colour * glow, c, 0.12) : c;
+	float away = 1.0 - exp(-max(length(VERTEX) - 11.0, 0.0) * 0.05);
+	c = mix(c, haze, away * 0.72);
+	ALBEDO = glow > 0.0 ? mix(colour * glow, haze, away * 0.45) : c;
 }

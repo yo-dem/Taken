@@ -116,11 +116,21 @@ public static class Night
         return material;
     }
 
-    /// <summary>The sky over the lane (scenes/alley/night_sky.gdshader): a large moon, tall clouds, a lone mountain, stars, falling stars.</summary>
+    private static NoiseTexture3D? _billows;
+
+    /// <summary>Billows in space, great and small: what the clouds are made of.</summary>
+    private static NoiseTexture3D Billows => _billows ??= new NoiseTexture3D
+    {
+        Noise = new FastNoiseLite { Seed = 8, NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.045f, FractalOctaves = 5, FractalGain = 0.52f },
+        Width = 64, Height = 64, Depth = 64, Seamless = true,
+    };
+
+    /// <summary>The sky over the lane (scenes/alley/night_sky.gdshader): the moon, clouds, a lone mountain, stars, falling stars.</summary>
     public static Sky Sky()
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/night_sky.gdshader") };
         material.SetShaderParameter("noise", Noise);
+        material.SetShaderParameter("billows", Billows);
         // Its light is not used (the ambient light is a colour): the least work for it.
         return new Sky { SkyMaterial = material, ProcessMode = Godot.Sky.ProcessModeEnum.Incremental, RadianceSize = Godot.Sky.RadianceSizeEnum.Size32 };
     }

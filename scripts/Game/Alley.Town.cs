@@ -373,7 +373,7 @@ public partial class Alley
 
     // ---- The railway ----
 
-    private const float RailHigh_ = 3.35f, CarLong = 4.1f, RailHalf = 62f;
+    private const float RailHigh_ = 3.35f, CarLong = 4.1f * TrainSize, RailHalf = 62f;
     private const int Cars = 5;
 
     /// <summary>The line over the valley, not straight: it comes nearer and goes off again, so that the train is seen turning.</summary>
@@ -389,7 +389,7 @@ public partial class Alley
         return look;
     }
 
-    /// <summary>Its deck with a low wall on either side, on pillars spread at their heads; masts, arms and the wire over the track.</summary>
+    /// <summary>Its deck with a low wall on either side, on pillars spread at their heads.</summary>
     private void Railway()
     {
         var p = new Pieces();
@@ -406,22 +406,6 @@ public partial class Alley
             Vector3 top = Rail(x) + Vector3.Down * 0.38f, along = RailAlong(x), side = along.Cross(Vector3.Up);
             Vector3[] Square(float half, float wide, float y) => [top - along * half - side * wide + Vector3.Up * y, top + along * half - side * wide + Vector3.Up * y, top + along * half + side * wide + Vector3.Up * y, top - along * half + side * wide + Vector3.Up * y];
             p.Loft([Square(0.24f, 0.26f, -6f), Square(0.24f, 0.26f, -0.6f), Square(0.3f, 0.52f, -0.18f), Square(0.3f, 0.55f, 0f)], RailStone * 0.9f);
-        }
-        var iron = new Color(0.24f, 0.23f, 0.3f);
-        Vector3? last = null;
-        for (float x = -RailHalf + 4f; x < RailHalf; x += 8f)
-        {
-            var foot = Rail(x) - RailAlong(x).Cross(Vector3.Up) * 0.72f;
-            var over = Rail(x) + Vector3.Up * 1.62f;
-            p.Rod(foot, foot + Vector3.Up * 2.1f, 0.045f, iron, 5, 0.03f);
-            p.Rod(foot + Vector3.Up * 1.9f, over + Vector3.Up * 0.12f, 0.018f, iron, 4);
-            p.Rod(foot + Vector3.Up * 1.55f, over + Vector3.Up * 0.12f, 0.014f, iron, 4);
-            if (last is { } from)
-            {
-                p.Rod(from, over, 0.009f, iron, 3);
-                Wire(p, from + Vector3.Up * 0.3f, over + Vector3.Up * 0.3f, 0.2f, 0.009f);
-            }
-            last = over;
         }
         p.Into(_roof, c =>
         {
@@ -443,91 +427,106 @@ public partial class Alley
     private readonly Car[] _cars = new Car[Cars];
     private readonly RandomNumberGenerator _trainLuck = new() { Seed = 5 };
     private readonly ShaderMaterial[] _ends = new ShaderMaterial[2]; // the lamps at its first and its last end
-    private float _trainWay = 1f, _trainWant = 2.4f, _trainChange = 6f, _trainWait, _trainClock;
+    private float _trainWay = 1f, _trainWant = 1.8f, _trainChange = 6f, _trainWait, _trainClock;
 
     /// <summary>
-    /// An old train of five cars: bodies with a rounded roof, doors, windows with people in them, running gear,
-    /// coolers and bow collectors on top, bellows between. Each car goes along the line by itself, drawn by the one before (RunTrain).
+    /// A little old steam train: an engine with its tender, four wooden carriages with small windows, dimly lit, and their steam.
+    /// So far off that only its shape and its lights are left (the user's wish: nothing on it too clear, nothing modern).
+    /// Each car goes along the line by itself, drawn by the one before (RunTrain).
     /// </summary>
     private void Train()
     {
-        Color paint = new(0.72f, 0.68f, 0.7f), stripe = new(0.8f, 0.3f, 0.22f), dark = new(0.13f, 0.12f, 0.17f), roof = new(0.5f, 0.5f, 0.58f), warm = new(1f, 0.84f, 0.58f);
+        Color iron = new(0.16f, 0.15f, 0.2f), wood = new(0.36f, 0.22f, 0.2f), roof = new(0.3f, 0.29f, 0.36f), warm = new(1f, 0.66f, 0.32f);
         _train = new Node3D { Name = "Train", Visible = false };
         _roof.AddChild(_train);
         for (int e = 0; e < 2; e++) _ends[e] = FarThing(Colors.White, 1f);
         for (int i = 0; i < Cars; i++)
         {
-            var car = _cars[i] = new Car { Body = new Node3D(), Windows = FarThing(warm, 1.35f) };
+            var car = _cars[i] = new Car { Body = new Node3D(), Windows = FarThing(warm, WindowGlow) };
             _train.AddChild(car.Body);
             var p = new Pieces();
-            Vector2[] cut = [new(-0.38f, 0.24f), new(-0.41f, 0.32f), new(-0.41f, 0.92f), new(-0.35f, 1.05f), new(-0.18f, 1.13f), new(0.18f, 1.13f), new(0.35f, 1.05f), new(0.41f, 0.92f), new(0.41f, 0.32f), new(0.38f, 0.24f)];
-            Vector3[] Cut(float x, float small) => System.Array.ConvertAll(cut, c => new Vector3(x, 0.24f + (c.Y - 0.24f) * small, c.X * small));
-            bool first = i == 0, end = i == Cars - 1;
-            // (+x is its front end.) The two ends are drawn in a little, a cab each.
-            p.Loft([Cut(-1.93f, end ? 0.86f : 1f), Cut(-1.72f, 1f), Cut(1.72f, 1f), Cut(1.93f, first ? 0.86f : 1f)], paint);
-            p.Box(new Vector3(0f, 1.135f, 0f), new Vector3(3.5f, 0.03f, 0.42f), roof);
-            foreach (float x in new[] { -0.95f, 0.75f }) p.Box(new Vector3(x, 1.2f, 0f), new Vector3(0.75f, 0.12f, 0.44f), roof * 0.9f);
-            if (i % 2 == 1)
-            {
-                Vector3 low = new(1.35f, 1.16f, 0f), knee = new(1.62f, 1.38f, 0f), head = new(1.33f, 1.6f, 0f);
-                foreach (float z in new[] { -0.15f, 0.15f })
-                {
-                    p.Rod(low + Vector3.Back * z, knee + Vector3.Back * z * 0.7f, 0.014f, dark, 4);
-                    p.Rod(knee + Vector3.Back * z * 0.7f, head + Vector3.Back * z * 0.5f, 0.012f, dark, 4);
-                }
-                p.Rod(head + Vector3.Back * 0.3f, head - Vector3.Back * 0.3f, 0.016f, dark, 4);
-            }
-            // Below: the frame, boxes of gear, two trucks with their wheels.
-            p.Box(new Vector3(0f, 0.2f, 0f), new Vector3(3.7f, 0.08f, 0.7f), dark);
-            p.Box(new Vector3(-0.1f, 0.12f, 0f), new Vector3(1.2f, 0.14f, 0.66f), dark * 1.3f);
-            foreach (float x in new[] { -1.3f, 1.3f })
-            {
-                p.Box(new Vector3(x, 0.12f, 0f), new Vector3(0.75f, 0.08f, 0.62f), dark * 1.2f);
-                foreach (float w in new[] { -0.24f, 0.24f }) foreach (float z in new[] { -0.29f, 0.29f }) p.Disc(new Vector3(x + w, 0.1f, z), Vector3.Back, 0.1f, 0.04f, dark * 1.8f, 10);
-            }
-            if (!end) p.Box(new Vector3(-2.04f, 0.62f, 0f), new Vector3(0.24f, 0.72f, 0.5f), dark);
             var lit = new Pieces();
-            foreach (float s in new[] { -1f, 1f })
+            void Wheels(float x, float radius) { foreach (float z in new[] { -0.29f, 0.29f }) p.Disc(new Vector3(x, radius, z), Vector3.Back, radius, 0.05f, iron, 10); }
+            void Lamp(int e, Vector3 at)
             {
-                p.Box(new Vector3(0f, 0.42f, s * 0.411f), new Vector3(3.42f, 0.07f, 0.012f), stripe);
-                p.Box(new Vector3(0f, 0.9f, s * 0.408f), new Vector3(3.42f, 0.03f, 0.012f), stripe);
-                // Between three doors, pairs of windows, set back in dark frames.
-                foreach (float x in new[] { -1.2f, 0f, 1.2f })
-                {
-                    p.Box(new Vector3(x, 0.58f, s * 0.41f), new Vector3(0.36f, 0.62f, 0.02f), paint * 0.75f);
-                    p.Box(new Vector3(x, 0.58f, s * 0.421f), new Vector3(0.012f, 0.62f, 0.01f), dark);
-                    foreach (float d in new[] { -0.085f, 0.085f }) lit.Box(new Vector3(x + d, 0.71f, s * 0.421f), new Vector3(0.1f, 0.26f, 0.008f), warm);
-                }
-                foreach (float x in new[] { -1.62f, -0.6f, 0.6f, 1.62f })
-                {
-                    float w = Mathf.Abs(x) > 1f ? 0.3f : 0.72f;
-                    p.Box(new Vector3(x, 0.71f, s * 0.408f), new Vector3(w + 0.06f, 0.34f, 0.016f), dark);
-                    int panes = w > 0.5f ? 2 : 1;
-                    for (int k = 0; k < panes; k++)
-                    {
-                        float c = x + (k - (panes - 1) / 2f) * w / panes;
-                        lit.Box(new Vector3(c, 0.71f, s * 0.418f), new Vector3(w / panes - 0.03f, 0.29f, 0.008f), warm);
-                        if (_trainLuck.Randf() > 0.55f) continue;
-                        // Somebody sitting there, their back to the glass.
-                        float h = c + _trainLuck.RandfRange(-0.07f, 0.07f);
-                        p.Disc(new Vector3(h, 0.69f, s * 0.424f), Vector3.Back, 0.042f, 0.006f, dark, 8);
-                        p.Box(new Vector3(h, 0.605f, s * 0.424f), new Vector3(0.13f, 0.08f, 0.006f), dark);
-                    }
-                }
+                var lamp = new Pieces();
+                lamp.Disc(at, Vector3.Right, 0.05f, 0.04f, Colors.White, 8);
+                lamp.Into(car.Body, _ => _ends[e]).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
-            foreach (var (is_, x, e) in new[] { (first, 1f, 0), (end, -1f, 1) })
+            if (i == 0)
             {
-                if (!is_) continue;
-                p.Box(new Vector3(x * 1.93f, 0.74f, 0f), new Vector3(0.012f, 0.3f, 0.6f), dark);
-                lit.Box(new Vector3(x * 1.937f, 0.78f, 0f), new Vector3(0.008f, 0.17f, 0.5f), warm * 0.5f);
-                var lamps = new Pieces();
-                foreach (float z in new[] { -0.24f, 0.24f }) lamps.Disc(new Vector3(x * 1.94f, 0.42f, z), Vector3.Right, 0.045f, 0.03f, Colors.White, 8);
-                lamps.Into(car.Body, _ => _ends[e]).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                // (+x is its front.) Boiler, chimney, dome, cab; the tender behind it with its coal.
+                Vector3[] Round(float x, float r) => System.Array.ConvertAll([0, 1, 2, 3, 4, 5, 6, 7], k => new Vector3(x, 0.62f + r * Mathf.Sin(k * Mathf.Tau / 8f), r * Mathf.Cos(k * Mathf.Tau / 8f)));
+                p.Loft([Round(0.3f, 0.29f), Round(1.7f, 0.27f), Round(1.8f, 0.2f)], iron);
+                p.Rod(new Vector3(1.52f, 0.8f, 0f), new Vector3(1.52f, 1.22f, 0f), 0.075f, iron, 8, 0.1f);
+                p.Rod(new Vector3(0.95f, 0.8f, 0f), new Vector3(0.95f, 1.0f, 0f), 0.1f, iron, 8, 0.06f);
+                p.Box(new Vector3(0.75f, 0.27f, 0f), new Vector3(2.3f, 0.12f, 0.6f), iron);
+                p.Box(new Vector3(0.02f, 0.68f, 0f), new Vector3(0.62f, 0.78f, 0.74f), iron);
+                p.Box(new Vector3(0f, 1.1f, 0f), new Vector3(0.8f, 0.06f, 0.84f), roof);
+                foreach (float s in new[] { -1f, 1f }) lit.Box(new Vector3(0.02f, 0.82f, s * 0.375f), new Vector3(0.26f, 0.24f, 0.012f), warm);
+                foreach (float x in new[] { 0.2f, 0.62f, 1.04f }) Wheels(x, 0.2f);
+                Wheels(1.55f, 0.12f);
+                p.Box(new Vector3(-1.15f, 0.52f, 0f), new Vector3(1.4f, 0.6f, 0.72f), iron);
+                p.Loft([[new(-1.8f, 0.82f, -0.33f), new(-0.5f, 0.82f, -0.33f), new(-0.5f, 0.82f, 0.33f), new(-1.8f, 0.82f, 0.33f)], [new(-1.45f, 0.96f, -0.12f), new(-0.7f, 0.93f, -0.12f), new(-0.7f, 0.93f, 0.12f), new(-1.45f, 0.96f, 0.12f)]], iron * 0.6f);
+                Wheels(-1.55f, 0.13f);
+                Wheels(-0.75f, 0.13f);
+                Lamp(0, new Vector3(1.82f, 0.92f, 0f));
+            }
+            else
+            {
+                p.Box(new Vector3(0f, 0.24f, 0f), new Vector3(3.6f, 0.1f, 0.6f), iron);
+                p.Box(new Vector3(0f, 0.62f, 0f), new Vector3(3.3f, 0.66f, 0.76f), wood);
+                // A low arched roof with a raised lantern along it, out over the open platforms at both ends.
+                Vector2[] arch = [new(-0.44f, 0.93f), new(-0.3f, 1.03f), new(0.3f, 1.03f), new(0.44f, 0.93f)];
+                p.Loft([System.Array.ConvertAll(arch, c => new Vector3(-1.86f, c.Y, c.X)), System.Array.ConvertAll(arch, c => new Vector3(1.86f, c.Y, c.X))], roof);
+                p.Box(new Vector3(0f, 1.07f, 0f), new Vector3(3f, 0.1f, 0.34f), roof);
+                foreach (float s in new[] { -1f, 1f })
+                    for (int k = 0; k < 7; k++)
+                        if (_trainLuck.Randf() > 0.12f) lit.Box(new Vector3(-1.35f + k * 0.45f, 0.72f, s * 0.385f), new Vector3(0.21f, 0.24f, 0.012f), warm);
+                foreach (float x in new[] { -1.35f, -0.95f, 0.95f, 1.35f }) Wheels(x, 0.12f);
+                if (i == Cars - 1) Lamp(1, new Vector3(-1.88f, 0.55f, 0f));
             }
             p.Into(car.Body, c => FarThing(c)).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            lit.Into(car.Body, c => c == warm ? car.Windows : FarThing(c, 0.6f)).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            lit.Into(car.Body, _ => car.Windows).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        var steam = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/puff.gdshader") };
+        steam.SetShaderParameter("noise", Night.Noise);
+        for (int i = 0; i < _puffs.Length; i++)
+        {
+            _puffs[i] = new Puff { Body = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One }, MaterialOverride = steam, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false } };
+            _puffs[i].Body.SetInstanceShaderParameter("own", i * 0.137f);
+            _train.AddChild(_puffs[i].Body);
         }
         Enters(-RailHalf + 22f);
+    }
+
+    private const float WindowGlow = 0.95f, TrainSize = 0.8f;
+
+    private sealed class Puff { public MeshInstance3D Body = null!; public float Age = 99f, Lasts = 1f; public Vector3 Goes; }
+    private readonly Puff[] _puffs = new Puff[22];
+    private float _nextPuff;
+
+    /// <summary>Steam from the engine's chimney: quick beats as it pulls, a slow breath while it stands; it stays behind, spreads and is gone.</summary>
+    private void Steam(float dt, float speed)
+    {
+        if ((_nextPuff -= dt) <= 0f && _cars[0].Body.Visible && System.Array.Find(_puffs, p => p.Age >= p.Lasts) is { } free)
+        {
+            _nextPuff = Mathf.Lerp(0.85f, 0.24f, Mathf.Clamp(speed / 2f, 0f, 1f)) * _trainLuck.RandfRange(0.8f, 1.25f);
+            (free.Age, free.Lasts) = (0f, _trainLuck.RandfRange(3.5f, 5.2f));
+            free.Goes = _cars[0].Body.Basis.X.Normalized() * speed * 0.35f + new Vector3(_trainLuck.RandfRange(-0.05f, 0.05f), _trainLuck.RandfRange(0.4f, 0.55f), 0f);
+            free.Body.Position = _cars[0].Body.Transform * new Vector3(1.52f, 1.3f, 0f);
+        }
+        foreach (var puff in _puffs)
+        {
+            puff.Age += dt;
+            puff.Body.Visible = puff.Age < puff.Lasts;
+            if (!puff.Body.Visible) continue;
+            float t = puff.Age / puff.Lasts;
+            puff.Goes = puff.Goes.Lerp(new Vector3(0.12f, 0.12f, 0f), 1f - Mathf.Exp(-dt * 0.9f));
+            puff.Body.Position += puff.Goes * dt;
+            puff.Body.Scale = Vector3.One * Mathf.Lerp(0.3f, 1.9f, Mathf.Sqrt(t));
+            puff.Body.SetInstanceShaderParameter("much", 0.62f * Mathf.Min(t * 12f, 1f) * (1f - t) * (1f - t));
+        }
     }
 
     /// <summary>Its first car stands there, the others behind it.</summary>
@@ -535,11 +534,11 @@ public partial class Alley
     {
         for (int i = 0; i < Cars; i++) (_cars[i].At, _cars[i].Speed) = (at - i * CarLong, 2f);
         // White lamps before, red behind.
-        (_trainWait, _trainWant, _trainChange) = (0f, 2.4f, 5f);
+        (_trainWait, _trainWant, _trainChange) = (0f, 1.8f, 5f);
         for (int e = 0; e < 2; e++)
         {
             _ends[e].SetShaderParameter("colour", e == 0 ? new Color(1f, 0.95f, 0.8f) : new Color(1f, 0.12f, 0.08f));
-            _ends[e].SetShaderParameter("glow", e == 0 ? 4f : 2.2f);
+            _ends[e].SetShaderParameter("glow", e == 0 ? 1.6f : 1f);
         }
     }
 
@@ -562,9 +561,10 @@ public partial class Alley
         {
             float luck = _trainLuck.Randf();
             bool stood = _trainWant < 0.1f;
-            _trainWant = luck < 0.16f && !stood ? 0f : luck < 0.42f ? _trainLuck.RandfRange(0.5f, 1.1f) : _trainLuck.RandfRange(1.7f, 2.9f);
+            _trainWant = luck < 0.16f && !stood ? 0f : luck < 0.42f ? _trainLuck.RandfRange(0.4f, 0.8f) : _trainLuck.RandfRange(1.3f, 2.1f);
             _trainChange = _trainWant < 0.1f ? _trainLuck.RandfRange(4f, 6.5f) : _trainLuck.RandfRange(4f, 9f);
         }
+        if (_cars[0].At > RailHalf) _trainWant = 1.8f; // (out of sight it does not dawdle)
         if (Shot.Args.ContainsKey("train")) { Enters(Shot.Number("train", 0f)); _trainWay = Shot.Number("trainway", 1f); }
         // The first car takes up speed by fits, brakes evenly; each of the others hangs on the one before it by a spring.
         var lead = _cars[0];
@@ -580,20 +580,21 @@ public partial class Alley
         for (int i = 0; i < Cars; i++)
         {
             var car = _cars[i];
-            float x = car.At * _trainWay, going = Mathf.Clamp(car.Speed / 2.4f, 0f, 1.2f);
+            float x = car.At * _trainWay, going = Mathf.Clamp(car.Speed / 1.8f, 0f, 1.2f);
             Vector3 along = RailAlong(x) * _trainWay, side = along.Cross(Vector3.Up);
             // Over the joints it dips, first at one end, then the other; it leans slowly from side to side, each car in its own time.
             float joint = Mathf.Sin(car.At * Mathf.Tau / 3f), lean = (Mathf.Sin(car.At * 0.83f + i * 1.9f) + 0.6f * Mathf.Sin(car.At * 1.9f + i * 0.7f)) * going;
             var basis = new Basis(along, Vector3.Up, side) * Basis.FromEuler(new Vector3(Mathf.DegToRad(1.1f) * lean, Mathf.DegToRad(0.35f) * lean, Mathf.DegToRad(0.25f) * joint * going));
-            car.Body.Transform = new Transform3D(basis, Rail(x) + Vector3.Up * (0.012f + 0.01f * joint * going) + side * 0.018f * lean);
+            car.Body.Transform = new Transform3D(basis.Scaled(Vector3.One * TrainSize), Rail(x) + Vector3.Up * (0.012f + 0.01f * joint * going) + side * 0.018f * lean);
             car.Body.Visible = Mathf.Abs(x) < RailHalf - 2f;
             // Its lights fail for a blink, seldom.
             if (car.Out > 0f) car.Out -= dt;
             else if (going > 0.1f && _trainLuck.Randf() < dt * 0.035f) car.Out = _trainLuck.RandfRange(0.06f, 0.35f);
-            car.Windows.SetShaderParameter("glow", car.Out > 0f ? 0.22f : 1.35f);
+            car.Windows.SetShaderParameter("glow", car.Out > 0f ? 0.3f : WindowGlow);
         }
+        Steam(dt, lead.Speed);
         float middle = (_cars[0].At + _cars[Cars - 1].At) / 2f * _trainWay;
-        foreach (var look in _bySpill) look.SetShaderParameter("train", new Vector3(middle + Corner, Cars * CarLong / 2f, 0.5f));
+        foreach (var look in _bySpill) look.SetShaderParameter("train", new Vector3(middle + Corner, Cars * CarLong / 2f, 0.12f));
         if (Shot.Args.ContainsKey("trainlog") && (int)(_trainClock * 2f) != (int)((_trainClock - dt) * 2f))
             GD.Print($"TRAIN {_trainClock:0.0}s at={lead.At:0.0} speed={lead.Speed:0.00} want={_trainWant:0.0} last={_cars[Cars - 1].Speed:0.00} gaps={string.Join(" ", System.Array.ConvertAll(_cars[1..], c => $"{(_cars[System.Array.IndexOf(_cars, c) - 1].At - c.At - CarLong) * 100f:0.0}"))}");
         _train.Visible = true;

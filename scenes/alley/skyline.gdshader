@@ -28,7 +28,7 @@ void vertex() {
 void fragment() {
 	// The air between: more of it the further, and more low down in the valley, where it lies.
 	float far = max(length(VERTEX) - 11.0, 0.0);
-	float away = 1.0 - exp(-far * (0.017 + 0.03 * exp(-max(world.y + 2.6, 0.0) * 0.55)));
+	float away = 1.0 - exp(-far * (0.022 + 0.03 * exp(-max(world.y + 2.6, 0.0) * 0.55)));
 	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 c = wall * (0.65 + 0.75 * own) * (fract(own * 7.0) < 0.4 ? vec3(1.12, 0.95, 0.85) : vec3(0.92, 1.0, 1.08));
 	vec3 glow = vec3(0.0);
