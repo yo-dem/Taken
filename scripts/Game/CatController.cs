@@ -346,7 +346,7 @@ public partial class CatController : CharacterBody3D
         // What it stopped short of has gone on (a cart, rolling): after it.
         if (_braking && Cat.Speed < 0.03f && wall > stopAt + 0.15f) _braking = false;
         // Whatever it did not see coming: its legs going and its body not, it stops, until steered elsewhere.
-        if (_stuck is { } at0 && (still || asked.Normalized().Dot(at0) < 0.8f || asked.Normalized().Dot(facing) < 0.8f)) _stuck = null;
+        if (_stuck is { } at0 && (still || asked.Normalized().Dot(at0) < 0.8f)) _stuck = null;
         if (_stuck is not null && !reversing) _braking = true;
         if (leap)
         {
@@ -354,13 +354,30 @@ public partial class CatController : CharacterBody3D
             // (Facing along a block it was pushed at slantwise: that one.)
             if (leap && !edge && IsOnFloor() && !still && asked.Normalized().Dot(facing) > 0.2f && TryUp(asked.Normalized())) return;
             if (wall < stopAt + Stopping(Cat.Speed) + 0.1f || _stuck is not null) leap = false; // nor a leap into a wall
+            // Only with the way clear for the whole of it, where it faces and where it is turning to.
+            if (leap && !(Clear(facing, LeapLong) && (still || Clear(wanted.Normalized(), LeapLong)))) leap = false;
             if (LowAhead(facing)) leap = false; // nor under something low
             if (edge || _runUp > 0f) leap = false; // no running leap off an edge, nor on the way to a block
         }
 
+        if (Cat.Leaping && !Cat.LeapSure && !Clear(facing, Cat.LeapLeft * Cat.Speed)) Cat.NoLeap(); // turned toward something meanwhile
         if (_braking && _runUp <= 0f) rung = 0;
+        // Something before its nose or a shoulder that it neither slows for already nor goes round in time: it slows down, in the room there is.
+        _tight -= dt;
+        if (!_braking && !_pushing && !_low && !mouth && !leap && !reversing && !Cat.LeapSure && Cat.Speed > 0.3f && IsOnFloor() && Before(facing) - Nose is var gap && gap < 0.16f * Cat.Speed)
+        {
+            if (_runUp > 0f) _runUp = -0.3f; // (on its way up to a jump it would have jumped by now)
+            if (_tight <= 0f)
+            {
+                Cat.SlowTo(still ? Gait.Still : Gait.Walk, Mathf.Clamp(2f * gap / Cat.Speed, 0.12f, 0.3f));
+                _rung = still ? 0 : 1;
+            }
+            _tight = 0.25f;
+        }
+        // Held up: no faster than a walk until it is clear.
+        if (_tight > 0f && !_pushing) rung = Mathf.Min(rung, 1);
         // Turning away from a wall it stands at: round first, at a walk, then off.
-        else if (rung > 1 && !still && !_pushing && wanted.Normalized().Dot(facing) < 0.98f && NearestAhead(facing, 0.1f) < stopAt + 0.06f)
+        if (!_braking && rung > 1 && !still && !_pushing && wanted.Normalized().Dot(facing) < 0.98f && NearestAhead(facing, 0.1f) < stopAt + 0.06f)
         {
             rung = 1;
             if (_rung != 1 && IsOnFloor() && Cat.CurrentPose == CatPose.Standing && !Cat.Gesturing)
@@ -401,7 +418,11 @@ public partial class CatController : CharacterBody3D
         if (!still || wall is null) _stopShort = false;
         _quick = _gentle = false;
         if (still) _slowing = false;
-        if (leap && Cat.Leap()) Life.Tire(Life.Leapt);
+        if (leap && Cat.Leap())
+        {
+            Life.Tire(Life.Leapt);
+            if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"LEAP {_time:0.00}s over={Cat.LeapLeft * Cat.Speed:0.00}m wall={wall:0.00}");
+        }
         // Turning toward the way wanted, faster when slow: a cat turns on the spot more easily. The
         // turn gathers and eases off, never a fixed rate started and stopped at once.
         float speed = Cat.Speed, spin = 0f;
@@ -413,6 +434,8 @@ public partial class CatController : CharacterBody3D
             spin = Mathf.Clamp(turn * 4f, -most, most);
         }
         _spin += (spin - _spin) * (1f - Mathf.Exp(-dt * 8f));
+        // In a leap it does not turn toward what it would fly into.
+        if (Cat.LeapSure && Mathf.Abs(_spin) > 0.05f && !Clear(facing.Rotated(Vector3.Up, 0.2f * Mathf.Sign(_spin)), Cat.LeapLeft * Cat.Speed)) _spin = 0f;
         // Never a paw over an edge: a turn, or a step, that would leave one in the air is not taken
         // (whatever has its paws on the floor keeps them there).
         bool standing = IsOnFloor() && Supported(GlobalPosition, Rotation.Y);
@@ -448,9 +471,36 @@ public partial class CatController : CharacterBody3D
             if (top.Count > 0 && (Vector3)top["normal"] != Vector3.Zero && ((Vector3)top["position"]).Y - GlobalPosition.Y is > 0.002f and var rise1)
                 GlobalPosition += Vector3.Up * Mathf.Min(rise1 + 0.002f, 0.006f) + ahead * dt * 0.5f;
         }
-        _blocked = !still && !pinned && speed > 0.04f && went < speed * 0.5f && Mathf.Abs(_spin) < 0.4f && IsOnFloor() ? _blocked + dt : 0f;
-        // (Not while it is still coming round to where it is pushed: in a tight place it turns first.)
-        if (_blocked > 0.08f && _stuck is null && asked.Normalized().Dot(Flat(GlobalBasis.Z)) > 0.8f) _stuck = asked.Normalized();
+        // Never its legs going and its body not, whatever holds it, seen coming or not: come round to where it is
+        // pushed it stops at once, until steered elsewhere; still coming round, it only walks.
+        _blocked = !pinned && !_pushing && speed > 0.04f && went < speed * 0.5f && IsOnFloor() ? _blocked + dt : 0f;
+        if (_blocked > 0.045f && !Cat.LeapSure && !reversing)
+        {
+            if (_runUp > 0f) _runUp = -0.3f; // no way up to where it meant to jump from: it gives that up
+            if (still)
+            {
+                if (!_low && _tight <= 0f) Cat.SlowTo(Gait.Still, 0.12f); // let go of, running on into it
+                _tight = 0.25f;
+            }
+            else if (wanted.Normalized().Dot(Flat(GlobalBasis.Z)) > 0.9f)
+            {
+                if (_stuck is null && !_low)
+                {
+                    Cat.SlowTo(Gait.Still, 0.12f);
+                    _rung = 0;
+                }
+                _stuck ??= asked.Normalized();
+            }
+            else
+            {
+                if (_tight <= 0f && _rung > 1 && !_low)
+                {
+                    Cat.SlowTo(Gait.Walk, 0.12f);
+                    _rung = 1;
+                }
+                _tight = 0.25f;
+            }
+        }
     }
 
     private float _pushShare;       // how far up on what it pushes it is, 0 (on all fours) to 1
@@ -545,6 +595,7 @@ public partial class CatController : CharacterBody3D
     private bool _stopShort;  // let go of, stopping sooner for a wall
     private float _blocked;   // how long its legs have gone and its body not
     private Vector3? _stuck;  // the way it was pushed when something stopped it
+    private float _tight;     // held up while turning: how long it only walks yet
 
     /// <summary>
     /// Moves the body on. Now and then the engine's snap to the floor puts a body that rides right on the
@@ -787,6 +838,29 @@ public partial class CatController : CharacterBody3D
         }
         return nearest;
     }
+
+    /// <summary>How far ahead the nearest thing is that its body, as wide as it is, would run into (metres; far if none): not a kerb, nor a chair's leg.</summary>
+    /// <param name="square">How squarely it must stand to count (a cosine): less, it slides along it.</param>
+    private float Before(Vector3 facing, float reach = 0.32f, float square = 0.5f)
+    {
+        float nearest = 99f;
+        foreach (float aside in new[] { 0f, -HalfWide * 0.9f, HalfWide * 0.9f })
+            foreach (float high in new[] { 0.04f, 0.1f })
+            {
+                var from = GlobalPosition + Vector3.Up * high + facing.Cross(Vector3.Up) * aside;
+                var hit = Ray(from, from + facing * reach, solid: true);
+                if (hit.Count == 0 || Flat((Vector3)hit["normal"]).Dot(-facing) < square || ((Node)hit["collider"]).HasMeta(Leg)) continue; // (glancing: it slides along)
+                var met = (Vector3)hit["position"];
+                float distance = (met - from).Length();
+                if (distance < nearest && !(RiseOf(met, facing) < SmallStep)) nearest = distance;
+            }
+        return nearest;
+    }
+
+    private const float LeapLong = 0.9f; // metres, from Space to out of the leap at a run (measured: 0.64 to 0.89)
+
+    /// <summary>Whether nothing stands in the way for so far, and room to stop after it.</summary>
+    private bool Clear(Vector3 way, float far) => Before(way, far + Nose + 0.1f, 0.25f) > 90f;
 
     /// <summary>Whether something hangs low over it, or over where a running leap would take it.</summary>
     private bool LowAhead(Vector3 facing)

@@ -214,6 +214,7 @@ public partial class Alley : Node3D
         if (Shot.Args.ContainsKey("bodylog")) AddChild(new BodyLog(_player, _view));
         if (drive == "roll") RollCart();
         if (drive == "roam") Roam();
+        if (drive == "walls") AgainstWalls();
         if (drive == "bin")
         {
             // Up onto the crate by the bin, onto the bin, along it and down off its end, in the run.

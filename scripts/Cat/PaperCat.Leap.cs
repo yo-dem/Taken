@@ -13,13 +13,25 @@ public partial class PaperCat
     // The run's clock in whole strides plus the phase, and the leap on it: takeoff, landing, and when
     // the last leg is back in its stride.
     private int _laps;
-    private float _leapFrom = -1f, _leapTo = -1f, _leapDone = -1f;
+    private float _leapFrom = -1f, _leapTo = -1f, _leapDone = -1f, _leapSure;
     private float _leapTuning;
 
     private float Clock => _laps + _phase;
 
     /// <summary>A leap under way, or asked for and not yet taken off.</summary>
     public bool Leaping => _leapDone >= 0f && Clock < _leapDone;
+
+    /// <summary>Its legs are in the leap already: from here on it can only land.</summary>
+    public bool LeapSure => Leaping && Clock >= _leapSure;
+
+    /// <summary>Asked for a leap, and not yet at it: it runs on without.</summary>
+    public void NoLeap()
+    {
+        if (!LeapSure) _leapFrom = _leapTo = _leapDone = -1f;
+    }
+
+    /// <summary>How long the leap under way still lasts, to its landing and out of it (seconds).</summary>
+    public float LeapLeft => Leaping ? (_leapDone - Clock) * Cycle(_gait) : 0f;
 
     /// <summary>
     /// Leap at the next stride that allows it. Only while running, not changing gait; false if it can't.
@@ -42,8 +54,9 @@ public partial class PaperCat
             if (!clear) continue;
             (_leapFrom, _leapTo) = (from, to);
             _leapDone = to + Settle;
+            _leapSure = from - Gather - Push;
             foreach (float land in Lands(g))
-                if (LeapSwing(land, d, from, to) is { } swing) _leapDone = Mathf.Max(_leapDone, swing.To);
+                if (LeapSwing(land, d, from, to) is { } swing) (_leapDone, _leapSure) = (Mathf.Max(_leapDone, swing.To), Mathf.Min(_leapSure, swing.From));
             return true;
         }
     }
