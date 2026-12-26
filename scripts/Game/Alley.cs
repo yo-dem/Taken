@@ -206,6 +206,7 @@ public partial class Alley : Node3D
         if (drive == "hop") HopCartons();
         if (drive == "down") DownCarton();
         if (drive == "over") OverGaps();
+        if (drive == "climb") ClimbGarage();
         // drive=leave (with at= before a drawing): looks at it 2 s, then walks off, and comes back.
         if (drive == "leave") _player.Driver = t => (t is < 2f or > 5.5f ? Vector2.Zero : new Vector2(0f, t < 3f ? -1f : t > 4f ? 1f : 0f), t is < 2f or > 5.5f or (> 3f and < 4f) ? 0 : 2, false);
         // drive=next (with at= before the first drawing, click=): takes it, then runs across to the next: from=<s>, for go=<s>, aslant by slant=.

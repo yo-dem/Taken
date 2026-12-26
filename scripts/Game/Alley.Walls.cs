@@ -38,7 +38,7 @@ public partial class Alley
                 if (n % 40 == 0) GD.Print($"TRIES {n} spells={spells}");
                 shown = n;
                 random.Seed = (ulong)(seed * 100003 + n);
-                do start = Shot.Args.ContainsKey("garage") ? _end.ToGlobal(new Vector3(random.RandfRange(RoomLeft, RoomRight), 0f, random.RandfRange(RoomBack, -0.9f))) : random.Randf() < 0.3f ? new Vector3(random.RandfRange(0.1f, 13.9f), 0f, random.RandfRange(-3.4f, -0.6f)) : new Vector3(random.RandfRange(0.1f, 2.9f), 0f, random.RandfRange(-0.5f, 27.5f));
+                do start = Shot.Args.ContainsKey("garage") ? _end.ToGlobal(new Vector3(random.RandfRange(RoomLeft, RoomRight), 0f, random.RandfRange(RoomBack, -0.9f))) : random.Randf() < 0.3f ? new Vector3(random.RandfRange(0.1f, 13.9f), 0f, random.RandfRange(-3.4f, -0.6f)) : new Vector3(random.RandfRange(0.1f, 2.9f), 0f, random.RandfRange(-0.5f, 28.8f));
                 while (!Free(ref start) && ++tries < 100000);
                 way = Vector3.Back.Rotated(Vector3.Up, random.Randf() * Mathf.Tau);
                 (gait, turning) = (random.Randf() < 0.25f ? 2 : 3, random.Randf() < 0.35f);

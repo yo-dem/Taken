@@ -261,7 +261,7 @@ public partial class CatController : CharacterBody3D
         bool toward = !still && _overTo is null && wanted.Normalized().Dot(facing) > 0.5f;
         // How far ahead the edge is, if near: it runs on until it must slow to stop at it, as at a wall.
         float? edgeAt = IsOnFloor() ? EdgeAhead(EdgeStop + Stopping(0.9f) + 0.12f) : null;
-        bool edge = edgeAt is not null;
+        bool edge = edgeAt is { } slit && !StepBeyond(facing, slit);
         // Space toward a top across that is out of its reach, over a drop that would hurt: it stays up there, as long as that way is held.
         var onWay = still ? facing : wanted.Normalized();
         if (leap && edge && OutOfReach(onWay, edgeAt!.Value)) (_stays, leap) = (onWay, false);
@@ -730,6 +730,13 @@ public partial class CatController : CharacterBody3D
 
     /// <summary>A mark (metadata) on a body the cat never jumps onto, however low it is.</summary>
     public const string NoClimb = "no_climb";
+
+    /// <summary>Whether what looks like an edge is but a slit before something higher (a bench, the chair drawn up to it): not a way down.</summary>
+    private bool StepBeyond(Vector3 facing, float edge)
+    {
+        var from = GlobalPosition + Vector3.Up * 0.04f;
+        return Ray(from, from + facing * (edge + 0.08f), solid: true).Count > 0;
+    }
 
     /// <summary>
     /// Something it can jump up onto, ahead: the face of a block within reach, roughly the way it faces,

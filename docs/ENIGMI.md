@@ -58,6 +58,9 @@ Dietro la saracinesca c'è il garage di chi viveva col gatto: la bicicletta appe
 motorino sul cavalletto, il banco con gli attrezzi e una barchetta lasciata a metà, gli scaffali, le gomme. Sotto la
 bicicletta ci sono il cuscino e la ciotola. La porta in fondo è chiusa col lucchetto: per ora non porta da nessuna parte.
 
+Il gatto può salire dappertutto: sul banco dalla sedia, sulla sella dalla pedana del motorino o dal baule, sullo scaffale dal
+"."baule o dalla sella, sulle botti a scaletta, sulle gomme da terra.
+
 ## I disegni
 
 Raccontano la storia. Nel garage dietro la saracinesca ce ne sono due: il padrone col gatto, e il padrone che sale su

@@ -10,7 +10,7 @@ namespace Taken.Game;
 /// </summary>
 public partial class Alley
 {
-    private const float RoomLeft = -0.35f, RoomRight = 3.25f, RoomBack = -4.1f, RoomHigh = 2.3f;
+    private const float RoomLeft = -0.35f, RoomRight = 3.25f, RoomBack = -4.9f, RoomHigh = 2.3f;
 
     private OmniLight3D _roomLight = null!;
     private Node3D _garage = null!;
@@ -37,7 +37,7 @@ public partial class Alley
         Box(new Vector3(Left, -0.5f, Back), new Vector3(Right - Left, 0.5f + Floor, deep - 0.002f), Night.Rough(new Color(0.36f, 0.32f, 0.31f), 0.1f, 0.16f, 1.3f, 0.3f, 0.001f));
         var seam = Night.Rough(new Color(0.2f, 0.17f, 0.17f), 0.1f, 0.1f, 1.3f, 0.1f); // (card would have pale edges)
         foreach (float x in new[] { 0.85f, 2.05f }) Box(new Vector3(x, Floor - 0.004f, Back), new Vector3(0.008f, 0.0065f, deep - 0.004f), seam, false);
-        foreach (float z in new[] { -1.85f, -3f }) Box(new Vector3(Left, Floor - 0.004f, z), new Vector3(Right - Left, 0.007f, 0.008f), seam, false);
+        foreach (float z in new[] { -1.85f, -3f, -4.05f }) Box(new Vector3(Left, Floor - 0.004f, z), new Vector3(Right - Left, 0.007f, 0.008f), seam, false);
         Box(new Vector3(DoorX, 0f, front), new Vector3(DoorWide, 0.008f, EndWall - front), Plain(new Color(0.3f, 0.29f, 0.3f)));
 
         var room = _garage = new Node3D { Name = "Garage", Position = new Vector3(0f, Floor, 0f) };
@@ -52,53 +52,71 @@ public partial class Alley
             Part(room, new Vector3(x + way * 0.004f, Dado, (front + Back) / 2f), new Vector3(0.009f, 0.018f, deep - 0.03f), rim);
         }
         // Beams under the ceiling.
-        foreach (float z in new[] { -1.35f, -2.45f, -3.55f }) Part(room, new Vector3((Left + Right) / 2f, High - Floor - 0.055f, z), new Vector3(Right - Left, 0.11f, 0.09f), Oak * 0.8f);
+        foreach (float z in new[] { -1.4f, -2.4f, -3.4f, -4.4f }) Part(room, new Vector3((Left + Right) / 2f, High - Floor - 0.055f, z), new Vector3(Right - Left, 0.11f, 0.09f), Oak * 0.8f);
 
         // The lamp on its wire.
-        var lamp = new Vector3(1.4f, 1.72f, -2.3f);
+        var lamp = new Vector3(1.4f, 1.72f, -2.7f);
         var shade = new Color(0.72f, 0.36f, 0.28f);
         Stick(room, lamp + Vector3.Up * 0.05f, new Vector3(lamp.X, High - Floor, lamp.Z), 0.006f, new Color(0.08f, 0.08f, 0.08f));
         room.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.17f, Height = 0.12f, RadialSegments = 9, Rings = 1, CapBottom = false }, MaterialOverride = Plain(shade), Position = lamp + Vector3.Up * 0.02f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         Night.Panel(room, lamp - Vector3.Up * 0.035f, new Vector3(0.05f, 0.05f, 0.05f), new Color(1f, 0.75f, 0.42f), 4f);
-        _roomLight = new OmniLight3D { Position = lamp - Vector3.Up * 0.1f, LightColor = new Color(1f, 0.66f, 0.36f), LightEnergy = RoomGlow, OmniRange = 3.6f, OmniAttenuation = 0.9f, LightVolumetricFogEnergy = 0.2f };
+        _roomLight = new OmniLight3D { Position = lamp - Vector3.Up * 0.1f, LightColor = new Color(1f, 0.66f, 0.36f), LightEnergy = RoomGlow, OmniRange = 4.1f, OmniAttenuation = 0.9f, LightVolumetricFogEnergy = 0.2f };
         room.AddChild(_roomLight);
 
-        // The cat's things, under the bicycle.
+        // The cat's things, under the bicycle; the chair drawn up to the bench: the way up onto it.
         Cushion(room, new Vector3(0.02f, 0f, -2.35f), 0.2f);
-        Chair(room, new Vector3(1.66f, 0f, -2.2f), 22f);
+        Chair(room, new Vector3(2.28f, 0f, BenchFace - 0.212f), -84f);
         var bowl = new Bowl { Name = "Bowl", Position = new Vector3(0f, 0f, -1.65f), Clay = Plain(new Color(0.45f, 0.62f, 0.72f)), Dark = Plain(new Color(0.2f, 0.27f, 0.32f)), White = Plain(new Color(0.96f, 0.95f, 0.9f)) };
         room.AddChild(bowl);
         _bowls.Add(bowl);
         Picture(room, new Vector3(0.62f, 0.6f, Back + 0.01f), Drawing.Together);
         Picture(room, new Vector3(1.3f, 0.62f, Back + 0.01f), Drawing.Leaving);
 
-        // What stands on the floor is solid back to its wall, and nothing to climb: no slot to get stuck in behind it.
+        // All one can stand on is within a jump (CatController.HighestUp) of the floor or of something lower beside it: chair, bench;
+        // keg, barrel, tall barrel; the scooter's footboard, or the trunk, then its seat; the trunk, then the shelves; the tyres.
+        // Solid right back to the walls (what fills in behind is never climbed): no slot to get stuck in.
         void Stands(float x0, float x1, float z0, float z1, float high, float low = 0f) => Solid(new Vector3(x0, low, z0), new Vector3(x1 - x0, high - low, z1 - z0));
+        void Top(float x0, float x1, float z0, float z1, float high) => Box(new Vector3(x0, 0f, z0), new Vector3(x1 - x0, Floor + high, z1 - z0), null);
 
         Bicycle(room, new Vector3(-0.08f, 1.3f, -1.42f), 90f);
         Stands(Left, 0.18f, -2.85f, -1.05f, 2f, 0.95f);
 
-        Barrel(room, new Vector3(-0.08f, 0f, -3.82f), 0.23f, 0.7f, 0f);
-        Barrel(room, new Vector3(-0.09f, 0f, -3.33f), 0.23f, 0.7f, 17f);
-        Keg(room, new Vector3(-0.1f, 0.7f, -3.58f));
-        Stands(Left, 0.16f, Back, -3.1f, 1.05f);
+        foreach (var (x, z, radius, high) in new[] { (-0.1f, Back + 0.26f, 0.235f, 0.76f), (-0.11f, Back + 0.71f, 0.215f, 0.54f), (-0.15f, Back + 1.1f, 0.17f, 0.34f) })
+        {
+            Barrel(room, new Vector3(x, 0f, z), radius, high, x * 100f, tap: high < 0.4f);
+            var body = new StaticBody3D { Position = new Vector3(x, (Floor + high) / 2f, z) };
+            body.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = radius * 0.95f, Height = Floor + high } });
+            _end.AddChild(body);
+            Stands(Left, x, z - radius, z + radius * 0.8f, high - 0.03f);
+        }
 
         LockedDoor(room, 2.24f);
         Stands(1.8f, 2.68f, Back, Back + 0.05f, 1.95f);
 
-        Scooter(room, new Vector3(2.76f, 0f, -2.92f), -90f);
+        const float Sx = 2.92f, Sz = -3.08f; // where its back wheel stands, close by the wall
+        Scooter(room, new Vector3(Sx, 0f, Sz), -90f);
+        Top(Sx - 0.15f, Sx + 0.13f, Sz - 0.5f * Smaller, Sz + 0.37f * Smaller, 0.75f);  // seat and carrier
+        Top(Sx - 0.18f, Sx + 0.18f, Sz + 0.37f * Smaller, Sz + 0.84f * Smaller, 0.245f); // where the feet go
+        Stands(Sx - 0.2f, Right, Sz + 0.84f * Smaller, Sz + 1.4f * Smaller, 1.05f);
+        Stands(Sx + 0.13f, Right, Sz - 0.55f * Smaller, Sz + 0.84f * Smaller, 1.05f);
+
         Shelves(room, Back);
-        Stands(2.5f, Right, -3.24f, -1.54f, 1f);
-        Stands(2.72f, Right, Back, -3.24f, 1.75f);
+        Top(2.86f, Right, Back, Back + 0.86f, ShelvesHigh);
+        Stands(2.86f, Right, Back, Back + 0.42f, ShelvesHigh + 0.3f); // what is on them
+        Trunk(room, new Vector3(3.02f, 0f, Back + 1.09f));
+        Top(2.81f, Right, Back + 0.86f, Sz - 0.5f * Smaller, 0.48f);
 
         Bench(room, front - Skin);
-        Stands(1.52f, Right, -1.22f, front, 0.87f);
+        Top(BenchFrom, Right, BenchFace, front, BenchHigh);
+        Stands(BenchFrom, Right, front - 0.25f, front, BenchHigh + 0.45f); // the things along the wall
+        Stands(BenchFrom, 1.82f, BenchFace, front, BenchHigh + 0.16f); // the vice
 
         Tyres(room, new Vector3(-0.06f, 0f, -1.02f));
-        Stands(Left, 0.22f, -1.3f, front, 0.4f);
+        Top(Left, 0.2f, -1.27f, front, 0.283f);
     }
 
-    private const float RoomGlow = 2.4f;
+    private const float BenchFace = -1.275f, BenchFrom = 1.54f, BenchHigh = 0.84f, ShelvesHigh = 0.98f, Smaller = 0.93f;
+    private const float RoomGlow = 2.6f;
 
     /// <summary>Seen only from near its door, or in it: from down the lane all of it is behind the wall.</summary>
     private void RestGarage() => _garage.Visible = _player.GlobalPosition.Z > End - 7f;
@@ -231,7 +249,7 @@ public partial class Alley
     /// <summary>An old scooter on its stand, its back wheel's hub over a point, its front toward +X turned by yaw.</summary>
     private void Scooter(Node3D into, Vector3 at, float yaw)
     {
-        var scooter = new Node3D { Name = "Scooter", Position = at, RotationDegrees = new Vector3(0f, yaw, 0f) };
+        var scooter = new Node3D { Name = "Scooter", Position = at, RotationDegrees = new Vector3(0f, yaw, 0f), Scale = Vector3.One * Smaller };
         into.AddChild(scooter);
         var p = new Pieces();
         Vector3 V(float x, float y, float z = 0f) => new(x, y, z);
@@ -329,8 +347,8 @@ public partial class Alley
         // Behind: the red light, a plate with nothing on it, the carrier, a crate tied onto it.
         p.Box(V(-0.35f, 0.55f), V(0.035f, 0.05f, 0.09f), new Color(0.7f, 0.17f, 0.13f));
         p.Box(V(-0.345f, 0.42f), V(0.006f, 0.12f, 0.14f), Cream, new Vector3(0f, 0f, -14f));
-        foreach (float s in new[] { -1f, 1f }) p.Bent(0.007f, Steel, V(-0.2f, 0.68f, s * 0.1f), V(-0.27f, 0.83f, s * 0.11f), V(-0.5f, 0.84f, s * 0.11f));
-        foreach (float x in new[] { -0.3f, -0.4f, -0.5f }) p.Rod(V(x, 0.838f, -0.11f), V(x, 0.838f, 0.11f), 0.006f, Steel);
+        foreach (float s in new[] { -1f, 1f }) p.Bent(0.007f, Steel, V(-0.2f, 0.68f, s * 0.1f), V(-0.29f, 0.79f, s * 0.11f), V(-0.5f, 0.795f, s * 0.11f));
+        foreach (float x in new[] { -0.3f, -0.4f, -0.5f }) p.Rod(V(x, 0.795f, -0.11f), V(x, 0.795f, 0.11f), 0.006f, Steel);
         p.Into(scooter, Plain);
         // Oil it has lost, and what was being mended with.
         var stain = new Pieces();
@@ -344,20 +362,28 @@ public partial class Alley
 
     // ---- Barrels ----
 
-    private void Barrel(Node3D into, Vector3 at, float radius, float high, float yaw)
+    private void Barrel(Node3D into, Vector3 at, float radius, float high, float yaw, bool tap)
     {
         var p = new Pieces();
         var frame = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yaw)), at);
         BarrelShape(p, frame, radius, high, 16);
         // The bung in its lid.
-        p.Disc(frame * new Vector3(radius * 0.45f, high - 0.024f, 0f), Vector3.Up, 0.022f, 0.02f, Cream * 0.7f, 8);
+        p.Disc(frame * new Vector3(radius * 0.45f, high - 0.006f, 0f), Vector3.Up, 0.02f, 0.012f, Cream * 0.7f, 8);
+        if (tap)
+        {
+            var on = at + new Vector3(radius * 0.93f, high * 0.24f, 0f);
+            p.Rod(on, on + new Vector3(0.07f, 0f, 0f), 0.011f, Mustard * 0.8f, 8);
+            p.Rod(on + new Vector3(0.055f, 0.005f, 0f), on + new Vector3(0.055f, -0.035f, 0f), 0.008f, Mustard * 0.8f, 8);
+            p.Rod(on + new Vector3(0.045f, 0f, 0f), on + new Vector3(0.045f, 0.035f, 0f), 0.005f, Mustard * 0.8f);
+            p.Box(on + new Vector3(0.045f, 0.037f, 0f), new Vector3(0.01f, 0.009f, 0.045f), Mustard * 0.8f);
+        }
         p.Into(into, Plain);
     }
 
-    /// <summary>Staves bellied out, by turns darker and lighter, iron hoops round them, the lids sunk in.</summary>
+    /// <summary>Staves bellied out, by turns darker and lighter, iron hoops round them, the lids nearly flush: the cat stands on them.</summary>
     private static void BarrelShape(Pieces p, Transform3D frame, float radius, float high, int staves)
     {
-        float Wide(float u) => radius * (0.82f + 0.18f * Mathf.Sin(Mathf.Pi * u)); // u: 0 at the bottom, 1 at the top
+        float Wide(float u) => radius * (0.88f + 0.12f * Mathf.Sin(Mathf.Pi * u)); // u: 0 at the bottom, 1 at the top
         Color[] woods = [Oak, Oak * 0.88f, Oak * 1.12f, Oak * 0.94f];
         for (int i = 0; i < staves; i++)
         {
@@ -371,7 +397,7 @@ public partial class Alley
             }
             p.Loft(rings, woods[(i * 7 + i / 3) % woods.Length]);
         }
-        foreach (float u in new[] { 0.035f, 0.965f })
+        foreach (float u in new[] { 0.035f, 1f - 0.01f / high })
         {
             p.Turned(frame, [new(Wide(u) - 0.02f, u * high - 0.006f), new(Wide(u) - 0.02f, u * high + 0.006f)], staves, Oak * 0.72f);
             for (int i = -2; i <= 2; i++) // its boards
@@ -387,7 +413,7 @@ public partial class Alley
         }
         // (Dark within: nothing seen between the staves.)
         var core = new List<Vector2>();
-        for (int k = 0; k <= 6; k++) core.Add(new Vector2(Wide(k / 6f) - 0.012f, Mathf.Lerp(0.06f, 0.94f, k / 6f) * high));
+        for (int k = 0; k <= 6; k++) core.Add(new Vector2(Wide(k / 6f) - 0.012f, Mathf.Lerp(0.06f, 0.93f, k / 6f) * high));
         p.Turned(frame, core, staves, new Color(0.08f, 0.06f, 0.055f));
         foreach (float u in new[] { 0.09f, 0.3f, 0.7f, 0.91f })
         {
@@ -396,25 +422,6 @@ public partial class Alley
             p.Turned(frame, [new(Wide(lo) + 0.003f, lo * high), new(Wide(hi) + 0.003f, hi * high)], staves, u is 0.3f ? Rust * 0.55f : Iron, ends: false);
             p.Box(frame * new Vector3(0f, u * high, Wide(u) + 0.004f), new Vector3(0.012f, 0.012f, 0.006f), Steel * 0.7f, new Vector3(0f, Mathf.RadToDeg(frame.Basis.GetEuler().Y), 0f)); // a rivet
         }
-    }
-
-    /// <summary>A small keg lying across the barrels on its cradle, a tap in it, and what has dripped from that.</summary>
-    private void Keg(Node3D into, Vector3 at)
-    {
-        var p = new Pieces();
-        foreach (float x in new[] { -0.1f, 0.1f })
-        {
-            p.Box(at + new Vector3(x, 0.02f, 0f), new Vector3(0.035f, 0.04f, 0.34f), Oak * 0.7f);
-            foreach (float s in new[] { -1f, 1f }) p.Box(at + new Vector3(x, 0.055f, s * 0.115f), new Vector3(0.034f, 0.05f, 0.05f), Oak * 0.8f, new Vector3(s * 38f, 0f, 0f));
-        }
-        var frame = new Transform3D(new Basis(Vector3.Back, -Mathf.Pi / 2f), at + new Vector3(-0.17f, 0.17f, 0f));
-        BarrelShape(p, frame, 0.14f, 0.34f, 12);
-        var tap = at + new Vector3(0.165f, 0.09f, 0f);
-        p.Rod(tap, tap + new Vector3(0.07f, 0f, 0f), 0.011f, Mustard * 0.8f, 8);
-        p.Rod(tap + new Vector3(0.055f, 0.005f, 0f), tap + new Vector3(0.055f, -0.035f, 0f), 0.008f, Mustard * 0.8f, 8);
-        p.Rod(tap + new Vector3(0.045f, 0f, 0f), tap + new Vector3(0.045f, 0.035f, 0f), 0.005f, Mustard * 0.8f);
-        p.Box(tap + new Vector3(0.045f, 0.037f, 0f), new Vector3(0.01f, 0.009f, 0.045f), Mustard * 0.8f);
-        p.Into(into, Plain);
     }
 
     // ---- The door that leads nowhere yet ----
@@ -461,10 +468,19 @@ public partial class Alley
         Part(into, new Vector3(x, 0.0015f, RoomBack + 0.3f), new Vector3(0.6f, 0.003f, 0.34f), Rust * 0.62f, new Vector3(0f, 3f, 0f));
         // A broom, left leaning beside it.
         var broom = new Pieces();
-        Vector3 foot = new(2.77f, 0.13f, RoomBack + 0.15f), tip = new(2.79f, 1.42f, RoomBack + 0.02f);
-        broom.Rod(foot, tip, 0.011f, new Color(0.62f, 0.47f, 0.3f), 7);
-        broom.Rod(foot - new Vector3(0f, 0.01f, 0f), foot + new Vector3(0f, 0.07f, -0.006f), 0.026f, Rust * 0.8f, 8, 0.014f);
-        for (int i = 0; i < 9; i++) broom.Rod(foot + new Vector3((i - 4) * 0.005f, 0f, 0f), new Vector3(foot.X + (i - 4) * 0.016f, 0.002f, foot.Z + 0.01f * (i % 3 - 1)), 0.009f, Mustard * (0.8f + 0.06f * (i % 3)), 4, 0.006f);
+        // Long twigs, bound twice, spreading to the floor; a short stick.
+        Vector3 neck = new(2.775f, 0.46f, RoomBack + 0.11f), tip = new(2.79f, 1.3f, RoomBack + 0.02f);
+        broom.Rod(neck - new Vector3(0f, 0.06f, 0f), tip, 0.012f, new Color(0.62f, 0.47f, 0.3f), 7);
+        broom.Rod(neck + new Vector3(0f, 0.035f, -0.004f), neck + new Vector3(0f, -0.05f, 0.004f), 0.02f, Rust * 0.8f, 8, 0.03f);
+        for (int i = 0; i < 39; i++)
+        {
+            float u = i % 13 / 6f - 1f, row = i / 13 - 1f, uneven = i * 7 % 5 * 0.006f;
+            var twig = Mustard * (0.62f + 0.07f * (i * 5 % 6));
+            Vector3 a = neck + new Vector3(u * 0.02f, -0.02f, row * 0.012f), b = neck + new Vector3(u * 0.062f, -0.23f, 0.015f + row * 0.024f), c = new(neck.X + u * 0.085f, 0.003f + uneven, neck.Z + 0.03f + row * 0.034f);
+            broom.Rod(a, b, 0.0065f, twig, 4, 0.0075f);
+            broom.Rod(b, c, 0.0075f, twig, 4, 0.003f);
+        }
+        broom.Box(neck + new Vector3(0f, -0.135f, 0.009f), new Vector3(0.094f, 0.012f, 0.054f), Rust * 0.8f);
         broom.Into(into, Plain);
     }
 
@@ -473,8 +489,8 @@ public partial class Alley
     /// <summary>Along the front wall: a vice, tools on their board and the empty place of one, and a toy boat half made.</summary>
     private void Bench(Node3D into, float wall)
     {
-        const float X0 = 1.54f, X1 = 3.22f, Deep = 0.46f, High = 0.84f;
-        float mid = (X0 + X1) / 2f, z = wall - Deep / 2f, face = wall - Deep;
+        const float X0 = BenchFrom, X1 = 3.22f, High = BenchHigh;
+        float Deep = wall - BenchFace, mid = (X0 + X1) / 2f, z = wall - Deep / 2f, face = wall - Deep;
         for (int i = 0; i < 3; i++) Part(into, new Vector3(mid, High - 0.025f, wall - (i + 0.5f) * Deep / 3f), new Vector3(X1 - X0, 0.05f, Deep / 3f - 0.004f), Oak * (1.05f - 0.07f * i));
         foreach (float x in new[] { X0 + 0.04f, X1 - 0.04f, 2.42f })
             foreach (float at in new[] { wall - 0.04f, face + 0.04f }) Part(into, new Vector3(x, (High - 0.05f) / 2f, at), new Vector3(0.07f, High - 0.05f, 0.07f), Oak * 0.75f);
@@ -511,7 +527,7 @@ public partial class Alley
         p.Rod(vice + new Vector3(-0.07f, 0.06f, -0.12f), vice + new Vector3(0.07f, 0.09f, -0.12f), 0.006f, Steel);
 
         // The boat, on its little stand: hull, deck, mast; its sail not on yet. The sea again.
-        var boat = new Vector3(2.32f, Top + 0.035f, z - 0.02f);
+        var boat = new Vector3(2.32f, Top + 0.035f, wall - 0.13f);
         Vector3[] Rib(float x, float half, float keel, float rail) => [boat + new Vector3(x, keel, 0f), boat + new Vector3(x, Mathf.Lerp(keel, rail, 0.45f), half * 0.8f), boat + new Vector3(x, rail, half), boat + new Vector3(x, rail, -half), boat + new Vector3(x, Mathf.Lerp(keel, rail, 0.45f), -half * 0.8f)];
         p.Loft([Rib(-0.17f, 0.034f, 0.03f, 0.082f), Rib(-0.09f, 0.052f, 0.006f, 0.074f), Rib(0.02f, 0.056f, 0f, 0.07f), Rib(0.12f, 0.036f, 0.012f, 0.078f), Rib(0.2f, 0.004f, 0.045f, 0.096f)], Rust * 1.05f);
         p.Loft([Deck(-0.165f, 0.03f, 0.084f), Deck(-0.09f, 0.047f, 0.076f), Deck(0.02f, 0.051f, 0.072f), Deck(0.12f, 0.032f, 0.08f), Deck(0.185f, 0.006f, 0.094f)], Cream);
@@ -521,12 +537,13 @@ public partial class Alley
         p.Rod(boat + new Vector3(0.036f, 0.13f, 0f), boat + new Vector3(-0.13f, 0.14f, 0.02f), 0.004f, Oak * 1.3f, 5);
         foreach (var end in new[] { new Vector3(0.19f, 0.096f, 0f), new Vector3(-0.16f, 0.086f, 0f) }) p.Rod(boat + new Vector3(0.035f, 0.35f, 0f), boat + end, 0.0014f, Cream, 3);
         foreach (float x in new[] { -0.09f, 0.09f }) p.Box(boat + new Vector3(x, -0.008f, 0f), new Vector3(0.016f, 0.05f, 0.11f), Oak);
+        float by = wall - 0.13f; // all of it along the wall: the front of the bench is left for the cat
         // Its sail, cut out and lying by; shavings, a pot of red paint and the brush across it.
-        p.Loft([[new(2.6f, Top + 0.001f, z + 0.06f), new(2.8f, Top + 0.001f, z + 0.02f), new(2.66f, Top + 0.001f, z - 0.12f)], [new(2.6f, Top + 0.004f, z + 0.06f), new(2.8f, Top + 0.004f, z + 0.02f), new(2.66f, Top + 0.004f, z - 0.12f)]], Sheet_);
+        p.Loft([[new(2.55f, Top + 0.001f, by + 0.07f), new(2.73f, Top + 0.001f, by + 0.04f), new(2.66f, Top + 0.001f, by - 0.07f)], [new(2.55f, Top + 0.004f, by + 0.07f), new(2.73f, Top + 0.004f, by + 0.04f), new(2.66f, Top + 0.004f, by - 0.07f)]], Sheet_);
         for (int i = 0; i < 9; i++) p.Box(new Vector3(2.14f + 0.045f * i, Top + 0.004f, face + 0.05f + 0.03f * (i * 5 % 4)), new Vector3(0.028f, 0.005f, 0.01f), Cream * 0.9f, new Vector3(0f, i * 47f, 12f));
-        p.Turned(new Transform3D(Basis.Identity, new Vector3(2.56f, Top, z - 0.14f)), [new(0.032f, 0f), new(0.034f, 0.055f)], 10, Steel);
-        p.Disc(new Vector3(2.56f, Top + 0.0555f, z - 0.14f), Vector3.Up, 0.029f, 0.003f, Rust * 1.05f, 10);
-        p.Rod(new Vector3(2.5f, Top + 0.062f, z - 0.155f), new Vector3(2.66f, Top + 0.068f, z - 0.115f), 0.005f, Oak * 1.2f);
+        p.Turned(new Transform3D(Basis.Identity, new Vector3(2.6f, Top, by - 0.07f)), [new(0.032f, 0f), new(0.034f, 0.055f)], 10, Steel);
+        p.Disc(new Vector3(2.6f, Top + 0.0555f, by - 0.07f), Vector3.Up, 0.029f, 0.003f, Rust * 1.05f, 10);
+        p.Rod(new Vector3(2.54f, Top + 0.062f, by - 0.085f), new Vector3(2.7f, Top + 0.068f, by - 0.045f), 0.005f, Oak * 1.2f);
         // A jar of brushes and pencils, an oil can with its long spout, a radio.
         var jar = new Vector3(1.98f, Top, wall - 0.1f);
         p.Turned(new Transform3D(Basis.Identity, jar), [new(0.038f, 0f), new(0.04f, 0.09f)], 10, new Color(0.5f, 0.6f, 0.58f));
@@ -536,8 +553,8 @@ public partial class Alley
             p.Rod(jar + new Vector3(0f, 0.02f, 0f), jar + lean + Vector3.Up * (0.15f + 0.012f * (i % 3)), 0.0045f, i % 2 == 0 ? Mustard : Oak * 1.2f, 5);
             if (i % 2 == 1) p.Rod(jar + lean + Vector3.Up * 0.155f, jar + lean * 1.2f + Vector3.Up * 0.185f, 0.007f, Leather, 5, 0.003f);
         }
-        p.Turned(new Transform3D(Basis.Identity, new Vector3(2.92f, Top, face + 0.12f)), [new(0.05f, 0f), new(0.05f, 0.02f), new(0.018f, 0.075f), new(0.007f, 0.09f)], 10, Steel * 0.8f);
-        p.Rod(new Vector3(2.92f, Top + 0.085f, face + 0.12f), new Vector3(2.99f, Top + 0.17f, face + 0.1f), 0.006f, Steel * 0.8f, 6, 0.0025f);
+        p.Turned(new Transform3D(Basis.Identity, new Vector3(2.8f, Top, wall - 0.08f)), [new(0.05f, 0f), new(0.05f, 0.02f), new(0.018f, 0.075f), new(0.007f, 0.09f)], 10, Steel * 0.8f);
+        p.Rod(new Vector3(2.8f, Top + 0.085f, wall - 0.08f), new Vector3(2.73f, Top + 0.17f, wall - 0.1f), 0.006f, Steel * 0.8f, 6, 0.0025f);
         var radio = new Vector3(3.02f, Top + 0.085f, wall - 0.12f);
         p.Box(radio, new Vector3(0.27f, 0.17f, 0.12f), Oak * 1.05f, new Vector3(0f, 10f, 0f));
         var turned = new Basis(Vector3.Up, Mathf.DegToRad(10f));
@@ -585,16 +602,16 @@ public partial class Alley
 
     // ---- Shelves, tyres ----
 
-    /// <summary>Iron shelves in the corner: paint tins with their drips, jars of screws, boxes, a can of petrol, a fan.</summary>
+    /// <summary>Iron shelves in the corner: paint tins with their drips, jars of screws, a box, a can of petrol; books and a lantern at the far end of the top, the rest of it free.</summary>
     private void Shelves(Node3D into, float back)
     {
-        const float X0 = 2.9f, X1 = 3.22f, High = 1.72f;
+        const float X0 = 2.88f, X1 = 3.22f, High = ShelvesHigh - 0.011f;
         float z0 = back + 0.03f, z1 = back + 0.84f, x = (X0 + X1) / 2f, z = (z0 + z1) / 2f;
         foreach (float px in new[] { X0, X1 }) foreach (float pz in new[] { z0, z1 }) Part(into, new Vector3(px, High / 2f, pz), new Vector3(0.025f, High, 0.025f), Slate * 0.62f);
-        float[] levels = [0.1f, 0.5f, 0.92f, 1.32f, 1.7f];
+        float[] levels = [0.08f, 0.46f, 0.72f, ShelvesHigh - 0.011f];
         foreach (float y in levels) Part(into, new Vector3(x, y, z), new Vector3(X1 - X0 + 0.03f, 0.022f, z1 - z0 + 0.03f), Slate * 0.75f);
         var p = new Pieces();
-        p.Rod(new Vector3(X1 - 0.004f, 0.12f, z0), new Vector3(X1 - 0.004f, 1.68f, z1), 0.006f, Slate * 0.6f, 4);
+        p.Rod(new Vector3(X1 - 0.004f, 0.12f, z0), new Vector3(X1 - 0.004f, High - 0.02f, z1), 0.006f, Slate * 0.6f, 4);
         void Tin(float at, float y, float r, float h, Color colour, float depth = 0f)
         {
             var c = new Vector3(x + depth, y + 0.012f, at);
@@ -633,24 +650,48 @@ public partial class Alley
             p.Turned(new Transform3D(Basis.Identity, jar), [new(0.0395f, full + 0.001f), new(0.0395f, 0.115f), new(0.034f, 0.125f)], 10, new Color(0.56f, 0.64f, 0.62f));
             p.Turned(new Transform3D(Basis.Identity, jar), [new(0.037f, 0.125f), new(0.037f, 0.145f)], 10, i % 2 == 0 ? Rust : Slate);
         }
-        // Books and papers tied up, a lantern as those in the lane; on top a trunk and a lampshade.
+        // Books and papers tied up, a lantern as those in the lane.
         for (int i = 0; i < 7; i++)
         {
             float h = 0.17f + 0.02f * (i * 5 % 4);
-            p.Box(new Vector3(x + 0.02f, levels[3] + 0.012f + h / 2f, z0 + 0.06f + i * 0.043f), new Vector3(0.15f + 0.012f * (i % 3), h, 0.036f), new[] { Rust, Slate, Mustard, OldTeal, Leather, Cream, Rust * 0.7f }[i] * 0.85f, new Vector3(i == 6 ? -11f : 0f, 0f, 0f));
+            p.Box(new Vector3(x + 0.02f, levels[3] + 0.012f + h / 2f, z0 + 0.03f + i * 0.034f), new Vector3(0.15f + 0.012f * (i % 3), h, 0.029f), new[] { Rust, Slate, Mustard, OldTeal, Leather, Cream, Rust * 0.7f }[i] * 0.85f, new Vector3(i == 6 ? -11f : 0f, 0f, 0f));
         }
-        var lantern = new Vector3(x - 0.01f, levels[3] + 0.012f, z0 + 0.62f);
+        var lantern = new Vector3(x - 0.01f, levels[3] + 0.012f, z0 + 0.32f);
         p.Turned(new Transform3D(Basis.Identity, lantern), [new(0.062f, 0f), new(0.062f, 0.04f), new(0.035f, 0.055f)], 10, Rust * 0.75f);
         p.Turned(new Transform3D(Basis.Identity, lantern), [new(0.034f, 0.055f), new(0.05f, 0.1f), new(0.034f, 0.16f)], 10, Cream * 0.8f);
         p.Turned(new Transform3D(Basis.Identity, lantern), [new(0.045f, 0.16f), new(0.03f, 0.19f), new(0.03f, 0.205f), new(0.012f, 0.215f)], 10, Rust * 0.75f);
         p.Ring(new Transform3D(Pieces.Upright(Vector3.Right), lantern + Vector3.Up * 0.17f), 0.075f, 0.0028f, 0.0028f, 16, Steel, 4, 90f, 270f);
-        p.Box(new Vector3(x, levels[4] + 0.1f, z0 + 0.32f), new Vector3(0.27f, 0.17f, 0.5f), Leather * 1.2f);
-        foreach (float s in new[] { -0.15f, 0.15f }) p.Box(new Vector3(x, levels[4] + 0.1f, z0 + 0.32f + s), new Vector3(0.276f, 0.176f, 0.03f), Mustard * 0.6f);
-        p.Box(new Vector3(x - 0.137f, levels[4] + 0.12f, z0 + 0.32f), new Vector3(0.008f, 0.04f, 0.05f), Mustard * 0.8f);
         p.Into(into, Plain);
     }
 
-    /// <summary>Two old tyres one on the other, a third leaning on them, an inner tube thrown over.</summary>
+    /// <summary>A travelling trunk, by its middle: straps, brass corners, a lock; one steps up from it.</summary>
+    private void Trunk(Node3D into, Vector3 at)
+    {
+        const float Deep = 0.4f, Long = 0.42f, High = 0.48f, Lid = 0.34f, T = 0.008f;
+        Part(into, at + new Vector3(0f, Lid / 2f, 0f), new Vector3(Deep, Lid - 0.004f, Long), Slate * 0.72f);
+        Part(into, at + new Vector3(0f, (Lid + High) / 2f, 0f), new Vector3(Deep + 0.006f, High - Lid - 0.004f, Long + 0.006f), Slate * 0.82f);
+        var p = new Pieces();
+        foreach (float s in new[] { -0.13f, 0.13f }) // straps, right over it
+        {
+            p.Box(at + new Vector3(-Deep / 2f - 0.005f, High / 2f, s), new Vector3(T, High, 0.035f), Leather * 1.3f);
+            p.Box(at + new Vector3(0f, High - 0.001f, s), new Vector3(Deep + 0.018f, 0.005f, 0.035f), Leather * 1.3f);
+            p.Box(at + new Vector3(-Deep / 2f - 0.011f, Lid - 0.05f, s), new Vector3(0.006f, 0.045f, 0.05f), Mustard * 0.75f);
+            p.Box(at + new Vector3(-Deep / 2f - 0.0125f, Lid - 0.05f, s), new Vector3(0.006f, 0.028f, 0.032f), Leather);
+        }
+        foreach (float z in new[] { -1f, 1f })
+            foreach (float y in new[] { 0.025f, Lid - 0.03f, Lid + 0.03f, High - 0.027f })
+                p.Box(at + new Vector3(-Deep / 2f + 0.014f, y, z * (Long / 2f - 0.014f)), new Vector3(0.05f, 0.045f, 0.05f), Mustard * 0.65f);
+        p.Box(at + new Vector3(-Deep / 2f - 0.006f, Lid, 0f), new Vector3(0.008f, 0.075f, 0.055f), Mustard * 0.75f);
+        p.Disc(at + new Vector3(-Deep / 2f - 0.011f, Lid - 0.012f, 0f), Vector3.Right, 0.007f, 0.004f, new Color(0.05f, 0.04f, 0.03f), 8);
+        // Labels of where it has been: a ship, a sun.
+        p.Box(at + new Vector3(-Deep / 2f - 0.001f, 0.17f, 0.045f), new Vector3(0.004f, 0.08f, 0.1f), Cream, new Vector3(-9f, 0f, 0f));
+        p.Box(at + new Vector3(-Deep / 2f - 0.003f, 0.155f, 0.045f), new Vector3(0.004f, 0.018f, 0.06f), Rust, new Vector3(-9f, 0f, 0f));
+        p.Box(at + new Vector3(-Deep / 2f - 0.003f, 0.177f, 0.05f), new Vector3(0.004f, 0.026f, 0.016f), Slate * 0.6f, new Vector3(-9f, 0f, 0f));
+        p.Disc(at + new Vector3(-Deep / 2f - 0.001f, 0.1f, -0.05f), Vector3.Right, 0.036f, 0.004f, Mustard, 12);
+        p.Into(into, Plain);
+    }
+
+    /// <summary>Two old tyres one on the other, boards laid across them.</summary>
     private void Tyres(Node3D into, Vector3 at)
     {
         var p = new Pieces();
@@ -662,7 +703,7 @@ public partial class Alley
         }
         Tyre(new Transform3D(new Basis(Vector3.Up, 0.1f), at + new Vector3(0f, 0.064f, 0f)));
         Tyre(new Transform3D(new Basis(Vector3.Up, 0.5f), at + new Vector3(0.012f, 0.19f, -0.01f)));
-        p.Ring(new Transform3D(new Basis(Vector3.Right, 0.09f), at + new Vector3(0.01f, 0.265f, 0.01f)), 0.17f, 0.018f, 0.014f, 20, Rust * 0.55f, 6);
+        for (int i = 0; i < 4; i++) p.Box(at + new Vector3((i - 1.5f) * 0.108f, 0.2705f, 0.004f * (i % 3 - 1)), new Vector3(0.102f, 0.025f, 0.44f - 0.012f * (i * 3 % 4)), Oak * (1.05f - 0.08f * (i % 3)), new Vector3(0f, 1.5f * (i % 3 - 1), 0f));
         p.Into(into, Plain);
     }
 

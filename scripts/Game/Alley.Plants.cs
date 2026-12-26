@@ -168,7 +168,7 @@ public partial class Alley
         float next = 0f, best = 0f, since = 0f, said = 0f;
         var (way, spot, start) = (Vector2.Zero, Vector3.Zero, Vector3.Zero);
         if (!Shot.Args.ContainsKey("view")) _player.View = null;
-        bool Free(Vector3 at) => _end.ToLocal(at) is var p && p.X is > 0.3f and < 2.35f && p.Z is > -3.9f and < -1.4f;
+        bool Free(Vector3 at) => _end.ToLocal(at) is var p && p.X is > 0.3f and < 2.62f && p.Z is > -4.6f and < -1.38f;
         _player.Driver = t =>
         {
             var at = _player.GlobalPosition;
