@@ -45,6 +45,10 @@ public partial class PaperCat
             _skeleton.SetBonePoseRotation(b, Quaternion.Identity.Slerp(_skeleton.GetBonePoseRotation(b), 1f - 0.75f * p));
         _skeleton.SetBonePoseRotation(hips, Euler(-PushRear * p, 0f, 0f) * _skeleton.GetBonePoseRotation(hips));
         void Turn(string bone, float x) => _skeleton.SetBonePoseRotation(B(bone), Euler(x * p, 0f, 0f) * _skeleton.GetBonePoseRotation(B(bone)));
+        // Its chest drawn in: seen from the side, bulging out under its arms it looked puffed up.
+        var chest = new Vector3(0f, 2f, -0.4f) * p;
+        Move("breast", chest);
+        Move("breast.low", chest);
         Turn("neck", -4f);
         Turn("head", 16f); // looking up over its paws
         Turn("tail.0", 20f);
@@ -79,6 +83,16 @@ public partial class PaperCat
             var way = target - root;
             if (way.Length() is var most && most > 5.9f && u < 1f) target = root + way.Normalized() * Mathf.Lerp(5.9f, most, Mathf.SmoothStep(0.9f, 1f, u)); // once on it, they do not move from there
             PlacePaw(i, target * PaperMesh.Cm, was.Slerp(Euler(-84f, 0f, 0f), u), steady: true, body: body);
+            // The chest stays the body's, drawn in, whatever the arm does.
+            int breast = B("breast");
+            var chest = _skeleton.GetBoneGlobalPose(breast) * _skeleton.GetBoneGlobalRest(breast).AffineInverse();
+            foreach (var (bone, holds) in new[] { (B(right ? "pec.R" : "pec.L"), arm), (B(right ? "pecs.R" : "pecs.L"), B(lower)) })
+            {
+                var from = _skeleton.GetBoneRest(bone);
+                var to = _skeleton.GetBoneGlobalPose(holds).AffineInverse() * chest * _skeleton.GetBoneGlobalRest(bone);
+                _skeleton.SetBonePosePosition(bone, from.Origin.Lerp(to.Origin, PushShown));
+                _skeleton.SetBonePoseRotation(bone, from.Basis.GetRotationQuaternion().Slerp(to.Basis.GetRotationQuaternion(), PushShown));
+            }
         }
     }
 }

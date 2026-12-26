@@ -56,6 +56,12 @@ public partial class PaperCat : Node3D
         ("tail.3", "tail.2", new(0f, 8.8f, -12.6f)),
         ("haunch", "hips", new(0f, 6.7f, -3.2f)), // the rump's bulk, made fuller when the cat curls up
         ("rump", "haunch", new(0f, 3.5f, -4.5f)), // the rump's low back, let down to the floor when the cat curls up
+        ("breast", "spine", new(0f, 4.5f, 2.5f)), // the chest's underside, drawn in when it stands up to push; and what the belly bone holds of it
+        ("breast.low", "belly", new(0f, 4.5f, 2.5f)),
+        ("pec.L", "arm.L", new(FrontX, 6.0f, 3.0f)), // what the arms hold of the chest: raised to push, they must not drag it along
+        ("pec.R", "arm.R", new(-FrontX, 6.0f, 3.0f)),
+        ("pecs.L", "forearm.L", new(FrontX, 3.4f, 3.2f)), // and the forearms
+        ("pecs.R", "forearm.R", new(-FrontX, 3.4f, 3.2f)),
     ];
 
     /// <summary>A bone's joint at rest (cm).</summary>
@@ -172,7 +178,7 @@ public partial class PaperCat : Node3D
         var fine = Remesh.SurfaceNets(s.Distance, new Vector3(-8f, -0.6f, -16.8f), new Vector3(8f, 20f, 12f), step);
         var surface = Remesh.Simplify(fine, facets);
         var weights = new List<(int, float)[]>();
-        foreach (var v in surface.Vertices) weights.Add(Throat(v, Seat(v, Haunch(Underside(v, s.Weights(v, 1.2f))))));
+        foreach (var v in surface.Vertices) weights.Add(Breast(v, Throat(v, Seat(v, Haunch(Underside(v, s.Weights(v, 1.2f)))))));
         p.Skinned(surface.Vertices, surface.Triangles, weights, _ => Paper);
         if (step <= 0.25f) GD.Print($"PaperCat: surface {fine.Triangles.Count / 3} -> {surface.Triangles.Count / 3} triangles.");
     }
@@ -190,6 +196,24 @@ public partial class PaperCat : Node3D
     {
         float share = 1f - Mathf.SmoothStep(2.8f, 4.8f, v.Y);
         return Hand(weights, B("spine"), B("belly"), share);
+    }
+
+    /// <summary>Hands the spine's and the belly's hold on the chest's underside over to the breast bones, and the arms' on the chest between and behind them to the pec ones.</summary>
+    private (int Bone, float Weight)[] Breast(Vector3 v, (int Bone, float Weight)[] weights)
+    {
+        float share = Mathf.SmoothStep(-0.4f, 2.2f, v.Z) * (1f - Mathf.SmoothStep(4f, 7.5f, v.Y));
+        // (All or nothing where a corner would come to follow more than four bones: else the other poses would change a little.)
+        void Give(string from, string to, float part)
+        {
+            int bone = B(from);
+            if (System.Array.Exists(weights, w => w.Bone == bone)) weights = Hand(weights, bone, B(to), weights.Length < 4 ? part : Mathf.Round(part));
+        }
+        Give("spine", "breast", share);
+        Give("belly", "breast.low", share);
+        float chest = Mathf.Max(1f - Mathf.SmoothStep(0.6f, 1.5f, Mathf.Abs(v.X)), 1f - Mathf.SmoothStep(1.4f, 2.6f, v.Z)) * Mathf.SmoothStep(1.7f, 2.4f, v.Y);
+        foreach (var (arm, pec) in new[] { ("arm.", "pec."), ("forearm.", "pecs.") })
+            foreach (string side in new[] { "L", "R" }) Give(arm + side, pec + side, chest);
+        return weights;
     }
 
     /// <summary>Hands all the hips' hold over to the haunch bone, which can make the rump fuller.</summary>
