@@ -83,7 +83,7 @@ public partial class Alley : Node3D
 
         // It begins on the roof (Alley.Roof.cs); for checking (drive=), by default in the other.
         bool begins = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("at");
-        _player = new CatController { Name = "Player", Position = begins ? _first.ToGlobal(RoofStarts) : new Vector3(1.8f, 0f, 2.5f) };
+        _player = new CatController { Name = "Player", Position = Shot.Args.ContainsKey("onwall") ? _first.ToGlobal(new Vector3(1.95f, RoofHigh + ParapetHigh + 0.01f, CellarBack - OuterWall / 2f)) : begins ? _first.ToGlobal(RoofStarts) : new Vector3(1.8f, 0f, 2.5f) };
         if (begins) _player.Rotation = new Vector3(0f, Mathf.Pi / 2f, 0f);
         if (Shot.Args.TryGetValue("at", out var place) && place.Split(',') is [var px, var pz]) // at=x,z puts the cat there
             _player.Position = new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0.1f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture));

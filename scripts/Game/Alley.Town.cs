@@ -300,11 +300,7 @@ public partial class Alley
         var look = new ShaderMaterial { Shader = shader };
         var flat = new ShaderMaterial { Shader = shader };
         flat.SetShaderParameter("flats", 1f);
-        foreach (var one in new[] { look, flat })
-        {
-            one.SetShaderParameter("noise", Night.Noise);
-            one.SetShaderParameter("grain_noise", Night.GrainNoise);
-        }
+        foreach (var one in new[] { look, flat }) one.SetShaderParameter("noise", Night.Noise);
         var random = new RandomNumberGenerator { Seed = 77 };
         List<Transform3D> houses = [], blocks = [], lamps = [];
         const float Most = 2.2f; // how far round it goes, either way (radians): beyond are the houses by the lane
@@ -511,7 +507,7 @@ public partial class Alley
     private readonly Puff[] _puffs = new Puff[22];
     private float _nextPuff;
 
-    /// <summary>Steam from the engine's chimney: quick beats as it pulls, a slow breath while it stands; it stays behind, spreads and is gone.</summary>
+    /// <summary>Steam from the engine's chimney: quicker beats the harder it pulls; it stays behind, spreads and is gone.</summary>
     private void Steam(float dt, float speed)
     {
         if ((_nextPuff -= dt) <= 0f && _cars[0].Body.Visible && System.Array.Find(_puffs, p => p.Age >= p.Lasts) is { } free)
@@ -548,12 +544,31 @@ public partial class Alley
     }
 
     /// <summary>
-    /// (train=&lt;where&gt; trainway=1|-1 holds it there; trainlog=1 prints how it goes.) It goes over slowly, never at one speed: it runs a while, creeps, now and then halts before a signal, and gets under way again with
-    /// a jerk that goes from car to car; it rocks on its springs, and its lights fail for a moment. Then nothing for a while, and one comes the other way.
+    /// The train goes on only for a cat up on the parapet, looking out over the railway (it looks where the view does): nobody is to miss it.
+    /// Not looked at it waits where it is, unseen; but once under way it never stands still before one's eyes, not even seen from lower down.
+    /// </summary>
+    private bool TrainWatched()
+    {
+        if (Shot.Args.ContainsKey("eye") || Shot.Args.ContainsKey("train")) return true;
+        var camera = GetViewport().GetCamera3D();
+        if (camera is null) return false;
+        Vector3 at = _first.ToLocal(_player.GlobalPosition);
+        bool up = at.Y > RoofHigh + ParapetHigh - 0.04f && (at.Z < CellarBack + 0.12f || at.X < CellarLeft + 0.12f || at.X > CellarRight - 0.12f);
+        if (up)
+            for (float x = -30f; x <= 30f; x += 5f)
+                if (camera.IsPositionInFrustum(_roof.ToGlobal(Rail(x)))) return true;
+        if (!_train.Visible || _first.ToLocal(camera.GlobalPosition).Y < RoofHigh + ParapetHigh) return false;
+        return System.Array.Exists(_cars, c => c.Body.Visible && camera.IsPositionInFrustum(c.Body.GlobalPosition));
+    }
+
+    /// <summary>
+    /// (train=&lt;where&gt; trainway=1|-1 holds it there; trainlog=1 prints how it goes.) It goes over slowly, never at one speed: it runs a while, goes slower, picks up again with
+    /// a jerk that goes from car to car, but never halts; it rocks on its springs, and its lights fail for a moment. Then nothing for a while, and one comes the other way.
     /// </summary>
     private void RunTrain()
     {
         float dt = Mathf.Min((float)GetProcessDeltaTime(), 0.05f);
+        if (!TrainWatched()) return;
         if (_trainWait > 0f)
         {
             _train.Visible = false;
@@ -564,10 +579,8 @@ public partial class Alley
         _trainClock += dt;
         if ((_trainChange -= dt) <= 0f)
         {
-            float luck = _trainLuck.Randf();
-            bool stood = _trainWant < 0.1f;
-            _trainWant = luck < 0.16f && !stood ? 0f : luck < 0.42f ? _trainLuck.RandfRange(0.4f, 0.8f) : _trainLuck.RandfRange(1.3f, 2.1f);
-            _trainChange = _trainWant < 0.1f ? _trainLuck.RandfRange(4f, 6.5f) : _trainLuck.RandfRange(4f, 9f);
+            _trainWant = _trainLuck.Randf() < 0.35f ? _trainLuck.RandfRange(0.75f, 1.1f) : _trainLuck.RandfRange(1.3f, 2.1f);
+            _trainChange = _trainLuck.RandfRange(4f, 9f);
         }
         if (_cars[0].At > RailHalf) _trainWant = 1.8f; // (out of sight it does not dawdle)
         if (Shot.Args.ContainsKey("train")) { Enters(Shot.Number("train", 0f)); _trainWay = Shot.Number("trainway", 1f); }
@@ -605,7 +618,7 @@ public partial class Alley
         _train.Visible = true;
         if (_cars[Cars - 1].At > RailHalf)
         {
-            _trainWait = _trainLuck.RandfRange(14f, 32f);
+            _trainWait = _trainLuck.RandfRange(10f, 22f);
             foreach (var look in _bySpill) look.SetShaderParameter("train", Vector3.Zero);
         }
     }
