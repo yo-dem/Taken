@@ -3,7 +3,7 @@ using Taken.Cat;
 
 namespace Taken.Game;
 
-/// <summary>Something comes down right before it: it shrinks back from it, low, quick steps, its eyes on it.</summary>
+/// <summary>Something moves all at once right before it: it shrinks back from it, low, quick steps, its eyes on it.</summary>
 public partial class CatController
 {
     private float _startled;      // how much longer (seconds); the controls wait
@@ -11,9 +11,6 @@ public partial class CatController
     private float _startledFar;   // how far from it it wants to be
 
     private static readonly Gait Shrink = BackUp with { Rate = -4.6f, Crouch = 2.2f };
-
-    /// <summary>At something with its paw, or on its way to it.</summary>
-    public bool Batting => _batting;
 
     /// <summary>Startled by something at a point: back from it, until it is so far (metres).</summary>
     public void Startle(Vector3 by, float far)

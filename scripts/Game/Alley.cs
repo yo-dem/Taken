@@ -93,9 +93,10 @@ public partial class Alley : Node3D
         _player.Plants.AddRange(_plants);
         _player.Things.AddRange(_things);
         foreach (var thing in _things) (thing.Striker, thing.Among) = (_player, _things);
-        _player.Props.Add(_propped);
+        _player.Pictures.AddRange(_drawings);
+        foreach (var hung in _drawings) hung.Cat = _player;
         _propped.Cat = _player;
-        _propped.Fallen = OpenHollow;
+        _propped.Moved = OpenHollow;
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
@@ -215,10 +216,16 @@ public partial class Alley : Node3D
         if (drive == "hollow") GoIntoHollow();
         if (drive == "barrels") ClimbBarrels();
         if (drive == "knock") KnockThings();
-        // drive=leave (with at= before a drawing): looks at it 2 s, then walks off, and comes back.
-        if (drive == "leave") _player.Driver = t => (t is < 2f or > 5.5f ? Vector2.Zero : new Vector2(0f, t < 3f ? -1f : t > 4f ? 1f : 0f), t is < 2f or > 5.5f or (> 3f and < 4f) ? 0 : 2, false);
-        // drive=next (with at= before the first drawing, click=): takes it, then runs across to the next: from=<s>, for go=<s>, aslant by slant=.
-        if (drive == "next") _player.Driver = t => t > Shot.Number("from", 2.2f) && t < Shot.Number("from", 2.2f) + Shot.Number("go", 0.7f) ? (new Vector2(1f, Shot.Number("slant", 0f)).Normalized(), (int)Shot.Number("gait", 3f), false) : (Vector2.Zero, 0, false);
+        // drive=next (with at= before the first drawing): the paw key at 1 s, then runs across to the next from=<s>, for go=<s>, aslant by slant=, and the key again.
+        if (drive == "next")
+        {
+            float from = Shot.Number("from", 3f), stop = from + Shot.Number("go", 0.7f);
+            _player.Driver = t =>
+            {
+                if (t is > 1f and < 1.02f || t > stop + 0.3f && t < stop + 0.32f) _player.Paw();
+                return t > from && t < stop ? (new Vector2(1f, Shot.Number("slant", 0f)).Normalized(), (int)Shot.Number("gait", 3f), false) : (Vector2.Zero, 0, false);
+            };
+        }
         if (drive == "pair") PairOfCartons();
         if (Shot.Args.ContainsKey("bodylog")) AddChild(new BodyLog(_player, _view));
         if (drive == "roll") RollCart();

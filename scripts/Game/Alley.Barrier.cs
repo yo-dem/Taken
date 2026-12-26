@@ -108,7 +108,7 @@ public partial class Alley
         roof.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.52f, 0.2f, Long + 2f * Out) } });
         roof.SetMeta(CatController.NoClimb, true);
         AddChild(roof);
-        _crawlways.Add(new CatController.Crawlway(new Vector3(GapMid, 0f, HeapFrom), new Vector3(GapMid, 0f, HeapTo), Vector3.Back));
+        _crawlways.Add(new CatController.Crawlway(new Vector3(GapMid, 0f, HeapFrom), new Vector3(GapMid, 0f, HeapTo), Vector3.Back) { Roomier = 1 });
 
         // A faint light within, more to see by than to be seen.
         Night.Lamp(this, new Vector3(GapMid - 0.03f, 0.06f, Mid), Warm, 0.08f, 0.9f);
@@ -216,7 +216,8 @@ public partial class Alley
             var held = Vector2.Down.Rotated(-seen);
             if (view) _view.Yaw = (way > 0f ? Mathf.Pi : 0f) + seen;
             if (view) _view.Intro = false;
-            _player.Driver = t => t < 0.6f || (_player.GlobalPosition.Z - (HeapFrom + HeapTo) / 2f) * way > 1.4f ? (Vector2.Zero, 0, false) : (view ? held : new Vector2(0f, way), gait, false);
+            bool round = false; // turn=1: turns back half way
+            _player.Driver = t => (round |= Shot.Args.ContainsKey("turn") && _player.Crawling is not null && (_player.GlobalPosition.Z - HeapFrom - 0.45f) * way > 0f) ? (new Vector2(0f, -way), gait, false) : t < 0.6f || (_player.GlobalPosition.Z - (HeapFrom + HeapTo) / 2f) * way > 1.4f ? (Vector2.Zero, 0, false) : (view ? held : new Vector2(0f, way), gait, false);
             if (Shot.Args.ContainsKey("camlog"))
                 RenderingServer.FramePostDraw += () => GD.Print($"CAM {_player.GlobalPosition:0.00} from={_view.Camera.GlobalPosition - _player.GlobalPosition:0.00} looks={-_view.Camera.GlobalBasis.Z:0.00} up={_view.Camera.GlobalBasis.Y.Y:0.00} share={_view.AsideShare:0.00} {(_player.Crawling is null ? "" : "IN")}");
             return;

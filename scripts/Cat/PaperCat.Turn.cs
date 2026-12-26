@@ -57,6 +57,9 @@ public partial class PaperCat
 
     private const float MostSlip = 1.0f; // cm
 
+    /// <summary>Bent round on itself, to turn where there is hardly room: 1 all the way to its left, -1 to its right.</summary>
+    public float Curl;
+
     /// <summary>How far the body bends into the curve (degrees): spine, neck and head each a part.</summary>
-    private float CurveBend => Mathf.RadToDeg(Mathf.Clamp(_turnRate, -2.5f, 2.5f)) * 0.06f;
+    private float CurveBend => Mathf.RadToDeg(Mathf.Clamp(_turnRate, -2.5f, 2.5f)) * 0.06f + 24f * Curl;
 }

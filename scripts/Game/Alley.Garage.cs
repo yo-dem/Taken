@@ -75,7 +75,7 @@ public partial class Alley
         var bowl = new Bowl { Name = "Bowl", Position = new Vector3(0f, 0f, -1.65f), Clay = Plain(new Color(0.45f, 0.62f, 0.72f)), Dark = Plain(new Color(0.2f, 0.27f, 0.32f)), White = Plain(new Color(0.96f, 0.95f, 0.9f)) };
         room.AddChild(bowl);
         _bowls.Add(bowl);
-        Picture(room, new Vector3(0.62f, 0.6f, Back + 0.01f), Drawing.Together);
+        Picture(room, new Vector3(0.62f, 0.83f, Back + 0.012f), Drawing.Together); // (high enough for the other to come to stand under it)
         BehindPicture(room); // the other one, stood on the floor, and what is behind it
 
         // All one can stand on is within a jump (CatController.HighestUp) of the floor or of something lower beside it: chair, bench;

@@ -14,7 +14,7 @@ namespace Taken.Game;
 public partial class Alley
 {
     private const float HoleX = 1.3f, HoleWide = 0.24f, HoleHigh = 0.215f;
-    private const float LowWide = 0.15f, LowHigh = 0.25f;                       // the passage: half as wide, and how high
+    private const float LowWide = 0.17f, LowHigh = 0.25f;                       // the passage: half as wide, and how high
     private const float HollowZ = RoomBack - 1.2f, Round = 0.22f;               // its second stretch's middle; how it bends
     private const float NookFrom = 2.15f, NookTo = 3.1f, NookBack = HollowZ - 0.52f, NookHigh = 0.64f, GrateX = 3.86f;
 
@@ -29,9 +29,12 @@ public partial class Alley
     private void BehindPicture(Node3D room)
     {
         const float Scale = 1.4f;
-        _propped = new Propped { Name = "Propped", Of = Drawing.Leaving, Wide = Drawing.Size.X * Scale, High = Drawing.Size.Y * Scale, Position = new Vector3(HoleX, 0f, RoomBack + 0.006f) };
+        _propped = new Propped { Name = "Propped", Of = Drawing.Leaving, Wide = Drawing.Size.X * Scale, High = Drawing.Size.Y * Scale, Slides = -0.74f, Position = new Vector3(HoleX, 0f, RoomBack + 0.006f) };
         room.AddChild(_propped);
         var drawing = Picture(_propped.Board, Vector3.Zero, Drawing.Leaving);
+        drawing.Wide = _propped.Wide / 2f - 0.1f;
+        (drawing.Stand, drawing.Out) = (_propped, _propped.High / 2f * Mathf.Sin(Propped.Leans));
+        drawing.Taken += _propped.Shove;
         drawing.Transform = Transform3D.Identity.ScaledLocal(new Vector3(Scale, Scale, 0.6f));
         // Fallen plaster by it, and a cold light round its edges.
         var random = new RandomNumberGenerator { Seed = 5 };
@@ -213,7 +216,7 @@ public partial class Alley
         _spine = [door, .. bend, nook0, nook1, last];
     }
 
-    /// <summary>The picture comes down: the way is there.</summary>
+    /// <summary>The picture slides away: the way is there.</summary>
     private void OpenHollow()
     {
         _hollow.Visible = true;
@@ -270,14 +273,13 @@ public partial class Alley
     }
 
     /// <summary>
-    /// drive=hollow: takes the drawing of the ship (with takekey= or click=; taken=1 at once), then by=paw|touch|wait until the picture falls, in, through, to the
-    /// grating, back and out: FELL, IN, NOOK, GRATE, BACK, OUT. from=nook begins there. mad=1 (seed=) any way at all from the small place, STUCK, LOST.
+    /// drive=hollow: takes the drawing of the ship (aside= off= from there), which slides away, then in, through, to the
+    /// grating, back and out: AWAY, IN, NOOK, GRATE, BACK, OUT. from=nook begins there; turn=1 turns back in the first stretch. mad=1 (seed=) any way at all from the small place, STUCK, LOST.
     /// </summary>
     private void GoIntoHollow()
     {
         _player.View = null; // (its forward is then the end's -z)
-        if (Shot.Args.ContainsKey("taken")) Memory.Seen.Add(Drawing.Leaving);
-        string by = Shot.Args.GetValueOrDefault("by", "paw");
+        bool turn = Shot.Args.ContainsKey("turn");
         _player.Position = _end.ToGlobal(new Vector3(HoleX + Shot.Number("aside", 0f), 0.02f, RoomBack + Shot.Number("off", 0.75f)));
         int step = 0;
         float since = 0f, said = 0f, until = 0f, moved = 0f;
@@ -290,8 +292,8 @@ public partial class Alley
             var at = _end.ToLocal(_player.GlobalPosition);
             if (nook && step == 0)
             {
-                if (t < 0.1f) { Memory.Seen.Add(Drawing.Leaving); _propped.Hit(Vector3.Zero, 0f); }
-                if (t < 1.5f) return (Vector2.Zero, 0, false);
+                if (t < 0.1f) { Memory.Seen.Add(Drawing.Leaving); _propped.Shove(); }
+                if (t < 4f) return (Vector2.Zero, 0, false);
                 _player.Position = _end.ToGlobal(new Vector3(2.6f, 0.02f, HollowZ - 0.1f));
                 step = 3; since = t;
                 return (Vector2.Zero, 0, false);
@@ -310,14 +312,16 @@ public partial class Alley
             {
                 case 0:
                     if (t < 0.5f) return (Vector2.Zero, 0, false);
-                    if (_propped.Stands && by == "paw" && t % 1f < 0.02f) _player.Paw();
-                    if (_propped.Down >= 0f) Next("FELL", t);
-                    return (_propped.Stands && by == "touch" ? Vector2.Down : Vector2.Zero, 2, false);
+                    if (t < 0.52f) _player.Paw();
+                    if (_propped.Away) Next("AWAY", t);
+                    return (Vector2.Zero, 0, false);
                 case 1:
                     if (_player.Crawling is not null) Next("IN", t);
                     return t < since + 1.2f ? (Vector2.Zero, 0, false) : (new Vector2(HoleX - at.X, 1f).Normalized(), 3, false);
                 case 2:
-                    if (_player.Crawling is null) Next("NOOK", t);
+                    if (_player.Crawling is null) Next(at.Z > RoomBack ? "OUT" : "NOOK", t);
+                    if (turn && at.Z < RoomBack - 0.5f) moved = 1f;
+                    if (moved > 0f) return (Vector2.Up, 3, false);
                     return (Vector2.Down, 3, false);
                 case 3:
                     if (t < since + Shot.Number("stay", 1f)) return (Vector2.Zero, 0, false);

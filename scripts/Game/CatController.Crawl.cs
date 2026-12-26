@@ -6,7 +6,8 @@ namespace Taken.Game;
 
 /// <summary>
 /// Crawling through a low place: near its mouth the cat is led onto its middle line, goes down flat, and creeps
-/// along that line, on or back (too tight to turn round in: back is backwards), until it is out at either end.
+/// along that line; steered back it turns round in there, tightly, bent double, and goes back nose first (only right at a
+/// mouth, too narrow, backwards), until it is out at either end.
 /// </summary>
 public partial class CatController
 {
@@ -19,6 +20,9 @@ public partial class CatController
         /// <summary>Points in between, where it is not straight.</summary>
         public Vector3[] Bends = [];
         public bool Closed;
+
+        /// <summary>The side there is more room on, to turn round by, going From to To: 1 left, -1 right.</summary>
+        public int Roomier = 1;
 
         /// <summary>All of it, from the end one goes in by.</summary>
         public Vector3[] Line(bool turned) => turned ? [To, .. System.Linq.Enumerable.Reverse(Bends), From] : [From, .. Bends, To];
@@ -61,7 +65,11 @@ public partial class CatController
     private float _crawlLong, _crawled;    // how long it is, and how far along it the cat is
     private int _crawlRight;               // on is to the right on the screen (1), or to the left (-1)
     private float _rising;                 // backed out: getting up, before it turns round
-    private int _crawlTo;                  // 1 on, -1 back, 0 lying there
+    private int _crawlTo;                  // 1 on, -1 backwards, 0 lying there, 2 turning round
+    private int _crawlFace = 1;            // its nose on the way it went in, or (-1) back
+    private float _crawlUp = 1f;           // -1: it went in with the key that is down (that one goes on, up is back)
+    private float _crawlRound, _crawlSide; // turning round in there: how far (0 to 1), and which way
+    private const float RoundFor = 1.05f, RoundRoom = 0.24f; // seconds; no nearer a mouth than this (there it goes backwards)
     private Vector2? _crawlHeld;           // the way held as it went in: on, as long as it is
     private (Vector2 Held, float Yaw)? _heldOut; // the way held as it came out, and the way it went, against the view
 
@@ -94,6 +102,9 @@ public partial class CatController
                     (Crawling, CrawlWay, _through, _crawlLine, _crawlLong, _crawled) = (crawlway, on, on, line, Crawlway.Long(line), along);
                     _crawlRight = Mathf.Sign(crawlway.Right.Dot(Crawlway.On(crawlway.Line(false), 0f).Way)) * (turned ? -1 : 1);
                     (_crawlTo, _crawlHeld, _spin, _braking, _edgeBraking, _stuck) = (0, way, 0f, false, false, null);
+                    _crawlUp = way.Y < -0.5f ? -1f : 1f;
+                    (_crawlFace, _crawlRound) = (1, 0f);
+                    _crawlSide = turned ? -crawlway.Roomier : crawlway.Roomier;
                     if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"CRAWL {_time:0.00}s at={GlobalPosition}");
                     return true;
                 }
@@ -115,10 +126,13 @@ public partial class CatController
         Idle.Wake();
         int want = CrawlAsked(way);
         if (want > 0 && Crawling!.Closed && _crawled > _crawlLong - 0.15f) want = 0; // as far as it goes
-        if (want != _crawlTo || Cat.Speed == 0f && want != 0)
+        // The other way: round first, where there is room; once begun it goes right round.
+        if (_crawlRound <= 0f && want == -_crawlFace && _crawled > RoundRoom && (Crawling!.Closed || _crawled < _crawlLong - RoundRoom)) _crawlRound = 1e-4f;
+        int go = _crawlRound > 0f ? 2 : want * _crawlFace;
+        if (go != _crawlTo || Cat.Speed == 0f && go is 1 or -1)
         {
-            Cat.SlowTo(want > 0 ? Gait.Crawl : want < 0 ? Gait.CrawlBack : Gait.Lie, _rung == CrawlRung ? 0.35f : 0.28f);
-            _crawlTo = want;
+            Cat.SlowTo(go switch { 2 => CrawlTurn, 1 => CrawlOn, -1 => CrawlOff, _ => Gait.Lie }, go == 2 ? 0.18f : _rung == CrawlRung ? 0.35f : 0.28f);
+            _crawlTo = go;
         }
         else if (_rung != CrawlRung) Cat.SlowTo(Gait.Lie, 0.28f);
         _rung = CrawlRung;
@@ -126,11 +140,22 @@ public partial class CatController
 
         // Along the line, drawn to its middle and turned its way as it goes.
         float speed = Cat.Speed, share = 1f - Mathf.Exp(-dt * 7f);
-        float yaw = Mathf.Atan2(_through.X, _through.Z);
-        Rotation = Rotation with { Y = Rotation.Y + Mathf.AngleDifference(Rotation.Y, yaw) * share };
+        if (_crawlRound > 0f)
+        {
+            float was = Mathf.SmoothStep(0f, 1f, _crawlRound);
+            _crawlRound = Mathf.Min(1f, _crawlRound + dt / RoundFor);
+            Rotation = Rotation with { Y = Rotation.Y + _crawlSide * _crawlFace * Mathf.Pi * (Mathf.SmoothStep(0f, 1f, _crawlRound) - was) };
+            Cat.Curl = _crawlSide * _crawlFace * Mathf.Sin(Mathf.Pi * _crawlRound);
+            if (_crawlRound >= 1f)
+            {
+                (_crawlRound, _crawlFace, Cat.Curl) = (0f, -_crawlFace, 0f);
+                if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"CRAWL ROUND {_time:0.00}s at={GlobalPosition:0.00}");
+            }
+        }
+        else Rotation = Rotation with { Y = Rotation.Y + Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(_through.X * _crawlFace, _through.Z * _crawlFace)) * share };
         var off = Level(GlobalPosition - Crawlway.On(_crawlLine, _crawled).At);
         var aside = off - _through * off.Dot(_through);
-        var ahead = _through * speed - (aside * 6f).LimitLength(Mathf.Abs(speed) * 0.6f);
+        var ahead = (_crawlTo == 2 ? Flat(GlobalBasis.Z) : _through * _crawlFace) * speed - (aside * 6f).LimitLength(Mathf.Abs(speed) * 0.6f);
         Velocity = ahead with { Y = IsOnFloor() ? 0f : Velocity.Y - Gravity * dt };
         Slide();
         Cat.LookYaw = Rotation.Y;
@@ -141,14 +166,17 @@ public partial class CatController
         _crawled += Level(GlobalPosition - Crawlway.On(_crawlLine, _crawled).At).Dot(_through);
         _through = Crawlway.On(_crawlLine, _crawled).Way;
         float along = _crawled;
-        if (along < _crawlLong + CrawlOut && along > -CrawlBackOut) return;
+        bool first = along > 0f == _crawlFace > 0; // nose first
+        float past = along > 0f ? along - _crawlLong : -along;
+        if (past < (first ? CrawlOut : CrawlBackOut)) return;
         // Out: up on its legs, and off as it is asked; the way held goes on meaning the way it was going, until let go of.
         Crawling = null;
+        (Cat.Curl, _crawlRound) = (0f, 0f);
         // (Going low by its own will: on as it is.)
         _rung = rung;
         if (_low) GoLow(rung);
-        else Cat.Transition(CatPose.Standing, Able(along > 0f ? rung : 0), 0.4f);
-        if (along <= 0f && !_low) (_rung, _rising) = (0, 0.42f);
+        else Cat.Transition(CatPose.Standing, Able(first ? rung : 0), 0.4f);
+        if (!first && !_low) (_rung, _rising) = (0, 0.42f);
         var forward = View is null ? Vector3.Back : -View.GlobalBasis.Z;
         _heldOut = way.LengthSquared() > 0.01f ? (way.Normalized(), Mathf.Atan2(CrawlWay.X, CrawlWay.Z) - Mathf.Atan2(forward.X, forward.Z)) : null;
         if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"OUT OF CRAWL {_time:0.00}s at={GlobalPosition}");
@@ -167,13 +195,6 @@ public partial class CatController
     private const float LoadFrom = 1.2f, SmallFrom = 0.9f, PlantFrom = 0.6f, SmallFor = 0.9f, NoticeRest = 60f;
     private readonly System.Collections.Generic.Dictionary<object, float> _seenLast = [];
     private bool _glance; // only a glance at it, then on
-
-    /// <summary>It looks at something there a moment, up on a wall perhaps.</summary>
-    public void Behold(Vector3 at)
-    {
-        var eyes = GlobalPosition + Vector3.Up * 0.1f;
-        (_noticed, _noticing, _glance, _noticePitch) = (at, 0f, false, Mathf.RadToDeg(Mathf.Atan2(at.Y - eyes.Y, Level(at - eyes).Length())));
-    }
 
     /// <summary>After the head has been told where to look: a passage takes its eye. Shows the player where a cat fits in.</summary>
     private void Notice(float dt, bool still)
@@ -252,14 +273,14 @@ public partial class CatController
             float best = float.MaxValue;
             foreach (var (at, front) in Drawings?.Invoke() ?? [])
             {
-                float far = Level(at - GlobalPosition).Length() + (at == _drawnTo && !Beholding ? 10f : 0f);
+                float far = Level(at - GlobalPosition).Length() + (at == _drawnTo ? 10f : 0f);
                 if (far >= best || (GlobalPosition - at).Dot(front) < 0.05f || !Sees(at)) continue;
                 (best, next) = (far, at);
             }
             if (next is not null && Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"DRAWN {_time:0.00}s to {next:0.00} from {GlobalPosition:0.00}");
             (_drawnTo, _drawn) = (next, 0f);
         }
-        bool now = _drawnTo is not null && (_drawn < DrawnFor || Beholding);
+        bool now = _drawnTo is not null && _drawn < DrawnFor;
         Cat.LooksSitting = now;
         if (!now) return false;
         var to = _drawnTo!.Value - GlobalPosition - Vector3.Up * 0.12f;
@@ -277,6 +298,9 @@ public partial class CatController
 
     private const int CrawlRung = -2;
 
+    // In a passage a little quicker than when it creeps about by its own will; turning round, small quick steps.
+    private static readonly Gait CrawlOn = Gait.Crawl with { Rate = 2.9f }, CrawlOff = Gait.CrawlBack with { Rate = -2.3f }, CrawlTurn = Gait.Crawl with { Rate = 3.4f, Sweep = 1.6f, Twist = 5f };
+
     /// <summary>On, back or neither: forward is on the way it went in; left and right are the screen's, seen from the side.</summary>
     private int CrawlAsked(Vector2 way)
     {
@@ -284,7 +308,7 @@ public partial class CatController
         var d = way.Normalized();
         if (_crawlHeld is { } held && held.Normalized().Dot(d) > 0.8f) return 1;
         _crawlHeld = null;
-        float on = Mathf.Abs(d.Y) >= Mathf.Abs(d.X) ? d.Y : d.X * _crawlRight;
+        float on = Mathf.Abs(d.Y) >= Mathf.Abs(d.X) ? d.Y * _crawlUp : d.X * _crawlRight;
         return on > 0f ? 1 : -1;
     }
 

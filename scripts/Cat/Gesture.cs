@@ -336,6 +336,35 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
         ], Steady: true);
     }
 
+    /// <summary>When its paw is on what a <see cref="TouchOf"/> reaches for (seconds).</summary>
+    public static readonly (float At, float Sends)[] TouchHits = [(0.52f, 0f)];
+
+    /// <summary>
+    /// Reaching up a wall with one front paw, its chest raised, to touch something there; the wall
+    /// <paramref name="face"/> cm ahead of the cat's middle.
+    /// </summary>
+    public static Gesture TouchOf(float face, bool left = false)
+    {
+        float m = left ? 1f : -1f;
+        int paw = left ? LF : RF;
+        GestureKey Up(float at, float share, float high, float ahead) => new(at)
+        {
+            Lift = new(-m * 0.5f, -0.2f, -0.3f * share), Pelvis = new(-13f * share, 0f, 0f), Chest = new(-9f * share, m * 4f * share, 0f), Neck = new(-6f * share, 0f, 0f), Head = new(-6f * share, 0f, m * 7f * share),
+            Paw = { [paw] = new(-m * 0.3f, high, ahead) }, Turn = { [paw] = new(-38f * share, 0f, 0f) }, Ears = new(4f * share, 0f, 0f),
+        };
+        float reach = Mathf.Clamp(face - 7.6f, 2f, 7f);
+        return new("Tocca", CatPose.Standing,
+        [
+            new(0f),
+            Up(0.3f, 0.7f, 6.4f, 2.2f),
+            Up(TouchHits[0].At, 1f, 8.4f, reach),
+            Up(0.6f, 1f, 8f, reach),
+            Up(0.82f, 1f, 8.1f, reach),
+            Up(1.05f, 0.45f, 4f, 1.6f),
+            new(1.35f),
+        ], Steady: true);
+    }
+
     /// <summary>How long it takes to get its mouth down to a bowl (seconds).</summary>
     public const float DrinkDown = 0.7f;
 

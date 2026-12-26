@@ -13,19 +13,19 @@ public partial class Memory : CanvasLayer
 {
     public required CatController Player;
     public required FollowCamera View;
-    public required IReadOnlyList<(Drawing Drawing, Node3D On)> Hung;
+    public required IReadOnlyList<Hung> Hung;
 
     /// <summary>Seen so far, in the story's order; kept from one place to the next.</summary>
     public static readonly List<Drawing> Seen = [];
     private static Drawing? _last;
 
-    // How near the cat must come to the wall it hangs on, how far aside of it at most (metres), and for how long it must look.
-    private const float SeenFrom = 1.2f, SeenAside = 0.42f, Looking = 0.15f;
-    private const float FlyFor = 1.6f;
+    private const float FlyFor = 3.2f, Leaves = 0.68f; // seconds: large in the middle a while, then into the corner, after this share of it
+
+    /// <summary>How long a drawing just taken covers the middle of the screen (seconds).</summary>
+    public const float Shows = FlyFor * (Leaves + 0.1f);
 
     private readonly Page _page = new();
     private readonly CanvasGroup _whole = new(); // it fades as one, never a piece showing through another
-    private float _looked;
     private bool _open;
     private float _shown;             // how far open it is (0 to 1)
     private int _at;                  // which one is in the middle
@@ -42,7 +42,7 @@ public partial class Memory : CanvasLayer
         ProcessMode = ProcessModeEnum.Always; // it goes on while the game stands still
         _page.Draws = Draw;
         _page.MouseFilter = Control.MouseFilterEnum.Ignore;
-        ReadyLook();
+        foreach (var hung in Hung) hung.Taken += () => Take(hung);
         Player.Drawings = Waiting;
         AddChild(_whole);
         _whole.AddChild(_page);
@@ -56,15 +56,14 @@ public partial class Memory : CanvasLayer
     /// <summary>Those not taken yet, for the cat to turn its head to.</summary>
     private IEnumerable<(Vector3 At, Vector3 Front)> Waiting()
     {
-        foreach (var (drawing, on) in Hung)
-            if (!Seen.Contains(drawing)) yield return (on.GlobalPosition, on.GlobalBasis.Z);
+        foreach (var hung in Hung)
+            if (hung.Stands) yield return (hung.GlobalPosition, hung.GlobalBasis.Z);
     }
 
     /// <summary>Leaving the scene, the game never stays stopped.</summary>
     public override void _ExitTree()
     {
         if (_open) GetTree().Paused = false;
-        if (_looking is not null) Input.MouseMode = _mouseWas;
     }
 
     private static void Remember(Drawing drawing)
@@ -94,11 +93,7 @@ public partial class Memory : CanvasLayer
     public override void _Input(InputEvent e)
     {
         if (e.IsActionPressed(Controls.Memory)) Open(!_open);
-        else if (!_open)
-        {
-            if (LookInput(e)) GetViewport().SetInputAsHandled();
-            return;
-        }
+        else if (!_open) return;
         else if (e is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape }) Open(false);
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } || Way(Controls.Right, Controls.StickRight)) Turn(1);
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } || Way(Controls.Left, Controls.StickLeft)) Turn(-1);
@@ -116,8 +111,6 @@ public partial class Memory : CanvasLayer
         _slid += (_at - _slid) * (1f - Mathf.Exp(-dt * 11f));
         if (!_open)
         {
-            Watch(dt);
-            StepLook(dt);
             if (_flying is not null && (_flown += dt / FlyFor) >= 1f) (_flying, _corner) = (null, 5f);
             _corner = Mathf.Max(0f, _corner - dt);
         }
@@ -147,42 +140,22 @@ public partial class Memory : CanvasLayer
         }
     }
 
-    /// <summary>
-    /// The cat before a drawing not taken yet, near enough, nothing between: the view goes to it, to the nearest one
-    /// only. Coming along the wall from the one before will do: it must not have its back to it, or else the player look that way.
-    /// </summary>
-    private void Watch(float dt)
+    /// <summary>The cat has put its paw to it: a copy comes off, from where it is on the screen (from below, if it is out of sight).</summary>
+    private void Take(Hung hung)
     {
-        if (_flying is not null && _flown < 0.65f) return; // one at a time
-        (Drawing Drawing, Node3D On)? best = null;
-        float nearest = SeenAside;
-        foreach (var it in Hung)
+        if (Seen.Contains(hung.Of)) return;
+        Remember(hung.Of);
+        (_flying, _flown) = (hung.Of, 0f);
+        var size = GetViewport().GetVisibleRect().Size;
+        var camera = GetViewport().GetCamera3D();
+        if (camera.IsPositionBehind(hung.GlobalPosition)) (_from, _fromScale) = (new Vector2(size.X / 2f, size.Y), 0.2f * size.Y);
+        else
         {
-            if (Seen.Contains(it.Drawing)) continue;
-            // The one it looks at already is let go of less easily, never to and fro between two.
-            float held = _looking?.Drawing == it.Drawing ? 0.12f : 0f;
-            Vector3 at = it.On.GlobalPosition, front = it.On.GlobalBasis.Z.Normalized(), to = Player.GlobalPosition - at;
-            float aside = Mathf.Abs(to.Dot(it.On.GlobalBasis.X.Normalized() with { Y = 0f })) - held;
-            if (to.Dot(front) < 0.05f || to.Dot(front) > SeenFrom + held || aside > nearest) continue;
-            float cat = Player.GlobalBasis.Z.Dot(front), view = -new Vector3(Mathf.Sin(View.Yaw), 0f, Mathf.Cos(View.Yaw)).Dot(front);
-            if (cat > 0.5f || (cat > -0.5f && view > -0.5f) || !Clear(at + front * 0.04f, Player.GlobalPosition with { Y = at.Y })) continue;
-            (best, nearest) = (it, aside);
+            var at = camera.UnprojectPosition(hung.GlobalPosition);
+            _fromScale = Mathf.Min(at.DistanceTo(camera.UnprojectPosition(hung.GlobalPosition + hung.GlobalBasis.Y * 0.1f)) / 0.1f, size.Y / Drawing.Size.Y);
+            _from = at.Clamp(Vector2.Zero, size);
         }
-        if (Player.OnBed || Player.Crawling is not null) best = null; // on a chair or a cushion the key is for sleeping; flat in a passage it has no eyes for it
-        if (best?.Drawing == _looking?.Drawing) { _looked = 0f; return; }
-        if (best is null) { Look(null); _looked = 0f; return; }
-        if (_looked == 0f) Player.Behold(best.Value.On.GlobalPosition);
-        if ((_looked += dt) < Looking) return;
-        _looked = 0f;
-        Look(best);
-    }
-
-    /// <summary>No wall between (what stands on the floor does not count: it is asked as high up as the drawing hangs).</summary>
-    private bool Clear(Vector3 from, Vector3 to)
-    {
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, uint.MaxValue ^ CatController.SlopeLayer ^ CatController.PawLayer);
-        query.Exclude = [Player.GetRid()];
-        return Player.GetWorld3D().DirectSpaceState.IntersectRay(query).Count == 0;
+        if (Shot.Args.ContainsKey("jumplog")) GD.Print($"SEEN {hung.Of.Id} cat={Player.GlobalPosition:0.00}");
     }
 
     // ---- Drawing it all ----
@@ -198,7 +171,7 @@ public partial class Memory : CanvasLayer
         if (_flying is { } flying)
         {
             // Off the wall toward one, then small into the corner.
-            float t = _flown, rise = Mathf.SmoothStep(0f, 0.25f, t), go = Mathf.SmoothStep(0.35f, 1f, t);
+            float t = _flown, rise = Mathf.SmoothStep(0f, 0.16f, t), go = Mathf.SmoothStep(Leaves, 1f, t);
             float large = 0.62f * size.Y / Drawing.Size.Y, scale = Mathf.Lerp(Mathf.Lerp(_fromScale, large, rise), 34f * unit / Drawing.Size.X, go);
             var at = _from.Lerp(size / 2f, rise).Lerp(corner, go) + Vector2.Up * 40f * unit * Mathf.Sin(Mathf.Pi * go);
             Sheet(on, flying, at, scale, flying.Tilt * (1f - rise) + 10f * Mathf.Sin(Mathf.Pi * go), 0f);

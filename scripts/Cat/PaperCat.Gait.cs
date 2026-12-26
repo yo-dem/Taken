@@ -197,7 +197,7 @@ public partial class PaperCat
                 - g.Bounce * After(0.12f + 0.05f * i);
             float swing = g.TailSwing * (0.4f + 0.3f * i);
             Pose("tail." + i, Euler(
-                up + swing * g.TailBack * Wave(lag + 0.4f), swing * (1f - g.TailBack) * Wave(lag), 0f));
+                up + swing * g.TailBack * Wave(lag + 0.4f), swing * (1f - g.TailBack) * Wave(lag) - 38f * Curl, 0f));
         }
 
         // A leap: the body flies, and the legs whose steps it skips swing long.
