@@ -127,11 +127,17 @@ public partial class CatController
     private float _noticing;               // since when
     private float _noticePitch = -8f;      // how far up it looks at it (degrees)
 
+    // Passages call it from afar, and again; other things only from close by, right before it, and then not again for a long while:
+    // turning to every plant along the lane it seemed distracted (the user's wish).
+    private const float LoadFrom = 1.2f, SmallFrom = 0.9f, PlantFrom = 0.6f, SmallFor = 0.9f, NoticeRest = 60f;
+    private readonly System.Collections.Generic.Dictionary<object, float> _seenLast = [];
+    private bool _glance; // only a glance at it, then on
+
     /// <summary>It looks at something there a moment, up on a wall perhaps.</summary>
     public void Behold(Vector3 at)
     {
         var eyes = GlobalPosition + Vector3.Up * 0.1f;
-        (_noticed, _noticing, _noticePitch) = (at, 0f, Mathf.RadToDeg(Mathf.Atan2(at.Y - eyes.Y, Level(at - eyes).Length())));
+        (_noticed, _noticing, _glance, _noticePitch) = (at, 0f, false, Mathf.RadToDeg(Mathf.Atan2(at.Y - eyes.Y, Level(at - eyes).Length())));
     }
 
     /// <summary>After the head has been told where to look: a passage takes its eye. Shows the player where a cat fits in.</summary>
@@ -140,36 +146,44 @@ public partial class CatController
         _noticing += dt;
         if (Drawn(dt)) return;
         var eyes = GlobalPosition + Vector3.Up * 0.1f;
-        if (_noticed is { } last && (eyes.DistanceTo(last) > NoticeFrom + 0.5f || (still && _noticing > NoticeAgain))) _noticed = null;
+        if (_noticed is { } last && ((_glance && _noticing > SmallFor) || eyes.DistanceTo(last) > NoticeFrom + 0.5f || (still && _noticing > NoticeAgain))) _noticed = null;
         if (_noticed is null)
         {
+            foreach (var crawlway in Crawlways)
+                foreach (var (mouth, inside) in new[] { (crawlway.From, crawlway.To), (crawlway.To, crawlway.From) })
+                    See(mouth + Vector3.Up * 0.07f, inside - mouth, NoticeFrom);
             foreach (var thing in Pushables)
                 foreach (float side in new[] { -1f, 1f })
                     if (thing.WayFor(thing.Line * side) is { } push)
-                        See(thing.FaceFor(push) - push * 0.03f + Vector3.Up * 0.12f, push);
-            foreach (var plant in Plants)
-                if (plant.Stands && Level(plant.GlobalPosition - GlobalPosition) is var toPlant)
-                    See(plant.GlobalPosition + Vector3.Up * 0.08f - toPlant.Normalized() * (Plant.Radius + 0.02f), toPlant);
+                        See(thing.FaceFor(push) - push * 0.03f + Vector3.Up * 0.12f, push, LoadFrom, thing);
+            // Food and rest only when it needs them.
             foreach (var bowl in Bowls)
-                if (bowl.Milk > 0f) See(bowl.GlobalPosition + Vector3.Up * 0.045f, Level(bowl.GlobalPosition - GlobalPosition));
+                if (bowl.Milk > 0f && Life.Food < 0.8f * Life.Most) See(bowl.GlobalPosition + Vector3.Up * 0.045f, Level(bowl.GlobalPosition - GlobalPosition), SmallFrom, bowl);
             if (Life.Health < 0.8f * Life.Most)
-                foreach (var cushion in Cushions) See(cushion + Vector3.Up * 0.02f, Level(cushion - GlobalPosition));
-            foreach (var crawlway in Crawlways)
-                foreach (var (mouth, inside) in new[] { (crawlway.From, crawlway.To), (crawlway.To, crawlway.From) })
-                    See(mouth + Vector3.Up * 0.07f, inside - mouth);
+                foreach (var cushion in Cushions) See(cushion + Vector3.Up * 0.02f, Level(cushion - GlobalPosition), SmallFrom, cushion);
+            // Plants, only for play: near enough to bat at, and not as it runs by.
+            if (Cat.Speed < 0.5f)
+                foreach (var plant in Plants)
+                    if (plant.Stands && Level(plant.GlobalPosition - GlobalPosition) is var toPlant)
+                        See(plant.GlobalPosition + Vector3.Up * 0.08f - toPlant.Normalized() * (Plant.Radius + 0.02f), toPlant, PlantFrom, plant);
         }
 
         // From in front of it only, not from right by it, nor with its back to it, nor through things.
-        void See(Vector3 at, Vector3 onward)
+        void See(Vector3 at, Vector3 onward, float within, object? once = null)
         {
             var to = Level(at - eyes);
-            if (_noticed is not null || to.Length() is > NoticeFrom or < 0.35f || to.Dot(Level(onward)) < 0f || Mathf.Abs(at.Y - eyes.Y) > 0.4f) return;
-            if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z))) > 1.7f || Ray(eyes, at).Count > 0) return;
-            (_noticed, _noticing, _noticePitch) = (at, 0f, -8f);
+            if (_noticed is not null || to.Length() > within || to.Length() < (once is Plant ? 0.15f : 0.35f) || to.Dot(Level(onward)) < 0f || Mathf.Abs(at.Y - eyes.Y) > 0.4f) return;
+            if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z))) > (once is null ? 1.7f : 0.8f) || Ray(eyes, at).Count > 0) return;
+            if (once is not null)
+            {
+                if (_seenLast.TryGetValue(once, out float then) && _time - then < NoticeRest) return;
+                _seenLast[once] = _time;
+            }
+            (_noticed, _noticing, _glance, _noticePitch) = (at, 0f, once is not null, -8f);
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTICE {_time:0.00}s {at} from {GlobalPosition}");
         }
 
-        bool now = _noticed is not null && _noticing < NoticeFor;
+        bool now = _noticed is not null && _noticing < (_glance ? SmallFor : NoticeFor);
         Cat.Alert = now;
         if (!now) return;
         var way = Level(_noticed!.Value - eyes);
