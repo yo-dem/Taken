@@ -262,13 +262,17 @@ public partial class CatController : CharacterBody3D
         // How far ahead the edge is, if near: it runs on until it must slow to stop at it, as at a wall.
         float? edgeAt = IsOnFloor() ? EdgeAhead(EdgeStop + Stopping(0.9f) + 0.12f) : null;
         bool edge = edgeAt is not null;
+        // Space toward a top across that is out of its reach, over a drop that would hurt: it stays up there, as long as that way is held.
+        var onWay = still ? facing : wanted.Normalized();
+        if (leap && edge && OutOfReach(onWay, edgeAt!.Value)) (_stays, leap) = (onWay, false);
+        else if (_stays is { } off0 && (still || !edge || onWay.Dot(off0) < 0.7f)) _stays = null;
         // Space going at an edge, even slowing for it already: on, and down in its stride, never stopping.
         // A low step down (a terrace) needs no Space: down it goes, as it comes to it.
         // (Low, it goes down off nothing.)
         bool lowDown = edge && !_low && Drop(edgeAt!.Value + 0.03f) is { } fall0 && fall0 >= -LowStep;
         if (edge && toward && (leap || lowDown) && Cat.Speed > 0.05f) _runOff = true;
-        if (!toward || still || !edge) _runOff = false; // (an edge only glimpsed past a corner: else Space would do nothing from then on)
-        if (_runOff || (edge && toward && wanted.Normalized().Dot(facing) > 0.85f && rung != 2 && !_low && !reversing && !_pushing && CanDown(facing, Mathf.Max(0f, edgeAt!.Value - 0.19f))))
+        if (!toward || still || !edge || _stays is not null) _runOff = false; // (an edge only glimpsed past a corner: else Space would do nothing from then on)
+        if (_runOff || (edge && toward && wanted.Normalized().Dot(facing) > 0.85f && rung != 2 && !_low && !reversing && !_pushing && _stays is null && CanDown(facing, Mathf.Max(0f, edgeAt!.Value - 0.19f))))
         {
             if (IsOnFloor() && Drop(0.25f) is not null)
             {

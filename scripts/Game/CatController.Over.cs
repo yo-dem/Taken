@@ -93,6 +93,39 @@ public partial class CatController
         return true;
     }
 
+    private Vector3? _stays; // the way it was sent over to something out of its reach: it does not go down there
+
+    private const float Hurts = 0.6f; // metres: a drop deeper than this does it harm (Life.Fell)
+
+    /// <summary>
+    /// Whether that way, past an edge, there is a top one would want to be on, but that it cannot jump over to
+    /// (too far, too high, no room), and going down instead would hurt.
+    /// </summary>
+    private bool OutOfReach(Vector3 way, float edge)
+    {
+        if (Drop(edge + 0.3f) is not { } down || down > -Hurts) return false;
+        for (int k = -2; k <= 2; k++)
+        {
+            var to = way.Rotated(Vector3.Up, 0.2f * k);
+            bool gone = false;
+            for (float d = 0f; d < edge + 1.2f; d += 0.03f)
+            {
+                var at = GlobalPosition + to * d;
+                var hit = Ray(at + Vector3.Up * 0.7f, at + Vector3.Down * 0.5f, solid: true);
+                if (hit.Count == 0) { gone = true; continue; }
+                if (!gone) continue;
+                // (Begun inside it: a wall. Nor onto what is not to be climbed.)
+                if (((Vector3)hit["normal"]).Y > 0.95f && !((Node)hit["collider"]).HasMeta(NoClimb))
+                {
+                    if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"STAYS {_time:0.00}s at={GlobalPosition} other={(Vector3)hit["position"]}");
+                    return true;
+                }
+                break;
+            }
+        }
+        return false;
+    }
+
     private const float RunUp = 0.36f; // how far before the edge it starts its run from, if there is room
 
     /// <summary>Steered away from it, or too long about it, it lets it be; else that way is where it is going.</summary>
