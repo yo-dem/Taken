@@ -32,7 +32,7 @@ public partial class Alley
         _propped = new Propped { Name = "Propped", Of = Drawing.Leaving, Wide = Drawing.Size.X * Scale, High = Drawing.Size.Y * Scale, Position = new Vector3(HoleX, 0f, RoomBack + 0.006f) };
         room.AddChild(_propped);
         var drawing = Picture(_propped.Board, Vector3.Zero, Drawing.Leaving);
-        (drawing.Stand, drawing.Aside) = (_propped, _propped.Wide / 2f + 0.3f);
+        drawing.Aside = _propped.Wide / 2f + 0.3f;
         drawing.Transform = Transform3D.Identity.ScaledLocal(new Vector3(Scale, Scale, 0.6f));
         // Fallen plaster by it, and a cold light round its edges.
         var random = new RandomNumberGenerator { Seed = 5 };
@@ -270,7 +270,7 @@ public partial class Alley
     }
 
     /// <summary>
-    /// drive=hollow: takes the drawing of the ship (aside= off= facing=<degrees> from there; in=<s> runs in under it then), which falls, then in, through, to the
+    /// drive=hollow (with takekey= or click=): takes the drawing of the ship (aside= off= facing=<degrees> from there; in=<s> runs in under it then), which falls, then in, through, to the
     /// grating, back and out: FELL, IN, NOOK, GRATE, BACK, OUT. from=nook begins there; turn=1 turns back in the first stretch. mad=1 (seed=) any way at all from the small place, STUCK, LOST.
     /// </summary>
     private void GoIntoHollow()

@@ -15,7 +15,6 @@ public partial class CatController
     public readonly System.Collections.Generic.List<Plant> Plants = [];
     public readonly System.Collections.Generic.List<Thing> Things = [];
 
-
     /// <summary>What it can drink from.</summary>
     public readonly System.Collections.Generic.List<Bowl> Bowls = [];
 
@@ -34,9 +33,13 @@ public partial class CatController
     private int _hits;
     private float _drinkFor;
 
+    /// <summary>Before a drawing the player looks at closely: the paw key is for taking it.</summary>
+    public bool Beholding;
+
     /// <summary>The paw key pressed.</summary>
     public void Paw()
     {
+        if (Beholding) return;
         if (Cat.Jumping || _jumped || Cat.Turning || _turned || Crawling is not null || _backing || _pushing || !IsOnFloor()) return;
         if (_scuffle is not null) return;
         if (_cuddle is not null) { _cuddle.Again(); return; }

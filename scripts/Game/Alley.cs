@@ -93,7 +93,6 @@ public partial class Alley : Node3D
         _player.Plants.AddRange(_plants);
         _player.Things.AddRange(_things);
         foreach (var thing in _things) (thing.Striker, thing.Among) = (_player, _things);
-        foreach (var hung in _drawings) hung.Cat = _player;
         _propped.Cat = _player;
         _propped.Fallen = OpenHollow;
         _player.Bowls.AddRange(_bowls);
@@ -120,7 +119,7 @@ public partial class Alley : Node3D
 
         // (No words on the screen, ever: the game tells what it has to tell by its drawings.)
         AddChild(new Life { Name = "Life" });
-        AddChild(new Memory { Player = _player, View = _view, Hung = _drawings, Waits = () => _propped.Unsafe });
+        AddChild(new Memory { Player = _player, View = _view, Hung = _drawings, Busy = () => _propped.Unsafe });
 
         if (Shot.Args.ContainsKey("coplanar")) CallDeferred(MethodName.PrintCoplanar);
         // For checking: shot= saves a frame; drive=run runs up the lane to the street.
@@ -215,15 +214,10 @@ public partial class Alley : Node3D
         if (drive == "hollow") GoIntoHollow();
         if (drive == "barrels") ClimbBarrels();
         if (drive == "knock") KnockThings();
-        // drive=next (with at= by the drawings): stands, then runs across from=<s>, for go=<s>, aslant by slant=.
-        if (drive == "next")
-        {
-            float from = Shot.Number("from", 3f), stop = from + Shot.Number("go", 0.7f);
-            _player.Driver = t =>
-            {
-                return t > from && t < stop ? (new Vector2(1f, Shot.Number("slant", 0f)).Normalized(), (int)Shot.Number("gait", 3f), false) : (Vector2.Zero, 0, false);
-            };
-        }
+        // drive=leave (with at= before a drawing): looks at it 2 s, then walks off, and comes back.
+        if (drive == "leave") _player.Driver = t => (t is < 2f or > 5.5f ? Vector2.Zero : new Vector2(0f, t < 3f ? -1f : t > 4f ? 1f : 0f), t is < 2f or > 5.5f or (> 3f and < 4f) ? 0 : 2, false);
+        // drive=next (with at= before the first drawing, takekey= or click=): takes it, then runs across: from=<s>, for go=<s>, aslant by slant=.
+        if (drive == "next") _player.Driver = t => t > Shot.Number("from", 2.2f) && t < Shot.Number("from", 2.2f) + Shot.Number("go", 0.7f) ? (new Vector2(1f, Shot.Number("slant", 0f)).Normalized(), (int)Shot.Number("gait", 3f), false) : (Vector2.Zero, 0, false);
         if (drive == "pair") PairOfCartons();
         if (Shot.Args.ContainsKey("bodylog")) AddChild(new BodyLog(_player, _view));
         if (drive == "roll") RollCart();

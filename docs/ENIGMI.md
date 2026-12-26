@@ -72,8 +72,7 @@ Il gatto può salire dappertutto: sul banco dalla sedia, sulla sella dalla pedan
 ## Dietro il quadro della nave
 
 Il quadro del padrone che parte è più grande dell'altro e sta per terra, appoggiato al muro di fondo del garage: attorno
-filtra una luce fredda e c'è qualche briciola di intonaco. Quando il gattino ci arriva davanti il disegno
-va da solo nella memoria; il quadro comincia a dondolare, il gattino si spaventa e scappa indietro, e solo quando è fuori
+filtra una luce fredda e c'è qualche briciola di intonaco. Preso il disegno (E o click), il quadro comincia a dondolare, il gattino si spaventa e scappa indietro, e solo quando è fuori
 portata il quadro cade in avanti, con un tonfo e la polvere. Non gli può cadere addosso. Dietro c'è una porticina a misura di gatto, con una zampa dipinta: la fece il padrone.
 
 La porticina dà nell'intercapedine della casa: un cunicolo che fa una curva, uno slargo dove il gatto può alzarsi, con il
@@ -83,9 +82,10 @@ ci si ferma lì, e si torna indietro. La porta col lucchetto resta una falsa pis
 ## I disegni
 
 Raccontano la storia. Per ora sono tre: nel garage il padrone col gatto, e il padrone che sale su
-una nave mentre il gatto resta sul molo; dietro quest'ultimo, nell'intercapedine, la strada per il porto. Si prendono da soli, senza tasti: quando il gattino
-ci passa davanti (a meno di un metro) una copia si stacca, resta grande in mezzo allo schermo un paio di secondi e vola nella memoria, che si
-apre con TAB o I. I posti sono dodici: quelli vuoti, tratteggiati, fanno capire quanti disegni mancano. Quelli della storia stanno sempre dove si passa per forza. Finché un disegno non è preso, un angolo del foglio è staccato e ogni tanto si muove, e il gattino lì vicino volta la testa verso di lui più e più volte. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.
+una nave mentre il gatto resta sul molo; dietro quest'ultimo, nell'intercapedine, la strada per il porto. Appena il gattino si avvicina, la visuale va
+sul quadro e attorno si fa buio e sfocato: con E, o con un click in qualsiasi punto, una copia vola nella memoria. Se ce n'è più
+d'uno vicino si passa subito al successivo, nell'ordine della storia; allontanandosi si lascia perdere. La memoria si
+apre con TAB o I. I posti sono dodici: quelli vuoti, tratteggiati, fanno capire quanti disegni mancano. Quelli della storia stanno sempre dove si passa per forza. Finché un disegno non è preso, il gattino lì vicino volta la testa verso di lui più e più volte. Sul muro resta appeso. Finché non ci sono i salvataggi, la memoria si svuota chiudendo il gioco.
 
 ## Salute e fame
 

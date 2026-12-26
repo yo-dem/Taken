@@ -196,6 +196,13 @@ public partial class CatController
     private readonly System.Collections.Generic.Dictionary<object, float> _seenLast = [];
     private bool _glance; // only a glance at it, then on
 
+    /// <summary>It looks at something there a moment, up on a wall perhaps.</summary>
+    public void Behold(Vector3 at)
+    {
+        var eyes = GlobalPosition + Vector3.Up * 0.1f;
+        (_noticed, _noticing, _glance, _noticePitch) = (at, 0f, false, Mathf.RadToDeg(Mathf.Atan2(at.Y - eyes.Y, Level(at - eyes).Length())));
+    }
+
     /// <summary>After the head has been told where to look: a passage takes its eye. Shows the player where a cat fits in.</summary>
     private void Notice(float dt, bool still)
     {
@@ -273,14 +280,14 @@ public partial class CatController
             float best = float.MaxValue;
             foreach (var (at, front) in Drawings?.Invoke() ?? [])
             {
-                float far = Level(at - GlobalPosition).Length() + (at == _drawnTo ? 10f : 0f);
+                float far = Level(at - GlobalPosition).Length() + (at == _drawnTo && !Beholding ? 10f : 0f);
                 if (far >= best || (GlobalPosition - at).Dot(front) < 0.05f || !Sees(at)) continue;
                 (best, next) = (far, at);
             }
             if (next is not null && Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"DRAWN {_time:0.00}s to {next:0.00} from {GlobalPosition:0.00}");
             (_drawnTo, _drawn) = (next, 0f);
         }
-        bool now = _drawnTo is not null && _drawn < DrawnFor;
+        bool now = _drawnTo is not null && (_drawn < DrawnFor || Beholding);
         Cat.LooksSitting = now;
         if (!now) return false;
         var to = _drawnTo!.Value - GlobalPosition - Vector3.Up * 0.12f;
