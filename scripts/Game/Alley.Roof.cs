@@ -202,42 +202,6 @@ public partial class Alley
         Steam(_first.ToGlobal(new Vector3(X + 0.18f, RoofHigh + High + 0.2f, Z + 0.17f)), 0.05f, 0.3f);
     }
 
-    /// <summary>What one sees over the parapet: the roofs next door, lower; windows in the houses along the lane; the city, far off.</summary>
-    private void Around()
-    {
-        var roofs = Night.Rough(new Color(0.24f, 0.2f, 0.23f), 0.12f, 0.2f, 2.5f, 0.3f, 0.002f);
-        var walls = Night.Rough(new Color(0.3f, 0.28f, 0.33f), 0.12f, 0.2f, 2.5f, 0.3f, 0.002f);
-        void Next(float x, float z, float wide, float deep, float high)
-        {
-            Box(new Vector3(x, 0f, z), new Vector3(wide, high, deep), walls, false);
-            Box(new Vector3(x - 0.08f, high, z - 0.08f), new Vector3(wide + 0.16f, 0.12f, deep + 0.16f), roofs, false);
-        }
-        Next(-6.5f, -7.5f, 5.2f, 6.8f, 1.9f);
-        Next(4.3f, -5.2f, 4.5f, 4.6f, 2.1f);
-        Next(4.6f, -11f, 5f, 5.2f, 1.2f);
-        Next(-3.5f, -13f, 7f, 5.2f, 0.9f);
-        Box(new Vector3(-4.6f, 1.9f, -4.4f), new Vector3(0.5f, 1.1f, 0.5f), walls, false);
-        Box(new Vector3(6.2f, 2.1f, -3.4f), new Vector3(0.45f, 0.9f, 0.6f), walls, false);
-        // The flanks of the two houses by the lane look this way.
-        foreach (var (x, y, lit) in new[] { (-1.9f, 3.9f, true), (-3.6f, 3.9f, false), (-1.9f, 6.2f, false), (4.4f, 3.7f, false), (6f, 3.7f, true) })
-        {
-            Pane(-2, new Vector3(x, y, EndWall - 0.012f), new Vector2(0.7f, 1f), lit ? 1 : 2, Warm, lit ? 0.6f : 0f, new Vector2(2f, 2f));
-            Box(new Vector3(x - 0.4f, y - 0.55f, EndWall - 0.07f), new Vector3(0.8f, 0.05f, 0.07f), Plain(new Color(0.45f, 0.44f, 0.43f)), false);
-        }
-        var random = new RandomNumberGenerator { Seed = 77 };
-        const int Blocks = 90;
-        var city = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh(), InstanceCount = Blocks };
-        for (int i = 0; i < Blocks; i++)
-        {
-            // All round but toward the lane; lower near, towers here and there far off.
-            float turn = Mathf.Lerp(-1.75f, 1.75f, (i + random.Randf()) / Blocks), far = random.RandfRange(19f, 46f);
-            float high = random.RandfRange(2.5f, 5f) + (far - 19f) * 0.12f + (random.Randf() < 0.18f ? random.RandfRange(3f, 8f) : 0f);
-            var size = new Vector3(random.RandfRange(2.5f, 6f), high + 6f, random.RandfRange(2.5f, 6f));
-            city.SetInstanceTransform(i, new Transform3D(Basis.FromScale(size), new Vector3(1.5f + Mathf.Sin(turn) * far, high - size.Y / 2f, -4f - Mathf.Cos(turn) * far)));
-        }
-        _roof.AddChild(new MultiMeshInstance3D { Name = "City", Multimesh = city, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/skyline.gdshader") }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-    }
-
     // ---- For checking ----
 
     /// <summary>

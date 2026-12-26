@@ -67,6 +67,7 @@ public partial class Alley
         var at = _player.GlobalPosition;
         _cellar.Visible = at.X > FirstLong - 8f;
         _roof.Visible = at.Z < 2f;
+        if (_roof.Visible) RunTrain();
         _embers.LightEnergy = 1.1f + 0.16f * Mathf.Sin(Time.GetTicksMsec() * 0.0031f) + 0.1f * Mathf.Sin(Time.GetTicksMsec() * 0.0073f);
     }
 

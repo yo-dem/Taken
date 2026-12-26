@@ -3,7 +3,7 @@
 ## La strettoia (dopo la prima svolta)
 
 Il livello comincia sul tetto della casa di chi faceva il vino: un pergolato con la vite e le lampadine, una sedia, un
-cuscino, i vasetti lungo il parapetto, la città lontana. Dal vano con la ringhiera una scala a lastroni scende lungo tre pareti
+cuscino, i vasetti lungo il parapetto, la luna e un monte innevato su una cittadina di case basse, dove ogni tanto passa un treno; guardando giù, le terrazze accese dei vicini. Dal vano con la ringhiera una scala a lastroni scende lungo tre pareti
 fino alla cantina (il tino, il torchio, l'alambicco di rame sulle braci, le botti, le damigiane), e si esce sotto la
 saracinesca rimasta a mezz'aria. Si può sempre tornare su.
 

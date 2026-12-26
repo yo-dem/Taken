@@ -1,36 +1,62 @@
-// The city far off, seen from the roof: dark blocks against the glow, a window lit here and there. No light
-// and no fog falls on it: the haze is in its colours, paler lower down and further away.
+// The little town seen from the roof (Alley.Town.cs): low houses under tiled roofs, blocks of flats, the ground between them.
+// No light and no fog falls on it: the haze is in its colours, paler further away. Vertex colour: red for a roof,
+// green for the ground; the houses are one mesh, a metre each way, set out at their own sizes.
 shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled;
 
-uniform vec3 near_colour : source_color = vec3(0.1, 0.09, 0.19);
-uniform vec3 far_colour : source_color = vec3(0.27, 0.17, 0.35);
+uniform vec3 wall : source_color = vec3(0.2, 0.17, 0.27);
+uniform vec3 tiles : source_color = vec3(0.085, 0.085, 0.17);
+uniform vec3 far_colour : source_color = vec3(0.3, 0.2, 0.34);
+uniform float flats = 0.0; // 1: a block of flats, a lit gallery on each floor
 
-varying vec3 world;
+varying vec3 at;   // on the thing itself, in metres
+varying vec3 whole; // its size
 varying flat vec3 facing;
 varying flat float own;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	facing = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	own = fract(float(INSTANCE_ID) * 0.6180339);
+	whole = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	at = VERTEX * whole;
+	facing = NORMAL;
+	own = fract(float(INSTANCE_ID) * 0.6180339 + flats * 0.37);
 }
 
 void fragment() {
-	float away = smoothstep(14.0, 45.0, length(VERTEX));
-	vec3 c = mix(near_colour, far_colour, clamp(away + 0.25 * smoothstep(8.0, 0.0, world.y), 0.0, 1.0));
-	if (abs(facing.y) < 0.5) {
-		c *= abs(facing.x) > 0.5 ? 1.0 : 0.82;
-		vec2 p = vec2(abs(facing.x) > 0.5 ? world.z : world.x, world.y) / vec2(0.6, 0.95);
+	float away = smoothstep(9.0, 68.0, length(VERTEX));
+	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 c = wall * (0.65 + 0.75 * own) * (fract(own * 7.0) < 0.4 ? vec3(1.12, 0.95, 0.85) : vec3(0.92, 1.0, 1.08));
+	vec3 glow = vec3(0.0);
+	float px = max(length(fwidth(at)), 1e-4);
+	if (COLOR.g > 0.5) c = vec3(0.13, 0.075, 0.1);
+	else if (COLOR.r > 0.5 || abs(facing.y) > 0.9) {
+		// Tiles: courses down the slope, the side toward the moon paler.
+		vec3 hue = own < 0.3 ? vec3(1.0, 0.95, 1.1) : own < 0.6 ? vec3(1.25, 0.85, 0.85) : vec3(0.85, 1.05, 1.15);
+		c = tiles * hue * (0.9 + 0.9 * max(dot(world_normal, normalize(vec3(0.6, 0.55, -0.4))), 0.0));
+		float course = abs(fract(at.x / 0.24) - 0.5) * 2.0;
+		c *= 1.0 - 0.28 * smoothstep(0.55, 0.9, course) * smoothstep(0.12, 0.03, px);
+	} else {
+		c *= abs(facing.x) > 0.5 ? 1.0 : 0.8;
+		float along = abs(facing.x) > 0.5 ? at.z : at.x, side = facing.x + facing.z * 2.0;
+		vec2 size = mix(vec2(1.5, 1.45), vec2(1.15, 1.15), flats);
+		vec2 p = vec2(along / size.x, at.y / size.y);
 		vec2 cell = floor(p), f = fract(p);
-		float lit = step(0.92, hash(cell + own * 91.0));
-		vec2 soft = fwidth(p) + 0.02;
-		vec2 in_ = smoothstep(vec2(0.28), vec2(0.28) + soft, f) * (1.0 - smoothstep(vec2(0.68), vec2(0.68) + soft, f));
+		float odd = hash(cell + own * 91.0 + side * 7.0);
+		vec2 lo = mix(vec2(0.24 + 0.1 * odd, 0.36), vec2(0.2, 0.3), flats), hi = mix(vec2(0.76, 0.72), vec2(0.8, 0.78), flats);
+		vec2 soft = fwidth(p) + 0.01;
+		vec2 in_ = smoothstep(lo - soft, lo + soft, f) * (1.0 - smoothstep(hi - soft, hi + soft, f));
+		float pane = in_.x * in_.y;
+		// Paper screens and curtains: mostly warm, some green-white from a kitchen's tube, a bluish one with the television on.
 		float tone = hash(cell + 7.7 + own * 13.0);
-		vec3 warm = tone > 0.8 ? vec3(0.5, 0.65, 0.85) : vec3(1.0, 0.62, 0.3);
-		c += warm * lit * in_.x * in_.y * mix(0.75, 0.35, away) * (0.4 + 0.6 * hash(cell + 3.1));
+		vec3 lamp = tone > 0.93 ? vec3(0.35, 0.5, 0.95) * (0.75 + 0.25 * sin(TIME * 5.0 + own * 40.0) * sin(TIME * 2.3)) : tone > 0.72 ? vec3(0.72, 0.9, 0.74) : vec3(1.0, 0.6, 0.28);
+		float lit = step(mix(0.62, 0.66, flats), hash(cell * 1.7 + 3.1 + own * 57.0 + side));
+		float bars = 1.0 - 0.45 * smoothstep(0.42, 0.5, abs(fract((f.x - lo.x) / (hi.x - lo.x) * 2.0) - 0.5)) * smoothstep(0.08, 0.02, px);
+		c = mix(c, vec3(0.04, 0.045, 0.1), pane * 0.8);
+		glow += lamp * lit * pane * bars * mix(0.9, 0.6, away) * (0.5 + 0.5 * tone);
+		// The gallery along a block of flats: a rail, and a tube over every other door.
+		if (flats > 0.5 && abs(facing.z) > 0.5) c = mix(c, c * 1.5, step(f.y, 0.2));
 	}
-	ALBEDO = c;
+	c = mix(c, far_colour, away * 0.62);
+	ALBEDO = c + glow;
 }
