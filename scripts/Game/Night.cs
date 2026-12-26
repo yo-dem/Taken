@@ -116,7 +116,7 @@ public static class Night
         return material;
     }
 
-    /// <summary>The sky over the lane (scenes/alley/night_sky.gdshader): a large moon, tall clouds, a lone mountain, stars, a plane, falling stars.</summary>
+    /// <summary>The sky over the lane (scenes/alley/night_sky.gdshader): a large moon, tall clouds, a lone mountain, stars, falling stars.</summary>
     public static Sky Sky()
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/alley/night_sky.gdshader") };

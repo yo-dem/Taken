@@ -6,11 +6,12 @@ render_mode unshaded, fog_disabled, shadows_disabled;
 
 uniform vec3 wall : source_color = vec3(0.2, 0.17, 0.27);
 uniform vec3 tiles : source_color = vec3(0.085, 0.085, 0.17);
-uniform vec3 far_colour : source_color = vec3(0.3, 0.2, 0.34);
+uniform vec3 haze : source_color = vec3(0.4, 0.32, 0.5); // the air in between, the same in the sky, the town, the mist
 uniform float flats = 0.0; // 1: a block of flats, a lit gallery on each floor
 
 varying vec3 at;   // on the thing itself, in metres
 varying vec3 whole; // its size
+varying vec3 world;
 varying flat vec3 facing;
 varying flat float own;
 
@@ -19,12 +20,15 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 void vertex() {
 	whole = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	at = VERTEX * whole;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = NORMAL;
 	own = fract(float(INSTANCE_ID) * 0.6180339 + flats * 0.37);
 }
 
 void fragment() {
-	float away = smoothstep(9.0, 68.0, length(VERTEX));
+	// The air between: more of it the further, and more low down in the valley, where it lies.
+	float far = max(length(VERTEX) - 11.0, 0.0);
+	float away = 1.0 - exp(-far * (0.017 + 0.03 * exp(-max(world.y + 2.6, 0.0) * 0.55)));
 	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 c = wall * (0.65 + 0.75 * own) * (fract(own * 7.0) < 0.4 ? vec3(1.12, 0.95, 0.85) : vec3(0.92, 1.0, 1.08));
 	vec3 glow = vec3(0.0);
@@ -57,6 +61,5 @@ void fragment() {
 		// The gallery along a block of flats: a rail, and a tube over every other door.
 		if (flats > 0.5 && abs(facing.z) > 0.5) c = mix(c, c * 1.5, step(f.y, 0.2));
 	}
-	c = mix(c, far_colour, away * 0.62);
-	ALBEDO = c + glow;
+	ALBEDO = mix(c, haze, away * 0.95) + glow * (1.0 - 0.55 * away);
 }
