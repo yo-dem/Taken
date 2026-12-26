@@ -11,10 +11,13 @@ public partial class Alley
     private ShaderMaterial _slabs = null!, _stone = null!;
     private Image? _noiseImage, _grainImage;
 
+    // How near a paw must be to the ground itself: what lies on it (the room's boards, a box, a suitcase) is dry.
+    private const float Skin = 0.005f; // metres
+
     /// <summary>How wet the ground is at a point on it: 0 dry, 1 in a puddle.</summary>
     private float Wetness(Vector3 at)
     {
-        ShaderMaterial? ground = at.Y < 0.03f ? _road : at.Y < Pavement + 0.01f && Mathf.Min(at.X, at.Z - Corner) is var into && into < 0.8f ? into < 0.68f ? _slabs : _stone : null;
+        ShaderMaterial? ground = Mathf.Abs(at.Y) < Skin ? _road : Mathf.Abs(at.Y - Pavement) < Skin && Mathf.Min(at.X, at.Z - Corner) is var into && into < 0.8f ? into < 0.68f ? _slabs : _stone : null;
         if (ground is null) return 0f;
         _noiseImage ??= Night.Noise.GetImage(); // (made in the background: not there at first)
         _grainImage ??= Night.GrainNoise.GetImage();
