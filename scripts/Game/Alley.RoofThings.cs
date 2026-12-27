@@ -215,11 +215,6 @@ public partial class Alley
             var up = at + new Vector3(0f, 0f, Rim).Rotated(Vector3.Up, Mathf.DegToRad(Mathf.Lerp(From, To, i / 12f)));
             p.Rod(up, up + Vector3.Up * High, 0.011f, Wicker * 0.7f, 5);
         }
-        // A ball of wool against it.
-        var wool = at + new Vector3(0.27f, 0.035f, -0.28f);
-        Ball(p, wool, 0.034f, Red_);
-        foreach (var axis in new Vector3[] { new(1f, 0.4f, 0f), new(0f, 0.5f, 1f), new(-0.7f, 1f, 0.4f), new(0.5f, 1f, 0.7f) }) p.Ring(new Transform3D(Pieces.Upright(axis), wool), 0.033f, 0.003f, 0.003f, 12, Red_ * 1.2f, 4);
-        p.Bent(0.002f, Red_, wool + new Vector3(-0.01f, -0.032f, 0.02f), wool + new Vector3(-0.09f, -0.033f, -0.03f), wool + new Vector3(-0.14f, -0.033f, 0.02f), wool + new Vector3(-0.2f, -0.033f, -0.02f));
         p.Into(into, Plain);
 
         void Low(Vector3 middle, Vector3 size, float yaw)
@@ -235,7 +230,6 @@ public partial class Alley
             float yaw = Mathf.Lerp(From, To, (i + 0.5f) / 6f);
             Low(at + new Vector3(0f, 0f, Rim).Rotated(Vector3.Up, Mathf.DegToRad(yaw)), new Vector3(0.15f, 0.14f, 0.03f), yaw);
         }
-        Low(wool with { Y = 0f }, new Vector3(0.07f, 0.12f, 0.07f), 0f);
     }
 
     // ---- What roof and cellar are dressed with ----

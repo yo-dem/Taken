@@ -15,6 +15,9 @@ public partial class CatController
     public readonly System.Collections.Generic.List<Plant> Plants = [];
     public readonly System.Collections.Generic.List<Thing> Things = [];
 
+    /// <summary>Balls of wool, to bat along and run after.</summary>
+    public readonly System.Collections.Generic.List<Wool> Wools = [];
+
     /// <summary>What it can drink from.</summary>
     public readonly System.Collections.Generic.List<Bowl> Bowls = [];
 
@@ -49,7 +52,7 @@ public partial class CatController
         if (_bed is not null || Idle.Asleep && CushionNear(0.13f) is not null) return;
         (_plant, _bowl) = (null, null);
         float best = float.MaxValue;
-        foreach (var plant in System.Linq.Enumerable.Concat<IBatted>(Plants, Things))
+        foreach (var plant in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat<IBatted>(Plants, Things), Wools))
         {
             var to = Level(plant.Place - GlobalPosition);
             float far = to.Length(), turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z)));
@@ -102,7 +105,8 @@ public partial class CatController
         Vector3? goal = _bowl?.GlobalPosition ?? _plant?.Place;
         var to = goal is { } there ? Level(there - GlobalPosition) : Flat(GlobalBasis.Z);
         bool away = wanted.LengthSquared() > 0.01f && (goal is null || wanted.Normalized().Dot(to.Normalized()) < 0.5f);
-        _batFor += dt;
+        if (_plant is not Wool { Rests: false }) _batFor += dt; // (a ball still rolling: after it for as long as it goes)
+        if (_plant is Wool gone && Mathf.Abs(gone.Place.Y - GlobalPosition.Y) > 2f * SmallStep) (_batFor, _noticed, _noticing, _noticePitch) = (9f, gone.Place, 0f, -25f); // rolled down somewhere: it looks after it
         if (leap || away || !IsOnFloor() || _batFor > 4f) {
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog") && _batFor > 4f) GD.Print($"GAVEUP {_time:0.00}s cat={GlobalPosition:0.000} yaw={Rotation.Y:0.00} plant={_plant?.Place:0.000}");
             return LetBe();
@@ -144,9 +148,9 @@ public partial class CatController
             var now = new Vector4(GlobalPosition.X, GlobalPosition.Y, GlobalPosition.Z, Rotation.Y * 0.1f);
             _batHeld = now.DistanceTo(_batWas) < 0.02f * dt ? _batHeld + dt : 0f;
             _batWas = now;
-            bool held = _bowl is null && face < BatHeldFar && (_batHeld > 0.35f && Mathf.Abs(turn) < 0.7f || _batFor > 1.3f && Mathf.Abs(turn) < 1f);
+            bool held = _bowl is null && face < BatHeldFar && (_batHeld > 0.35f && Mathf.Abs(turn) < 0.7f || _batFor > 1.3f && _plant is not Wool && Mathf.Abs(turn) < 1f);
             int rung = held ? 0 : Mathf.Abs(turn) > 0.12f || face > (_rung == 1 ? near + speed * 0.06f : most) ? 1 : 0;
-            if (rung == 1 && face > (_rung == 2 ? 0.2f : 0.25f) && Mathf.Abs(turn) < 0.5f) rung = 2; // a walk is very slow
+            if (rung == 1 && face > (_rung == 2 ? 0.2f : 0.25f) && Mathf.Abs(turn) < 0.5f) rung = _plant is Wool && face > (_rung == 3 ? 0.35f : 0.55f) ? 3 : 2; // a walk is very slow; after a ball it runs
             if (rung != _rung)
             {
                 if (rung > 0 || Cat.CurrentPose != CatPose.Standing || _rung < 0) Cat.Transition(CatPose.Standing, Asked(rung), 0.3f);

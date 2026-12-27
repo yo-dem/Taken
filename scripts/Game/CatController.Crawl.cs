@@ -230,6 +230,8 @@ public partial class CatController
                 foreach (var plant in Plants)
                     if (plant.Stands && Level(plant.GlobalPosition - GlobalPosition) is var toPlant)
                         See(plant.GlobalPosition + Vector3.Up * 0.08f - toPlant.Normalized() * (Plant.Radius + 0.02f), toPlant, PlantFrom, plant);
+            if (Cat.Speed < 0.5f)
+                foreach (var wool in Wools) See(wool.GlobalPosition, Level(wool.GlobalPosition - GlobalPosition), SmallFrom, wool);
         }
 
         // From in front of it only, not from right by it, nor with its back to it, nor through things.

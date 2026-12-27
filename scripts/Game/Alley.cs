@@ -94,6 +94,7 @@ public partial class Alley : Node3D
         _player.Pushables.Add(_cart);
         _player.Plants.AddRange(_plants);
         _player.Things.AddRange(_things);
+        Wools();
         foreach (var thing in _things) (thing.Striker, thing.Among) = (_player, _things);
         _propped.Cat = _player;
         _propped.Fallen = OpenHollow;
@@ -134,6 +135,7 @@ public partial class Alley : Node3D
         if (drive == "first") WalkFirst();
         if (drive == "roof") WalkRoof();
         if (drive == "wake") WakeUp();
+        if (drive == "wool") PlayWool();
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();
         if (drive == "chair") AboutChair();
