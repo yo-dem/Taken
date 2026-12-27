@@ -23,7 +23,7 @@ public partial class Memory : CanvasLayer
     private static Drawing? _last;
 
     // How near the cat must come to the wall it hangs on (metres), and for how long it must be there.
-    private const float SeenFrom = 1.2f, Looking = 0.05f;
+    public const float SeenFrom = 1.2f, Looking = 0.05f;
     private const float FlyFor = 1.6f;
 
     /// <summary>One just taken is out of the way so long after, and the view back behind the cat (seconds).</summary>
@@ -166,9 +166,9 @@ public partial class Memory : CanvasLayer
             Vector3 at = it.GlobalPosition, front = it.GlobalBasis.Z.Normalized(), to = Player.GlobalPosition - at;
             front = (front with { Y = 0f }).Normalized();
             float aside = Mathf.Abs(to.Dot((it.GlobalBasis.X with { Y = 0f }).Normalized())) - held;
-            if (to.Dot(front) < 0.05f || to.Dot(front) > SeenFrom + held || aside > it.Aside) continue;
+            if (to.Dot(front) < 0.05f || to.Dot(front) > it.From + held || aside > it.Aside) continue;
             float cat = Player.GlobalBasis.Z.Dot(front), view = -new Vector3(Mathf.Sin(View.Yaw), 0f, Mathf.Cos(View.Yaw)).Dot(front);
-            if (cat > 0.5f || (cat > -0.5f && view > -0.5f) || !Clear(at + front * 0.06f, Player.GlobalPosition with { Y = at.Y })) continue;
+            if (cat > 0.5f || (!it.Passing && cat > -0.5f && view > -0.5f) || !Clear(at + front * 0.06f, Player.GlobalPosition with { Y = at.Y })) continue;
             int order = now ? -1 : IndexOf(it.Of);
             if (order < first) (best, first) = (it, order);
         }
