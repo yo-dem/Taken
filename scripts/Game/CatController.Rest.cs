@@ -70,6 +70,41 @@ public partial class CatController
     /// <summary>It begins asleep, curled up, until steered.</summary>
     public bool Sleeps;
 
+    private float _rousing = -1f; // since it began to wake up
+    private const float EyesOpen = 1.1f, SitUp = 1.5f, StandUp = 0.9f; // seconds: still curled up; sitting up; up on its legs
+
+    /// <summary>
+    /// Woken by the player, never all at once: its eyes open slowly, it sits up, gets on its legs, and only then goes where it is steered;
+    /// left alone meanwhile, it stretches. False when it is not waking.
+    /// </summary>
+    private bool Rousing(float dt, Vector2 way, bool leap)
+    {
+        if (_rousing < 0f)
+        {
+            if (Cat.CurrentPose != CatPose.Curled || Cat.Slumber < 0.4f || Cat.Gesturing || _startled > 0f || _boltFor > 0f) return false;
+            bool key = Driver is null && (Input.IsActionJustPressed(Controls.Low) || Input.IsActionJustPressed(Controls.Paw) && CushionNear(0.13f) is null);
+            if (way.LengthSquared() < 0.01f && !leap && !key) return false;
+            (_rousing, Cat.Rouses) = (0f, true);
+            Idle.Wake();
+            if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ROUSES {_time:0.00}s");
+        }
+        float was = _rousing;
+        _rousing += dt;
+        bool startled = _startled > 0f || _boltFor > 0f;
+        if (was < EyesOpen && _rousing >= EyesOpen) Cat.Transition(CatPose.Sitting, null, SitUp);
+        if (was < EyesOpen + SitUp && _rousing >= EyesOpen + SitUp) Cat.Transition(CatPose.Standing, null, StandUp);
+        if (_rousing >= EyesOpen + SitUp + StandUp || startled)
+        {
+            (_rousing, Cat.Rouses, _rung, _spin) = (-1f, false, -1, 0f);
+            if (!startled && way.LengthSquared() < 0.01f) Idle.Stretches();
+            if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"AWAKE {_time:0.00}s");
+            return false;
+        }
+        Velocity = new Vector3(0f, IsOnFloor() ? 0f : Velocity.Y - Gravity * dt, 0f);
+        Slide();
+        return true;
+    }
+
     /// <summary>What it can sleep on: the middle of each one's top.</summary>
     public readonly System.Collections.Generic.List<Vector3> Cushions = [];
 

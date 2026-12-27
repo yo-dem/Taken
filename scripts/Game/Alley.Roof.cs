@@ -53,7 +53,7 @@ public partial class Alley
             Box(min - over + Vector3.Up * Low, size + 2f * over + Vector3.Up * Cap, _stones[wide ? 0 : 2], false);
             Box(min + Vector3.Up * Low, size + Vector3.Up * Cap, null);
         }
-        void Keep(float x0, float x1, float z0, float z1, float low, float high)
+        StaticBody3D Keep(float x0, float x1, float z0, float z1, float low, float high)
         {
             Vector3 min = new(x0, RoofHigh + low, z0), size = new(x1 - x0, high - low, z1 - z0);
             var body = new StaticBody3D { Position = min + size / 2f };
@@ -61,6 +61,7 @@ public partial class Alley
             body.SetMeta(CatController.NoClimb, true);
             _first.AddChild(body);
             _legs.Add(body); // the camera takes no notice of it
+            return body;
         }
         Keep(Left - W - 0.2f, Right + W + 0.2f, Back - W - 0.1f, Back - W + 0.02f, 0f, 2f);
         Keep(Left - W - 0.2f, Right + W + 0.2f, Front + W - 0.02f, Front + W + 0.1f, 0f, 2f);
@@ -72,8 +73,8 @@ public partial class Alley
             Solid(new Vector3(x0, 0f, z0), new Vector3(x1 - x0, RoofHigh + ParapetHigh, z1 - z0));
 
         // The rail round the stairwell. (Along the wall's side it is the parapet: from there no jump down either.)
-        Keep(StairLeft - 0.02f, StairLeft + 0.02f, LandingFront - 0.02f, HoleFront + 0.02f, -Deck, 0.55f);
-        Keep(Left - W, StairLeft + 0.02f, LandingFront - 0.02f, LandingFront + 0.02f, -Deck, 0.9f);
+        _rails.Add(Keep(StairLeft - 0.02f, StairLeft + 0.02f, LandingFront - 0.02f, HoleFront + 0.02f, -Deck, 0.55f));
+        _rails.Add(Keep(Left - W, StairLeft + 0.02f, LandingFront - 0.02f, LandingFront + 0.02f, -Deck, 0.9f));
         Keep(Left - W, Left + 0.01f, LandingFront, HoleFront, ParapetHigh, 0.9f);
         var p = new Pieces();
         const float RailHigh = 0.44f;
@@ -81,7 +82,7 @@ public partial class Alley
         foreach (var (from, to, posts) in new[] { (a, b, 11), (b, c, 3) })
         {
             p.Rod(from + Vector3.Up * RailHigh, to + Vector3.Up * RailHigh, 0.013f, Iron * 1.2f);
-            p.Rod(from + Vector3.Up * 0.06f, to + Vector3.Up * 0.06f, 0.007f, Iron, 5);
+            p.Rod(from + Vector3.Up * 0.1f, to + Vector3.Up * 0.1f, 0.007f, Iron, 5); // (a ball of wool goes under it)
             for (int i = 0; i < posts; i++) p.Rod(from.Lerp(to, i / (float)(posts - (from == a ? 1 : 0))), from.Lerp(to, i / (float)(posts - (from == a ? 1 : 0))) + Vector3.Up * RailHigh, i % 5 == 0 ? 0.012f : 0.007f, Iron, 5);
         }
 

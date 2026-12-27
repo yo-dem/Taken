@@ -158,8 +158,8 @@ public partial class PaperCat
         for (int i = 0; i < n; i++) extra[i] = Quaternion.Identity;
         float blink = 0f;
         // Asleep once curled up: the eyes close slowly, and open again as it gets up.
-        bool curled = _pose == CatPose.Curled && _blend >= 1f;
-        _sleep = curled ? Mathf.Min(1f, _sleep + dt / 2.5f) : Mathf.Max(0f, _sleep - dt / 0.4f);
+        bool curled = _pose == CatPose.Curled && _blend >= 1f && !Rouses;
+        _sleep = curled ? Mathf.Min(1f, _sleep + dt / 2.5f) : Mathf.Max(0f, _sleep - dt / (Rouses ? 1.3f : 0.4f));
         if (Idle)
         {
             Breathe(extra);
@@ -218,6 +218,15 @@ public partial class PaperCat
     private void Add(Quaternion[] extra, string bone, Quaternion turn) => extra[B(bone)] *= turn;
 
     /// <summary>A slow breath: the chest rises and falls a little, the head with it; the legs stay put.</summary>
+    /// <summary>It is waking up: its eyes open slowly, while it still lies curled up.</summary>
+    public bool Rouses;
+
+    /// <summary>How far asleep it is (0 to 1).</summary>
+    public float Slumber => _sleep;
+
+    /// <summary>Fast asleep from the first moment.</summary>
+    public void Doze() => _sleep = 1f;
+
     private float _sleep, _sleepBreath; // how far asleep (0 to 1); the slow breath's own clock
     private float _haunch = 1f; // the rump's size, 1 but curled up
 

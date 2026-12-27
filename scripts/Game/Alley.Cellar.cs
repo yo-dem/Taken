@@ -347,6 +347,7 @@ public partial class Alley
         var rail = Prism(1u, wide - 0.02f, wide + 0.02f, new(-0.06f, -0.1f), new(-0.06f, RailHigh + 0.1f), new(end, up + RailHigh + 0.1f), new(end, built ? -0.1f : up - 0.3f), new(0.1f, -0.1f));
         rail.SetMeta(CatController.NoClimb, true);
         _legs.Add(rail);
+        _rails.Add(rail);
         var p = new Pieces();
         Vector3 On(float d, float y) => foot + along * d + Vector3.Up * (y + Rise * d / Tread + Rise / 2f) + across * (wide - 0.02f);
         p.Rod(On(0.04f, RailHigh), On(end - 0.02f, RailHigh), 0.013f, Iron * 1.2f);

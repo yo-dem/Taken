@@ -9,6 +9,9 @@ public partial class Alley
 {
     private readonly List<Wool> _wools = [];
 
+    /// <summary>Railings: see <see cref="Wool.Rails"/>.</summary>
+    private readonly List<StaticBody3D> _rails = [];
+
     /// <summary>Rugs and mats, for the wool to go over (<see cref="Wool.Mats"/>), in the world's space.</summary>
     private readonly List<(Transform3D At, Vector2 Half, float Thick)> _mats = [];
 
@@ -25,7 +28,7 @@ public partial class Alley
         var ball = new Node3D();
         var wool = new Wool
         {
-            Name = "Wool" + _wools.Count, Ball = ball, Mats = _mats, Cat = _player, Position = foot + Vector3.Up * (Wool.Radius + 0.002f),
+            Name = "Wool" + _wools.Count, Ball = ball, Mats = _mats, Rails = _rails, Cat = _player, Position = foot + Vector3.Up * (Wool.Radius + 0.002f),
             Thread = new StandardMaterial3D { AlbedoColor = colour, Roughness = 1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
         };
         wool.AddChild(ball);
@@ -49,6 +52,7 @@ public partial class Alley
     /// <summary>
     /// drive=wool: before ball n= (from=&lt;degrees&gt; round it, off=&lt;metres&gt;), the paw key held (tap=1 once): where it goes; through=1 runs into it instead.
     /// throw=1 (seed=): the balls sent off any way, again and again: STRAY (out of where one can go), LOST, NEVER (still rolling after 12 s): none.
+    /// drop=x,y,z toward=x,y,z (the roof house's own space): ball n= sent off from there at that speed, where it goes. THREAD: so many bits of the thread go through something.
     /// </summary>
     private void PlayWool()
     {
@@ -64,6 +68,7 @@ public partial class Alley
                 {
                     var wool = _wools[i];
                     var at = _first.ToLocal(wool.GlobalPosition);
+                    if (t > said && wool.Through() is > 0 and var bits) GD.Print($"THREAD {t:0.0}s {wool.Name} {bits} at={at:0.00}");
                     bool roof = i == 0, house = at.X > CellarLeft - OuterWall - 0.05f && at.X < CellarRight + OuterWall + 0.05f && at.Z > CellarBack - OuterWall - 0.05f;
                     if (roof && !house || at.Y < -0.1f) { GD.Print($"STRAY {t:0.0}s {wool.Name} at={at:0.00}"); wool.GlobalPosition = began[i].At; }
                     if (t - began[i].Since > 12f) { GD.Print($"NEVER {t:0.0}s {wool.Name} at={at:0.00}"); began[i] = (began[i].At, t); }
@@ -71,11 +76,26 @@ public partial class Alley
                     began[i] = (began[i].At, t);
                     wool.Send(new Vector3(random.RandfRange(-2f, 2f), random.RandfRange(0f, 1.5f), random.RandfRange(-2f, 2f)));
                 }
+                if (t > said) said = t + 0.5f;
                 return (Vector2.Zero, 0, false);
             };
             return;
         }
         var ball = _wools[(int)Shot.Number("n", 0f)];
+        if (Shot.Args.TryGetValue("drop", out string? dropped))
+        {
+            Vector3 Read(string s) { var v = System.Array.ConvertAll(s.Split(','), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); return new Vector3(v[0], v[1], v[2]); }
+            Vector3 at = _first.ToGlobal(Read(dropped)), way = _first.GlobalBasis * Read(Shot.Args["toward"]);
+            _player.Position = _first.ToGlobal(new Vector3(2.2f, RoofHigh + 0.01f, -4.3f)); // (the house is drawn only from near)
+            bool sent = false;
+            _player.Driver = t =>
+            {
+                if (t > 0.5f && !sent) { sent = true; ball.Put(at); ball.Send(way); }
+                if (t > said) { said = t + 0.25f; GD.Print($"DROP {t:0.0}s at={_first.ToLocal(ball.GlobalPosition):0.00} rests={ball.Rests} through={ball.Through()}"); }
+                return (Vector2.Zero, 0, false);
+            };
+            return;
+        }
         float from = Mathf.DegToRad(Shot.Number("from", 90f)), off = Shot.Number("off", 0.35f);
         var start = ball.Place;
         var back = new Vector3(Mathf.Sin(from), 0f, Mathf.Cos(from));

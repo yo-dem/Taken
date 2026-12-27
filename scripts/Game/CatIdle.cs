@@ -79,6 +79,12 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
         (_wasBusy, _asleep, Doing) = (false, true, "dorme sul cuscino");
     }
 
+    /// <summary>Up from its sleep, and nobody moving it: a good stretch, if there is room.</summary>
+    public void Stretches()
+    {
+        if (RoomToStretch) cat.Play(Gesture.Stretch);
+    }
+
     /// <summary>A frame with nobody moving it.</summary>
     public void Step(float dt)
     {

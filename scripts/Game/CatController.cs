@@ -67,7 +67,7 @@ public partial class CatController : CharacterBody3D
             Room = (half, ahead, behind) => !IsOnFloor() || (Supported(GlobalPosition, Rotation.Y, half, ahead, behind) && LevelUnder(half, ahead, behind)),
         };
 
-        if (Sleeps) Idle.Sleep();
+        if (Sleeps) { Idle.Sleep(); Cat.Doze(); }
 
         // A capsule lying along the body, from the chest to the haunches, its bottom at the paws.
         AddChild(new CollisionShape3D
@@ -111,6 +111,7 @@ public partial class CatController : CharacterBody3D
         if (_isHeld) return;
         if (_romped is { } prey && prey.Left(dt)) _romped = null;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
+        if (Rousing(dt, way, leap)) return;
         if (Driver is null && Input.IsActionJustPressed(Controls.Low)) Low();
         if (Driver is null)
         {
