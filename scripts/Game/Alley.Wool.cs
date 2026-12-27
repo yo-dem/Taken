@@ -9,6 +9,9 @@ public partial class Alley
 {
     private readonly List<Wool> _wools = [];
 
+    /// <summary>Rugs and mats, for the wool to go over (<see cref="Wool.Mats"/>), in the world's space.</summary>
+    private readonly List<(Transform3D At, Vector2 Half, float Thick)> _mats = [];
+
     private void Wools()
     {
         Yarn(_first.ToGlobal(new Vector3(1.54f, RoofHigh, -5.22f)), Red_);                    // by its bed
@@ -22,7 +25,7 @@ public partial class Alley
         var ball = new Node3D();
         var wool = new Wool
         {
-            Name = "Wool" + _wools.Count, Ball = ball, Cat = _player, Position = foot + Vector3.Up * (Wool.Radius + 0.002f),
+            Name = "Wool" + _wools.Count, Ball = ball, Mats = _mats, Cat = _player, Position = foot + Vector3.Up * (Wool.Radius + 0.002f),
             Thread = new StandardMaterial3D { AlbedoColor = colour, Roughness = 1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
         };
         wool.AddChild(ball);

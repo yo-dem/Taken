@@ -35,6 +35,7 @@ public partial class Alley
         _bowls.Add(bowl);
         // A rug under the chair and its crate.
         Rug(p, new Vector3(2.3f, H, -2.95f), new Vector2(1.35f, 1.5f), [Rust, Cream, Slate, Mustard]);
+        _mats.Add((_first.GlobalTransform * new Transform3D(Basis.Identity, new Vector3(2.3f, H, -2.95f)), new Vector2(0.68f, 0.79f), 0.003f));
 
         // The settle: two pallets, a mattress, cushions against the parapet, a blanket over its end. One sleeps on it too.
         const float X0 = 2.94f, Z0 = -5.92f, Z1 = -4.46f, Seat = 0.34f;

@@ -17,6 +17,9 @@ public partial class Wool : CharacterBody3D, IBatted
     public required Node3D Ball;
     public required Material Thread;
 
+    /// <summary>What lies flat on the floor without a body, a rug, a mat: where its middle is, how large (half), how thick. The ball and its thread go over it.</summary>
+    public required List<(Transform3D At, Vector2 Half, float Thick)> Mats;
+
     /// <summary>The cat, that sends it along by walking into it.</summary>
     public CatController? Cat;
 
@@ -114,12 +117,22 @@ public partial class Wool : CharacterBody3D, IBatted
         _rests = false;
     }
 
+    /// <summary>How thick what lies on the floor there is.</summary>
+    private float Over(Vector3 foot)
+    {
+        foreach (var (at, half, thick) in Mats)
+            if (at.AffineInverse() * foot is var p && Mathf.Abs(p.X) < half.X && Mathf.Abs(p.Z) < half.Y && p.Y is > -0.02f and < 0.03f) return thick;
+        return 0f;
+    }
+
     // ---- Its thread ----
 
     /// <summary>On the floor behind it, not quite straight; what is oldest of it comes along at the far end.</summary>
     private void Unwind(Vector3 was)
     {
-        var at = Place + Vector3.Up * Thick;
+        float over = Over(Place);
+        Ball.Position = Vector3.Up * over;
+        var at = Place + Vector3.Up * (Thick + over);
         if (_on && (_thread.Count == 0 || at.DistanceTo(_thread[^1]) > Every))
         {
             var side = (GlobalPosition - was) with { Y = 0f };
@@ -138,7 +151,7 @@ public partial class Wool : CharacterBody3D, IBatted
         var corners = new Vector3[n * 3];
         var normals = new Vector3[n * 3];
         var faces = new int[(n - 1) * 18];
-        Vector3 P(int i) => i < n - 1 ? _thread[i] : Place + Vector3.Up * Thick;
+        Vector3 P(int i) => i < n - 1 ? _thread[i] : Place + Vector3.Up * Thick + Ball.Position;
         for (int i = 0; i < n; i++)
         {
             var along = P(Mathf.Min(i + 1, n - 1)) - P(Mathf.Max(i - 1, 0));

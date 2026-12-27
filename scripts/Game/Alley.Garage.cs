@@ -468,6 +468,7 @@ public partial class Alley
         p.Into(door, Plain);
         // A worn mat before it.
         Part(into, new Vector3(x, 0.0015f, RoomBack + 0.3f), new Vector3(0.6f, 0.003f, 0.34f), Rust * 0.62f, new Vector3(0f, 3f, 0f));
+        _mats.Add((_end.GlobalTransform * new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(3f)), new Vector3(x, 0f, RoomBack + 0.3f)), new Vector2(0.3f, 0.17f), 0.003f));
         // A broom, left leaning beside it.
         var broom = new Pieces();
         // Long twigs, bound twice, spreading to the floor; a short stick.
