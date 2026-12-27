@@ -39,7 +39,7 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
     /// </summary>
     public System.Func<float, float, float, bool>? Room;
 
-    private bool RoomToStretch => Room?.Invoke(0.03f, 0.11f, 0.10f) ?? true;
+    public bool RoomToStretch => Room?.Invoke(0.03f, 0.11f, 0.10f) ?? true;
     private bool RoomToCurl => Room?.Invoke(0.06f, 0.07f, 0.08f) ?? true;
 
     /// <summary>Curled up, until woken.</summary>
@@ -77,12 +77,6 @@ public sealed class CatIdle(PaperCat cat, ulong? seed = null)
     {
         _story.Clear();
         (_wasBusy, _asleep, Doing) = (false, true, "dorme sul cuscino");
-    }
-
-    /// <summary>Up from its sleep, and nobody moving it: a good stretch, if there is room.</summary>
-    public void Stretches()
-    {
-        if (RoomToStretch) cat.Play(Gesture.Stretch);
     }
 
     /// <summary>A frame with nobody moving it.</summary>

@@ -71,11 +71,12 @@ public partial class CatController
     public bool Sleeps;
 
     private float _rousing = -1f; // since it began to wake up
-    private const float EyesOpen = 1.1f, SitUp = 1.5f, Shakes = 1.2f, StandUp = 0.9f; // seconds: still curled up; sitting up; a little shake; up on its legs
+    private const float EyesOpen = 1.1f, StandUp = 1.5f; // seconds: still curled up; getting on its legs
+    private int _roused; // what it has done since: 1 stretched, 2 shaken its head
 
     /// <summary>
-    /// Woken by the player, never all at once: its eyes open slowly, it sits up, gives itself a little shake, gets on its legs, and only then goes where it is steered;
-    /// left alone meanwhile, it stretches. False when it is not waking.
+    /// Woken by the player, never all at once: its eyes open slowly, it gets on its legs, stretches quickly (with room for it), shakes its head,
+    /// and only then goes where it is steered. False when it is not waking.
     /// </summary>
     private bool Rousing(float dt, Vector2 way, bool leap)
     {
@@ -91,14 +92,21 @@ public partial class CatController
         float was = _rousing;
         _rousing += dt;
         bool startled = _startled > 0f || _boltFor > 0f;
-        if (was < EyesOpen && _rousing >= EyesOpen) Cat.Transition(CatPose.Sitting, null, SitUp);
-        if (was < EyesOpen + SitUp + 0.02f && _rousing >= EyesOpen + SitUp + 0.02f) Cat.Play(Gesture.WakeShake);
-        const float Up = EyesOpen + SitUp + Shakes;
-        if (was < Up && _rousing >= Up) Cat.Transition(CatPose.Standing, null, StandUp);
-        if (_rousing >= Up + StandUp || startled)
+        if (was < EyesOpen && _rousing >= EyesOpen)
+        {
+            _roused = 0;
+            Cat.Transition(CatPose.Standing, null, StandUp);
+        }
+        bool done = startled;
+        if (_rousing >= EyesOpen + StandUp && !Cat.Gesturing && !startled)
+        {
+            if (_roused == 0 && !Idle.RoomToStretch) _roused = 1;
+            if (_roused < 2) Cat.Play(_roused == 0 ? Gesture.QuickStretch : Gesture.WakeShake);
+            done = _roused++ >= 2;
+        }
+        if (done)
         {
             (_rousing, Cat.Rouses, _rung, _spin) = (-1f, false, -1, 0f);
-            if (!startled && way.LengthSquared() < 0.01f) Idle.Stretches();
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"AWAKE {_time:0.00}s");
             return false;
         }

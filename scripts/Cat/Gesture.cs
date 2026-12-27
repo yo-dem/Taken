@@ -390,8 +390,23 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
         new(1.2f),
     ]);
 
+    /// <summary>A quick stretch, just up from sleep: the front paws a step forward, one and then the other, the chest down, the rump high; and back.</summary>
+    public static readonly Gesture QuickStretch = new("Si stiracchia in fretta", CatPose.Standing,
+    [
+        new(0f),
+        new(0.22f) { Lift = new(0f, 0.08f, 0f), Pelvis = new(3f, 0f, 0f), Chest = new(1f, 0f, 0f), Head = new(-4f, 0f, 0f), Tail = new(4f, 0f, 0f), Shut = 0.2f, Paw = { [LF] = new(0.3f, 1.2f, 1.3f) } },
+        new(0.42f) { Lift = new(0f, 0.16f, 0f), Pelvis = new(7f, 0f, 0f), Chest = new(3f, 0f, 0f), Neck = new(-3f, 0f, 0f), Head = new(-10f, 0f, 0f), Tail = new(9f, 0f, 0f), Ears = new(-4f, 0f, 0f), Shut = 0.35f, Paw = { [LF] = new(0.3f, 0f, 2.2f) } },
+        new(0.62f) { Lift = new(0f, 0.27f, 0f), Pelvis = new(11f, 0f, 0f), Chest = new(5f, 0f, 0f), Neck = new(-5f, 0f, 0f), Head = new(-17f, 0f, 0f), Tail = new(16f, 0f, 0f), Ears = new(-8f, 0f, 0f), Shut = 0.55f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 1.2f, 1.3f) } },
+        new(0.84f) { Lift = new(0f, 0.42f, 0f), Pelvis = new(17f, 0f, 0f), Chest = new(7f, 0f, 0f), Neck = new(-8f, 0f, 0f), Head = new(-26f, 0f, 0f), Tail = new(25f, 0f, 0f), Ears = new(-12f, 0f, 0f), Shut = 0.8f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 0f, 2.2f) } },
+        new(1.22f) { Lift = new(0f, 0.5f, 0f), Pelvis = new(19f, 0f, 0f), Chest = new(8f, 0f, 0f), Neck = new(-9f, 0f, 0f), Head = new(-30f, 0f, 0f), Tail = new(30f, 0f, 0f), Ears = new(-14f, 0f, 0f), Shut = 0.9f, Paw = { [LF] = new(0.3f, 0f, 2.2f), [RF] = new(-0.3f, 0f, 2.2f) } },
+        new(1.44f) { Lift = new(0f, 0.3f, 0f), Pelvis = new(12f, 0f, 0f), Chest = new(5f, 0f, 0f), Neck = new(-5f, 0f, 0f), Head = new(-17f, 0f, 0f), Tail = new(17f, 0f, 0f), Ears = new(-8f, 0f, 0f), Shut = 0.5f, Paw = { [LF] = new(0.2f, 1f, 1.1f), [RF] = new(-0.3f, 0f, 2.2f) } },
+        new(1.62f) { Lift = new(0f, 0.15f, 0f), Pelvis = new(6f, 0f, 0f), Chest = new(2.5f, 0f, 0f), Neck = new(-2f, 0f, 0f), Head = new(-8f, 0f, 0f), Tail = new(8f, 0f, 0f), Ears = new(-3f, 0f, 0f), Shut = 0.25f, Paw = { [RF] = new(-0.3f, 0f, 2.2f) } },
+        new(1.8f) { Lift = new(0f, 0.05f, 0f), Pelvis = new(2f, 0f, 0f), Chest = new(1f, 0f, 0f), Head = new(-2f, 0f, 0f), Tail = new(3f, 0f, 0f), Shut = 0.1f, Paw = { [RF] = new(-0.2f, 1f, 1.1f) } },
+        new(2.0f),
+    ]);
+
     /// <summary>
-    /// The small shake that throws off sleep, sitting: a slow dip first, then the head from side to side, the shoulders a
+    /// The small shake that throws off sleep: a slow dip first, then the head from side to side, the shoulders a
     /// little after it, the ears flapping, ever less; the eyes open wide at the end. Never two swings alike.
     /// </summary>
     public static readonly Gesture WakeShake = new("Si scrolla il sonno", null,
