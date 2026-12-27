@@ -136,6 +136,7 @@ public partial class Alley : Node3D
         if (drive == "roof") WalkRoof();
         if (drive == "wake") WakeUp();
         if (drive == "wool") PlayWool();
+        if (drive == "mash") MashKeys();
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();
         if (drive == "chair") AboutChair();

@@ -80,7 +80,18 @@ public partial class PaperCat
     /// <summary>Starts toward the first gait on the way to <paramref name="to"/>, the rest to follow.</summary>
     private void Climb(Gait to, float seconds)
     {
-        var way = Way(_toGait, to);
+        // Slowing, from the gait it is really in, not from one it was only just asked for: a key pressed and let go of at once would
+        // have it start walking by itself, down all the gaits it never got to; and in the less time the slower it goes.
+        var from = _toGait;
+        float speed = _gait.Speed;
+        if (Rung(Now(to)) < Rung(from))
+        {
+            float meant = Now(from).Speed;
+            while (Rung(from) > Rung(Now(to)) + 1 && speed < 1.05f * Step(Rung(from) - 1).Speed) from = Step(Rung(from) - 1);
+            if (Rung(Now(to)) == 0 && speed < 0.9f * meant) from = Step(1);
+            if (meant > 0f && speed < 0.9f * meant) seconds = Mathf.Max(Mathf.Min(seconds, 0.25f), seconds * speed / meant);
+        }
+        var way = Way(from, to);
         if (way.Count == 0) way.Add(to);
         (_fromGait, _toGait, _gaitBlend, _gaitSeconds) = (_gait, way[0], 0f, seconds);
         Plan(way, seconds);
@@ -104,6 +115,9 @@ public partial class PaperCat
 
     /// <summary>How far the floor has gone by under the paws (cm), for a floor that moves with them.</summary>
     public float Travelled { get; private set; }
+
+    /// <summary>For checking: how many steps a second its legs make, and where in the step they are.</summary>
+    public (float Rate, float Phase) Stride => (_pose == CatPose.Standing ? _gait.Rate : 0f, _phase);
 
     /// <summary>How fast the cat is going over the floor (metres a second): moved at this speed, its planted paws stay put.</summary>
     public float Speed => _pose == CatPose.Standing ? _gait.Speed * PaperMesh.Cm : 0f;

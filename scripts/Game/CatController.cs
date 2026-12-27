@@ -232,8 +232,9 @@ public partial class CatController : CharacterBody3D
                 // the last of its speed it loses in the turn itself.
                 // (With a wall close ahead, in the room there is.)
                 float room = NearestAhead(Flat(GlobalBasis.Z), 0.1f, most: 1.5f) - Nose - 0.03f;
-                if (!_slowing) Cat.SlowTo(Gait.Walk, Mathf.Clamp(1.6f * room / Cat.Speed, 0.12f, Cat.Face["aboutBrake"]));
-                _slowing = true;
+                // (Begun afresh each time: slowed once, steered on, then back again, it would take itself for slowing already and run straight on, for ever.)
+                if (!_slowing || _time - _slowedAt > 0.05f) Cat.SlowTo(Gait.Walk, Mathf.Clamp(1.6f * room / Cat.Speed, 0.12f, Cat.Face["aboutBrake"]));
+                (_slowing, _slowedAt) = (true, _time);
                 rung = _rung = 1;
                 wanted = Flat(GlobalBasis.Z);
                 lookRound = target;
@@ -268,6 +269,7 @@ public partial class CatController : CharacterBody3D
 
         // At an edge with a drop ahead it goes on down, in its stride; only trotting (Shift held), or if there is
         // no way down, it stops at it, and Space jumps down. (Only going the way it is steered: not off an edge it merely swings past, turning.) Space toward something it can reach jumps up onto it.
+        if (!reversing) _slowing = false;
         var facing = Flat(GlobalBasis.Z);
         if (_overTo is { } over1 && !reversing)
         {
@@ -497,7 +499,8 @@ public partial class CatController : CharacterBody3D
         // Never its legs going and its body not, whatever holds it, seen coming or not: come round to where it is
         // pushed it stops at once, until steered elsewhere; still coming round, it only walks.
         _blocked = !pinned && !_pushing && speed > 0.04f && went < speed * 0.5f && IsOnFloor() ? _blocked + dt : 0f;
-        if (_blocked > 0.045f && !Cat.LeapSure && !reversing)
+        if (_blocked > 0.045f && !Cat.LeapSure && reversing) Cat.SlowTo(Gait.Still, 0.08f); // held up while slowing to turn back: it turns from there
+        else if (_blocked > 0.045f && !Cat.LeapSure)
         {
             if (_runUp > 0f) _runUp = -0.3f; // no way up to where it meant to jump from: it gives that up
             if (still)
@@ -615,6 +618,7 @@ public partial class CatController : CharacterBody3D
     /// <summary>Whether it is on its feet somewhere, not in the middle of a jump.</summary>
     public bool Settled => !Cat.Jumping && !_jumped && IsOnFloor();
 
+    private float _slowedAt = -1f; // when it last slowed to turn back
     private bool _stopShort;  // let go of, stopping sooner for a wall
     private float _blocked;   // how long its legs have gone and its body not
     private Vector3? _stuck;  // the way it was pushed when something stopped it
