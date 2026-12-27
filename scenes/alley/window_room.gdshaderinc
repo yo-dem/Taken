@@ -11,19 +11,22 @@ vec3 room_cloth(float k, float s) {
 	return h < 0.3 ? vec3(0.85, 0.72, 0.55) : h < 0.5 ? vec3(0.75, 0.36, 0.26) : h < 0.7 ? vec3(0.42, 0.55, 0.48) : h < 0.85 ? vec3(0.8, 0.8, 0.76) : vec3(0.42, 0.46, 0.62);
 }
 
-// The curtains at both sides (or one), gathered, in folds no two alike: how surely (w), and how they take the light (x).
+// The curtains at both sides (or one; or drawn): cloth hanging straight down from its rail by its own weight, a little fuller toward the
+// bottom, in soft pleats no two as wide, that run from top to bottom. (Held back at the waist, they looked bent, wrongly.)
+// How they take the light (x) and how surely one is there (y).
 vec2 room_curtain(vec2 p, vec2 opening, float s, float b, bool closed) {
-	float sway = 0.012 * sin(p.y * 5.0 + s * 9.0);
-	float left = opening.x * (room_hash(11.0, s) < 0.2 ? 0.0 : 0.13 + 0.17 * room_hash(12.0, s)), right = opening.x * (0.13 + 0.17 * room_hash(13.0, s));
-	float tie = 1.0 - 0.4 * exp(-pow((p.y - opening.y * 0.38) / (opening.y * 0.2), 2.0)) * step(0.5, room_hash(14.0, s));
-	if (closed) { left = opening.x * (0.4 + 0.12 * room_hash(12.0, s)); right = opening.x - left - 0.03 * room_hash(15.0, s); tie = 1.0; }
-	float x = p.x + sway;
-	bool is_left = x < opening.x * 0.5;
-	if (closed) is_left = x < left;
-	float wide = (is_left ? left : right) * tie, from = is_left ? x : opening.x - x;
-	float fold = from / max(wide, 0.01) * (closed ? 17.0 : 9.0) + (is_left ? 0.0 : 4.0);
-	fold += 1.3 * sin(fold * 0.43 + s * 5.0) + 0.5 * sin(p.y * 3.0 + fold * 0.7);
-	return vec2(0.5 + 0.5 * sin(fold), smoothstep(-b, b, wide - from));
+	float left = opening.x * (room_hash(11.0, s) < 0.2 ? 0.0 : 0.12 + 0.14 * room_hash(12.0, s)), right = opening.x * (0.12 + 0.14 * room_hash(13.0, s));
+	if (closed) { left = opening.x * (0.42 + 0.14 * room_hash(12.0, s)); right = opening.x - left - 0.05 * room_hash(15.0, s); }
+	bool is_left = closed ? p.x < left : p.x < opening.x * 0.5;
+	float down = clamp(1.0 - p.y / opening.y, 0.0, 1.0), full_ = is_left ? left : right, from = is_left ? p.x : opening.x - p.x;
+	float wide = full_ * (closed ? 1.0 : 0.88 + 0.12 * down);
+	// (Pleats about 5 cm wide, pressed together or let out; deeper lower down.)
+	float along = from / max(wide, 0.01) * full_ / 0.05, one = is_left ? s : s + 4.0;
+	along += 0.7 * sin(along * 0.9 + one * 5.0) + 0.45 * sin(along * 0.37 + one * 11.0);
+	float pleat = abs(sin(along * 1.5708)), round_ = sqrt(pleat + 0.01), id = floor(along * 0.5);
+	float light_ = mix(0.75, round_, 0.55 + 0.45 * down) * (0.82 + 0.3 * room_hash(id + 60.0, s)) * smoothstep(0.0, 0.045, opening.y - p.y + 0.012);
+	wide += 0.006 * down * sin(along * 1.5708);
+	return vec2(mix(0.6, clamp(light_, 0.0, 1.0), smoothstep(0.05, 0.012, b)), smoothstep(-b, b, wide - from));
 }
 
 // Small things standing on the sill: 0 nothing there, else how light they are is left to whoever draws them.

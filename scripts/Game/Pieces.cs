@@ -151,4 +151,30 @@ public sealed class Pieces
         parent.AddChild(instance);
         return instance;
     }
+
+    /// <summary>All of it as one surface, each piece's colour in its corners, for a shader that reads them.</summary>
+    public ArrayMesh Painted(Material look, Vector3 shift = default)
+    {
+        var corners = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var colours = new List<Color>();
+        foreach (var (colour, tool) in _tools)
+        {
+            tool.GenerateNormals();
+            var arrays = tool.CommitToArrays();
+            var some = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            foreach (var one in some) corners.Add(one + shift);
+            normals.AddRange(arrays[(int)Mesh.ArrayType.Normal].AsVector3Array());
+            foreach (var _ in some) colours.Add(colour);
+        }
+        var all = new Godot.Collections.Array();
+        all.Resize((int)Mesh.ArrayType.Max);
+        all[(int)Mesh.ArrayType.Vertex] = corners.ToArray();
+        all[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        all[(int)Mesh.ArrayType.Color] = colours.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, all);
+        mesh.SurfaceSetMaterial(0, look);
+        return mesh;
+    }
 }

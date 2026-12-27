@@ -437,8 +437,7 @@ public partial class Alley : Node3D
             // A shop: a lit window, an awning over it, the light it throws on the lane.
             var glow = _random.Randf() < 0.35f ? Warm : _random.Randf() < 0.5f ? Teal : Cold;
             float wide = long_ - 1.4f;
-            Pane(side, new Vector3(Out(0.012f), 1.2f, mid), new Vector2(wide, 1.3f), 0, glow, 0.5f, new Vector2(Mathf.Max(2f, Mathf.Round(wide / 0.9f)), 1f));
-            _lastPane!.SetShaderParameter("scene", _shopScenes[_shops++ % _shopScenes.Length]);
+            Shop(side, new Vector3(Out(0.012f), 1.2f, mid), new Vector2(wide, 1.3f), glow, 0.5f, new Vector2(Mathf.Max(2f, Mathf.Round(wide / 0.9f)), 1f), _shopScenes[_shops++ % _shopScenes.Length]);
             Box(new Vector3(side < 0 ? front : front - 0.08f, 0.5f, mid - wide / 2f - 0.05f), new Vector3(0.08f, 0.05f, wide + 0.1f), Plain(new Color(0.12f, 0.12f, 0.13f)), false);
             var cloth = _random.Randf() < 0.5f ? new Color(0.55f, 0.12f, 0.1f) : new Color(0.1f, 0.35f, 0.33f);
             Awning(side, front, mid, long_ - 0.8f, cloth);
@@ -499,7 +498,7 @@ public partial class Alley : Node3D
             for (int k = 0; k < 4; k++) { var arm = new Vector3(0f, Mathf.Cos(k * Mathf.Pi / 4f), Mathf.Sin(k * Mathf.Pi / 4f)) * 0.2f; p.Rod(face + arm, face - arm, 0.005f, grey, 4); }
             for (int k = 0; k < 5; k++) p.Box(new Vector3(Out(0.352f), y + 0.13f + k * 0.055f, z + 0.59f), new Vector3(0.01f, 0.012f, 0.13f), dark);
             foreach (float b in new[] { 0.1f, 0.6f }) p.Box(new Vector3(Out(0.19f), y - 0.02f, z + b), new Vector3(0.38f, 0.035f, 0.035f), dark * 2f);
-            p.Bent(0.018f, grey, new Vector3(Out(0.2f), y + 0.1f, z), new Vector3(Out(0.2f), y + 0.1f, z - 0.08f), new Vector3(Out(0.03f), y + 0.02f, z - 0.1f), new Vector3(Out(0.03f), y - 0.7f, z - 0.1f));
+            p.Bent(0.018f, grey, new Vector3(Out(0.2f), y + 0.1f, z), new Vector3(Out(0.2f), y + 0.1f, z - 0.08f), new Vector3(Out(-0.01f), y + 0.06f, z - 0.1f));
         }
         if (_random.Randf() < 0.6f)
         {
@@ -517,8 +516,7 @@ public partial class Alley : Node3D
         Box(new Vector3(-5f, 0f, Length), new Vector3(5f, High, Long), Wall(new Color(0.42f, 0.35f, 0.33f)));
         Box(new Vector3(Width, 0f, Length), new Vector3(5f, High, Long), Wall(new Color(0.34f, 0.35f, 0.4f)));
         const float Mid = Length + 2f, Wide = 2.7f;
-        Pane(-1, new Vector3(0.012f, 1.2f, Mid), new Vector2(Wide, 1.3f), 0, Warm, 0.5f, new Vector2(3f, 1f));
-        _lastPane!.SetShaderParameter("scene", 5);
+        Shop(-1, new Vector3(0.012f, 1.2f, Mid), new Vector2(Wide, 1.3f), Warm, 0.5f, new Vector2(3f, 1f), 5);
         Box(new Vector3(0f, 0.5f, Mid - Wide / 2f - 0.05f), new Vector3(0.08f, 0.05f, Wide + 0.1f), Plain(new Color(0.12f, 0.12f, 0.13f)), false);
         Awning(-1, 0f, Mid, Wide + 0.4f, new Color(0.1f, 0.35f, 0.33f));
         Night.Lamp(this, new Vector3(0.3f, 0.62f, Mid), Warm, 1f, 1.8f);
