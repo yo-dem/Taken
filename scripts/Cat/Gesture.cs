@@ -390,5 +390,21 @@ public sealed record Gesture(string Name, CatPose? Pose, GestureKey[] Keys,
         new(1.2f),
     ]);
 
+    /// <summary>
+    /// The small shake that throws off sleep, sitting: a slow dip first, then the head from side to side, the shoulders a
+    /// little after it, the ears flapping, ever less; the eyes open wide at the end. Never two swings alike.
+    /// </summary>
+    public static readonly Gesture WakeShake = new("Si scrolla il sonno", null,
+    [
+        new(0f),
+        new(0.26f) { Neck = new(7f, 0f, -1f), Head = new(9f, 0f, -4f), Ears = new(-8f, 0f, 0f), Shut = 0.6f },
+        new(0.38f) { Chest = new(0f, 0f, -1f), Neck = new(7f, 3f, 6f), Head = new(8f, 5f, 21f), Ears = new(-16f, 9f, 0f), Shut = 0.9f, Tail = new(0f, 3f, 0f) },
+        new(0.50f) { Chest = new(0f, 0f, -3f), Neck = new(6f, -4f, -7f), Head = new(8f, -5f, -25f), Ears = new(-20f, -5f, 0f), Shut = 1f, Tail = new(0f, -4f, 0f) },
+        new(0.62f) { Chest = new(0f, 0f, 3f), Neck = new(6f, 3f, 5f), Head = new(7f, 4f, 19f), Ears = new(-18f, 9f, 0f), Shut = 0.9f, Tail = new(0f, 4f, 0f) },
+        new(0.75f) { Chest = new(0f, 0f, -2f), Neck = new(4f, -2f, -4f), Head = new(6f, -3f, -12f), Ears = new(-12f, -3f, 0f), Shut = 0.7f, Tail = new(0f, -2f, 0f) },
+        new(0.89f) { Chest = new(0f, 0f, 1f), Neck = new(2f, 1f, 1f), Head = new(3f, 1f, 5f), Ears = new(-6f, 4f, 0f), Shut = 0.35f },
+        new(1.15f),
+    ]);
+
     public static readonly Gesture[] All = [Stretch, Lick, LookAround, Shake, LickLeft, Wash, WashLeft];
 }

@@ -71,10 +71,10 @@ public partial class CatController
     public bool Sleeps;
 
     private float _rousing = -1f; // since it began to wake up
-    private const float EyesOpen = 1.1f, SitUp = 1.5f, StandUp = 0.9f; // seconds: still curled up; sitting up; up on its legs
+    private const float EyesOpen = 1.1f, SitUp = 1.5f, Shakes = 1.2f, StandUp = 0.9f; // seconds: still curled up; sitting up; a little shake; up on its legs
 
     /// <summary>
-    /// Woken by the player, never all at once: its eyes open slowly, it sits up, gets on its legs, and only then goes where it is steered;
+    /// Woken by the player, never all at once: its eyes open slowly, it sits up, gives itself a little shake, gets on its legs, and only then goes where it is steered;
     /// left alone meanwhile, it stretches. False when it is not waking.
     /// </summary>
     private bool Rousing(float dt, Vector2 way, bool leap)
@@ -92,8 +92,10 @@ public partial class CatController
         _rousing += dt;
         bool startled = _startled > 0f || _boltFor > 0f;
         if (was < EyesOpen && _rousing >= EyesOpen) Cat.Transition(CatPose.Sitting, null, SitUp);
-        if (was < EyesOpen + SitUp && _rousing >= EyesOpen + SitUp) Cat.Transition(CatPose.Standing, null, StandUp);
-        if (_rousing >= EyesOpen + SitUp + StandUp || startled)
+        if (was < EyesOpen + SitUp + 0.02f && _rousing >= EyesOpen + SitUp + 0.02f) Cat.Play(Gesture.WakeShake);
+        const float Up = EyesOpen + SitUp + Shakes;
+        if (was < Up && _rousing >= Up) Cat.Transition(CatPose.Standing, null, StandUp);
+        if (_rousing >= Up + StandUp || startled)
         {
             (_rousing, Cat.Rouses, _rung, _spin) = (-1f, false, -1, 0f);
             if (!startled && way.LengthSquared() < 0.01f) Idle.Stretches();
