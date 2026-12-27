@@ -174,7 +174,7 @@ public partial class Alley
         p.Box(hut + new Vector3(W / 2f, H + 0.03f, W / 2f), new Vector3(W + 0.2f, 0.06f, W + 0.2f), wall * 0.7f);
         float out_ = door == 1 ? 1f : -1f;
         var face = hut + new Vector3(door == 1 ? W : 0f, 0f, W / 2f);
-        Night.Panel(_roof, face + new Vector3(out_ * 0.004f, 0.72f, 0f), new Vector3(0.012f, 1.36f, 0.62f), new Color(1f, 0.62f, 0.3f), 0.9f);
+        Pane(door == 1 ? -1 : 1, face + new Vector3(out_ * 0.01f, 0.72f, 0f), new Vector2(0.62f, 1.36f), 3, Warm, 1.5f, Vector2.One);
         foreach (float z in new[] { -0.33f, 0.33f }) p.Box(face + new Vector3(out_ * 0.012f, 0.72f, z), new Vector3(0.04f, 1.44f, 0.05f), wall * 0.6f);
         p.Box(face + new Vector3(out_ * 0.012f, 1.43f, 0f), new Vector3(0.04f, 0.05f, 0.7f), wall * 0.6f);
         // A short curtain in it, in strips.
@@ -367,6 +367,7 @@ public partial class Alley
             }
         }
         p.Into(_roof, c => FarThing(c)).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        Fittings(houses);
         ValleyMist();
         Railway();
         Train();
@@ -642,6 +643,46 @@ public partial class Alley
             look.SetShaderParameter("own", (float)n++);
             _roof.AddChild(new MeshInstance3D { Name = $"Mist{n}", Mesh = tool.Commit(), MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
+    }
+
+    /// <summary>What the nearest houses have on them, that one sees from the roof: gutters and their pipes, a ridge with its end tiles, a machine by the wall, an aerial.</summary>
+    private void Fittings(List<Transform3D> houses)
+    {
+        var p = new Pieces();
+        var luck = new RandomNumberGenerator { Seed = 19 };
+        Color metal = new(0.34f, 0.31f, 0.36f), tile = new(0.2f, 0.2f, 0.3f), pale = new(0.6f, 0.58f, 0.62f), dark = new(0.08f, 0.08f, 0.11f);
+        foreach (var one in houses)
+        {
+            var from = one.Origin - TownFrom;
+            if (new Vector2(from.X, from.Z).Length() > 18.5f) continue;
+            Vector3 On(float x, float y, float z) => one * new Vector3(x, y, z);
+            Vector3 right = one.Basis.X.Normalized(), back = one.Basis.Z.Normalized();
+            float yaw = Mathf.RadToDeg(one.Basis.Orthonormalized().GetEuler().Y);
+            p.Rod(On(-0.575f, 1.425f, 0f), On(0.575f, 1.425f, 0f), 0.075f, tile, 7);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                p.Box(On(s * 0.575f, 1.45f, 0f), new Vector3(0.09f, 0.24f, 0.22f), tile, new Vector3(0f, yaw, 0f));
+                p.Rod(On(-0.575f, 0.925f, s * 0.635f), On(0.575f, 0.915f, s * 0.635f), 0.045f, metal, 6);
+                float corner = luck.Randf() < 0.5f ? -1f : 1f;
+                Vector3 wall = On(corner * 0.485f, 0.84f, s * 0.5f) + back * s * 0.05f;
+                p.Bent(0.032f, metal, On(corner * 0.485f, 0.91f, s * 0.63f), wall, On(corner * 0.485f, 0.05f, s * 0.5f) + back * s * 0.05f);
+                if (luck.Randf() < 0.55f)
+                {
+                    var at = On(-corner * luck.RandfRange(0.2f, 0.38f), 0.2f, s * 0.5f) + back * s * 0.16f;
+                    p.Box(at, new Vector3(0.62f, 0.46f, 0.26f), pale, new Vector3(0f, yaw, 0f));
+                    p.Disc(at + back * s * 0.133f - right * 0.09f, back, 0.17f, 0.012f, dark, 12);
+                    p.Bent(0.02f, pale * 0.8f, at + right * 0.32f, at + right * 0.4f - back * s * 0.1f, at + right * 0.4f - back * s * 0.1f + Vector3.Up * 1.1f);
+                }
+            }
+            if (luck.Randf() < 0.45f)
+            {
+                var foot = On(luck.RandfRange(-0.3f, 0.3f), 1.4f, 0f);
+                p.Rod(foot, foot + Vector3.Up * 0.95f, 0.014f, dark * 1.6f, 4);
+                for (int k = 0; k < 5; k++) p.Rod(foot + new Vector3(-0.2f - 0.02f * k, 0.88f, -0.24f + k * 0.12f), foot + new Vector3(0.2f + 0.02f * k, 0.88f, -0.24f + k * 0.12f), 0.007f, dark * 1.6f, 3);
+                p.Rod(foot + new Vector3(0f, 0.88f, -0.28f), foot + new Vector3(0f, 0.88f, 0.28f), 0.009f, dark * 1.6f, 3);
+            }
+        }
+        p.Into(_roof, c => FarThing(c)).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     /// <summary>A house a metre each way, up to its eaves; its roof over them (a gable, the ridge along x), or flat with a rim and a hut on it.</summary>

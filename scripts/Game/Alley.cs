@@ -112,6 +112,7 @@ public partial class Alley : Node3D
             var e = System.Array.ConvertAll(eye.Split(','), v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
             AddChild(new Camera3D { Fov = 55f, Current = true, Position = new Vector3(e[0], e[1], e[2]), RotationDegrees = new Vector3(e[4], e[3], 0f) });
         }
+        foreach (var (where, trims) in _trims) trims.Into(where, Plain).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Mirror();
         AddChild(_wetPaws = new WetPaws { Player = _player, Wet = Wetness, Splash = Ripple });
         AddChild(new NightWatch { Player = _player, Others = _others });
@@ -490,11 +491,22 @@ public partial class Alley : Node3D
             float y = _random.RandfRange(2.6f, Mathf.Min(high - 1f, 6f));
             float z = _random.RandfRange(z0 + 0.5f, z0 + long_ - 1.2f);
             Box(new Vector3(side < 0 ? front : front - 0.35f, y, z), new Vector3(0.35f, 0.5f, 0.7f), Plain(new Color(0.55f, 0.56f, 0.58f)), false);
+            if (!_trims.TryGetValue(_into, out var p)) _trims[_into] = p = new Pieces();
+            Color grey = new(0.4f, 0.41f, 0.43f), dark = new(0.1f, 0.1f, 0.12f);
+            var face = new Vector3(Out(0.352f), y + 0.25f, z + 0.27f);
+            p.Disc(face, Vector3.Right, 0.2f, 0.008f, dark, 16);
+            for (int k = 1; k < 4; k++) p.Ring(new Transform3D(new Basis(Vector3.Back, Mathf.Pi / 2f), face), 0.055f * k, 0.007f, 0.02f, 16, grey);
+            for (int k = 0; k < 4; k++) { var arm = new Vector3(0f, Mathf.Cos(k * Mathf.Pi / 4f), Mathf.Sin(k * Mathf.Pi / 4f)) * 0.2f; p.Rod(face + arm, face - arm, 0.005f, grey, 4); }
+            for (int k = 0; k < 5; k++) p.Box(new Vector3(Out(0.352f), y + 0.13f + k * 0.055f, z + 0.59f), new Vector3(0.01f, 0.012f, 0.13f), dark);
+            foreach (float b in new[] { 0.1f, 0.6f }) p.Box(new Vector3(Out(0.19f), y - 0.02f, z + b), new Vector3(0.38f, 0.035f, 0.035f), dark * 2f);
+            p.Bent(0.018f, grey, new Vector3(Out(0.2f), y + 0.1f, z), new Vector3(Out(0.2f), y + 0.1f, z - 0.08f), new Vector3(Out(0.03f), y + 0.02f, z - 0.1f), new Vector3(Out(0.03f), y - 0.7f, z - 0.1f));
         }
         if (_random.Randf() < 0.6f)
         {
             float z = z0 + (_random.Randf() < 0.5f ? 0.15f : long_ - 0.25f);
             Box(new Vector3(side < 0 ? front : front - 0.1f, 0f, z), new Vector3(0.1f, high, 0.1f), Plain(new Color(0.25f, 0.27f, 0.3f)), false);
+            if (!_trims.TryGetValue(_into, out var p)) _trims[_into] = p = new Pieces();
+            for (float y = 0.7f; y < high; y += 1.55f) p.Box(new Vector3(Out(0.055f), y, z + 0.05f), new Vector3(0.13f, 0.045f, 0.15f), new Color(0.2f, 0.21f, 0.24f));
         }
     }
 
@@ -829,7 +841,42 @@ public partial class Alley : Node3D
             RotationDegrees = new Vector3(0f, -side * 90f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
+        if (kind is 1 or 2) Trim(side, at, size);
     }
+
+    /// <summary>
+    /// The wood round an ordinary window, standing out of the wall: posts, a head with a small ledge over it, here and there a pair of shutters
+    /// folded back. (Its choices come from where it is, so that the lane's random numbers stay as they were.)
+    /// </summary>
+    private void Trim(int side, Vector3 at, Vector2 size)
+    {
+        if (!_trims.TryGetValue(_into, out var p)) _trims[_into] = p = new Pieces();
+        var turn = new Vector3(0f, -side * 90f, 0f);
+        var basis = Basis.FromEuler(turn * Mathf.Pi / 180f);
+        float Luck(float k) { float v = Mathf.Sin(at.Dot(new Vector3(12.99f, 78.23f, 37.72f)) + k * 9.1f) * 43758.5f; return v - Mathf.Floor(v); }
+        void Put(float x, float y, float wide, float high, float deep, Color c) => p.Box(at + basis * new Vector3(x, y, deep / 2f - 0.012f), new Vector3(wide, high, deep), c, turn);
+        Color[] paints = [new(0.36f, 0.3f, 0.26f), new(0.28f, 0.36f, 0.34f), new(0.42f, 0.38f, 0.33f), new(0.4f, 0.25f, 0.22f)];
+        var wood = paints[(int)(Luck(1f) * 3.99f)];
+        const float Post = 0.055f, Deep = 0.045f;
+        foreach (float s in new[] { -1f, 1f }) Put(s * (size.X + Post) / 2f, 0f, Post, size.Y, Deep, wood);
+        Put(0f, (size.Y + Post) / 2f, size.X + 2f * Post, Post, Deep, wood);
+        Put(0f, size.Y / 2f + Post + 0.015f, size.X + 2f * Post + 0.07f, 0.03f, 0.1f, wood * 0.85f);
+        if (Luck(2f) > 0.42f) return;
+        // Shutters: a frame, slats leaning in it; one sometimes gone.
+        foreach (float s in new[] { -1f, 1f })
+        {
+            if (Luck(3f + s) < 0.18f) continue;
+            const float Wide = 0.27f;
+            float x = s * (size.X / 2f + Post + Wide / 2f + 0.012f), high = size.Y - 0.02f;
+            Put(x, 0f, Wide - 0.02f, high - 0.02f, 0.018f, wood * 0.55f);
+            foreach (float e in new[] { -1f, 1f }) { Put(x + e * (Wide - 0.035f) / 2f, 0f, 0.035f, high, 0.034f, wood); Put(x, e * (high - 0.05f) / 2f, Wide, 0.05f, 0.036f, wood); }
+            Put(x, 0f, Wide, 0.04f, 0.035f, wood);
+            for (float y = -high / 2f + 0.085f; y < high / 2f - 0.06f; y += 0.06f)
+                if (Mathf.Abs(y) > 0.035f) p.Box(at + basis * new Vector3(x, y, 0.014f), new Vector3(Wide - 0.06f, 0.04f, 0.008f), wood * 0.9f, turn + new Vector3(28f, 0f, 0f));
+        }
+    }
+
+    private readonly Dictionary<Node3D, Pieces> _trims = [];
 
     private static Shader? _windowShader;
     private ShaderMaterial? _lastPane;

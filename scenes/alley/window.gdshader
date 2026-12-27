@@ -7,8 +7,7 @@
 // a bar (bottles on shelves, two stools, the counter with a till and a plant), a store room
 // (a rack of boxes, cartons stacked, an open one in front), a workshop (tools on a pegboard,
 // a step ladder, a workbench with a vice).
-// A lit room (1): a curtain drawn to one side, a lamp's warm blot, a blind half down. A dark room
-// (2): black glass, the sky's faint light, a streak of reflection. Unshaded: it gives its own light.
+// A lit room (1) and a dark one (2): window_room.gdshaderinc. An open door (3). Unshaded: it gives its own light.
 shader_type spatial;
 render_mode unshaded, cull_back;
 
@@ -20,6 +19,8 @@ uniform vec2 panes = vec2(2.0, 1.0);  // glass panes across and up
 uniform float seed = 0.0;
 uniform int scene = -1;              // what a shop holds (0..5), or -1: by chance
 uniform vec3 frame : source_color = vec3(0.08, 0.08, 0.09);
+
+#include "res://scenes/alley/window_room.gdshaderinc"
 
 varying vec3 local;
 varying vec3 eye; // the camera, in the sheet's own space (x right, y up, out of the glass +z)
@@ -303,6 +304,45 @@ float scene_layer(int what, int layer, vec2 p, float b) {
 	return layer == 0 ? florist_far(p, b) : layer == 1 ? florist_mid(p, b) : florist_near(p, b);
 }
 
+// A room in true perspective: what is met first, going in from a place on the glass, of its back wall (deep in), ceiling, floor
+// (low, below the sill) and side walls (beside the glass). Gives where (metres; z inward) and which: 0 back, 1 ceiling, 2 floor, 3 side.
+vec4 room_box(vec2 m, vec2 slant, float deep, float high, float low, float beside) {
+	float up_ = slant.y < -0.001 ? (high - m.y) / -slant.y : 99.0, down = slant.y > 0.001 ? (m.y - low) / slant.y : 99.0;
+	float side = slant.x > 0.001 ? (m.x + beside) / slant.x : slant.x < -0.001 ? (size.x + beside - m.x) / -slant.x : 99.0;
+	float d = min(min(deep, up_), min(down, side));
+	return vec4(m - slant * d, d, d >= deep ? 0.0 : d >= up_ ? 1.0 : d >= down ? 2.0 : 3.0);
+}
+
+// Old boards on a wall or a floor: no two as wide, each its own shade, thin gaps.
+float planks(float x, float wide, float b) {
+	float n = x / wide + 0.3 * sin(x * 2.1 / wide * 0.7 + seed), id = floor(n), gap = min(n - id, id + 1.0 - n) * wide;
+	return (0.78 + 0.34 * hash(vec2(id, 71.0))) * (1.0 - 0.5 * smoothstep(0.006 + b, 0.001, gap));
+}
+
+// The head of a neighbour's stair, seen through its open door (3): boards, a bulb, a coat and an umbrella on their hooks, steps going down.
+vec3 stair_head(vec2 m, vec2 slant, float b) {
+	vec4 r = room_box(m, slant, 0.95, size.y + 0.12, 0.0, 0.14);
+	vec2 bulb = m - slant * 0.55 - vec2(size.x * 0.42, size.y - 0.16);
+	vec3 from = vec3(r.xy, r.z) - vec3(size.x * 0.42, size.y - 0.16, 0.55);
+	vec3 light = glow * energy * (0.1 + 0.42 / (0.35 + 2.4 * dot(from, from)));
+	vec3 c = light;
+	if (r.w < 0.5) {
+		c *= vec3(0.95, 0.74, 0.55) * planks(r.x, 0.13, b * 2.0);
+		c *= r.y < 0.42 ? 0.62 : 1.0;
+		// A rail with hooks; a coat, an umbrella.
+		c = mix(c, light * 0.32, room_rect(r.xy, vec2(-1.0, 0.93), vec2(2.0, 0.965), b * 2.0));
+		vec2 q = r.xy - vec2(size.x * 0.68, 0.92);
+		float coat = smoothstep(-b * 2.0, b * 2.0, mix(0.03, 0.115, smoothstep(0.0, 0.12, -q.y)) + 0.012 * sin(q.y * 23.0) - abs(q.x)) * step(q.y, 0.0) * smoothstep(-0.52 - 0.02 * sin(q.x * 40.0), -0.5, q.y);
+		c = mix(c, light * vec3(0.2, 0.27, 0.36) * (0.75 + 0.35 * sin(q.x * 60.0 + q.y * 4.0)), coat);
+		q = r.xy - vec2(size.x * 0.2, 0.92);
+		float brolly = smoothstep(-b * 2.0, b * 2.0, mix(0.01, 0.036, smoothstep(-0.5, -0.12, q.y)) - abs(q.x)) * step(q.y, -0.08) * step(-0.55, q.y);
+		c = mix(c, light * vec3(0.5, 0.13, 0.1), brolly);
+	} else if (r.w < 1.5) c *= 0.5;
+	else if (r.w < 2.5) c = r.z < 0.3 ? c * vec3(0.7, 0.52, 0.4) * planks(r.z, 0.1, b * 2.0) : light * (0.5 - 0.42 * smoothstep(0.3, 0.8, r.z)) * (fract((r.z - 0.3) / 0.14) < 0.22 ? 1.0 : 0.35);
+	else c *= vec3(0.8, 0.62, 0.47) * planks(r.z, 0.15, b * 2.0) * 0.7;
+	return c + glow * energy * (2.2 * smoothstep(0.034, 0.024, length(bulb)) + 0.22 * exp(-dot(bulb, bulb) * 30.0));
+}
+
 void fragment() {
 	vec2 uv = vec2(UV.x, 1.0 - UV.y);
 	vec2 m = uv * size; // metres from the bottom left
@@ -311,53 +351,72 @@ void fragment() {
 		vec3 v = normalize(eye - local);
 		vec2 slant = v.xy / max(v.z, 0.08);
 		int holds = scene >= 0 ? scene : int(hash(vec2(17.0)) * 6.0);
-		// The back wall, 1.3 m in: lit, darker at its sides; lamps hanging inside.
+		// The room, 1.3 m deep: its back wall, lit, with darker boards below, beams across its ceiling, its sides; lamps hanging inside.
+		float b_ = max(length(fwidth(m)) * 0.5, 0.0008);
+		vec4 r = room_box(m, slant, 1.3, size.y + 0.1, -0.5, 0.2);
 		vec2 wall = local.xy - slant * 1.3 + size * 0.5;
-		vec3 light = glow * energy * (0.5 + 0.7 * clamp(wall.y / size.y, 0.0, 1.2)) * (0.55 + 0.45 * sin(clamp(wall.x / size.x, 0.0, 1.0) * 3.14159));
+		vec3 light = glow * energy * (0.42 + 0.7 * clamp(wall.y / size.y, 0.0, 1.0)) * (0.55 + 0.45 * sin(clamp(wall.x / size.x, 0.0, 1.0) * 3.14159));
 		vec2 hang = local.xy - slant * 0.8 + size * 0.5;
 		// One to four lamps, hung at a height of their own; the wall a shade warmer or colder.
 		light *= mix(vec3(1.0), vec3(1.15, 0.95, 0.8), hash(vec2(18.0))) * (0.75 + 0.5 * hash(vec2(19.0)));
+		vec3 made = r.w < 0.5 ? (r.y < 0.3 ? vec3(0.62, 0.52, 0.46) * planks(r.x, 0.14, b_ * 2.0) : vec3(0.92 + 0.1 * sin(r.x * 1.7 + seed) * sin(r.y * 2.3)))
+				: r.w < 1.5 ? vec3(0.62, 0.52, 0.45) * (abs(fract(r.z / 0.42 + 0.3) - 0.5) < 0.13 ? 0.42 : planks(r.x, 0.2, b_ * 2.0))
+				: r.w < 2.5 ? vec3(0.4, 0.33, 0.28) * planks(r.x, 0.16, b_ * 2.0) : vec3(0.72, 0.68, 0.64) * (0.6 + 0.3 * r.z);
+		vec3 room_light = light * made;
 		int lamps = 1 + int(hash(vec2(20.0)) * 4.0);
 		float drop = 0.78 + 0.12 * hash(vec2(21.0));
 		for (int i = 0; i < 4; i++) {
 			if (i >= lamps) break;
 			vec2 lamp = vec2((float(i) + 0.5) / float(lamps) * size.x, size.y * drop);
-			light += glow * energy * 1.4 * exp(-dot(hang - lamp, hang - lamp) * 50.0);
-			if (abs(hang.x - lamp.x) < 0.006 && hang.y > lamp.y) light *= 0.4;
+			room_light += made * glow * energy * 0.5 * exp(-dot(r.xy - lamp, r.xy - lamp) * 5.0);
+			if (abs(hang.x - lamp.x) < 0.005 && hang.y > lamp.y) room_light *= 0.4;
 		}
-		c = light;
+		// Each lamp under a shade of its own.
+		c = room_light;
+		for (int i = 0; i < lamps; i++) {
+			vec2 h = hang - vec2((float(i) + 0.5) / float(lamps) * size.x, size.y * drop);
+			c += glow * energy * 0.6 * exp(-dot(h, h) * 22.0);
+			float shade = smoothstep(-b_, b_, mix(0.095, 0.025, clamp(h.y / 0.075, 0.0, 1.0)) - abs(h.x)) * step(0.0, h.y) * step(h.y, 0.075);
+			c = mix(c, glow * energy * vec3(0.32, 0.26, 0.22), shade);
+			c += glow * energy * 1.6 * smoothstep(0.03, 0.02, length(h + vec2(0.0, 0.004))) * step(h.y, 0.0);
+		}
 		// Far, middle and near: each further in is softer and paler in the haze.
-		float far = scene_layer(holds, 0, local.xy - slant * 1.05 + size * 0.5, 0.02);
-		c = mix(c, c * 0.5 + glow * energy * 0.12, far * 0.8);
-		float mid = scene_layer(holds, 1, local.xy - slant * 0.55 + size * 0.5, 0.008);
-		c = mix(c, c * 0.18, mid * 0.9);
-		float near = scene_layer(holds, 2, local.xy - slant * 0.15 + size * 0.5, 0.003);
-		c = mix(c, c * 0.06, near);
-	} else if (kind == 1) {
-		c = glow * energy;
-		// A lamp somewhere inside.
-		vec2 lamp = vec2(0.3 + 0.4 * hash(vec2(1.0)), 0.6);
-		c *= 0.45 + 0.9 * exp(-dot(uv - lamp, uv - lamp) * 9.0);
-		// A curtain to one side, in folds.
-		bool left = hash(vec2(2.0)) < 0.5;
-		float x = left ? uv.x : 1.0 - uv.x;
-		float drawn = 0.25 + 0.15 * hash(vec2(3.0));
-		if (x < drawn) c = glow * energy * (0.35 + 0.25 * sin(x * 70.0)) * vec3(1.0, 0.85, 0.75);
-		// A blind half down, in slats.
-		float down = 1.0 - 0.45 * hash(vec2(4.0));
-		if (uv.y > down) c *= 0.55 + 0.25 * step(0.5, fract(m.y * 30.0));
+		float wide_ = size.x * 3.0 + seed;
+		vec2 q = local.xy - slant * 1.05 + size * 0.5;
+		float far = scene_layer(holds, 0, q, 0.012), lit = clamp(far - scene_layer(holds, 0, q + vec2(0.006, 0.016), 0.012), 0.0, 1.0);
+		vec3 hue = 0.62 + 0.38 * cos(vec3(0.0, 1.7, 3.4) + hash(vec2(floor(q.x / 0.15), floor(q.y / 0.33))) * 6.28);
+		if (holds == 1) hue = mix(vec3(0.95, 0.68, 0.42), vec3(0.62, 0.46, 0.34), hash(floor(q / vec2(0.24, 0.36)))); // cartons
+		if (holds == 3 && q.y < 0.63) hue = vec3(1.15, 1.12, 1.05); // washing machines, white
+		c = mix(c, light * (0.2 + 0.5 * hue) + glow * energy * 0.05, far * 0.85) + light * lit * 0.5;
+		q = local.xy - slant * 0.55 + size * 0.5;
+		float mid = scene_layer(holds, 1, q, 0.006);
+		lit = clamp(mid - scene_layer(holds, 1, q + vec2(0.006, 0.014), 0.006), 0.0, 1.0);
+		hue = 0.6 + 0.4 * cos(vec3(0.0, 0.9, 1.9) + sin(q.x * 2.0 + wide_) * 2.0);
+		if (holds == 1) hue = vec3(0.95, 0.66, 0.42);
+		float body = scene_layer(holds, 1, q + vec2(-0.012, -0.01), 0.07), other = scene_layer(holds, 1, q + vec2(0.05, 0.03), 0.05);
+		c = mix(c, light * hue * (0.07 + 0.42 * body * body * (1.15 - 0.75 * other)) * (0.9 + 0.16 * sin(q.x * 70.0 + 3.0 * sin(q.y * 6.0)) * body), mid * 0.97) + light * lit * 0.4;
+		q = local.xy - slant * 0.15 + size * 0.5;
+		float near = scene_layer(holds, 2, q, 0.003);
+		lit = clamp(near - scene_layer(holds, 2, q + vec2(0.004, 0.01), 0.003), 0.0, 1.0);
+		float bulk = scene_layer(holds, 2, q + vec2(0.0, 0.012), 0.05);
+		c = mix(c, light * vec3(0.3, 0.2, 0.15) * (0.25 + 0.6 * bulk), near) + light * lit * 0.4;
+		// The glass itself: dull toward its edges, the lane hardly seen in it.
+		vec2 e_ = min(m, size - m);
+		c *= 0.72 + 0.28 * smoothstep(0.0, 0.22, min(e_.x, e_.y));
+		c += vec3(0.012, 0.014, 0.022) * smoothstep(0.35, 0.9, sin((uv.x + uv.y * 0.6) * 5.0 + seed) * 0.5 + 0.5);
 	} else {
-		// Dark: the sky's faint light, more up; a streak of reflection across.
-		c = vec3(0.02, 0.025, 0.045) + vec3(0.03, 0.035, 0.06) * uv.y;
-		float streak = smoothstep(0.08, 0.0, abs(uv.x - uv.y * 0.6 - 0.2 - 0.3 * hash(vec2(5.0))));
-		c += vec3(0.05, 0.06, 0.09) * streak;
+		vec3 v = normalize(eye - local);
+		vec2 slant = v.xy / max(v.z, 0.1);
+		float b = max(length(fwidth(m)) * 0.5, 0.0008);
+		c = kind == 3 ? stair_head(m, slant, b) : kind == 1 ? lit_room(m, size, slant, glow * energy * 1.7, seed, b) : dark_room(m, size, slant, seed, b);
 	}
-	// The frame round it and the bars between its panes.
-	vec2 e = min(m, size - m);
-	float border = step(min(e.x, e.y), 0.045);
-	vec2 p = fract(uv * panes);
-	vec2 bars2 = min(p, 1.0 - p) / panes * size;
-	float bars = step(min(bars2.x, bars2.y), 0.016);
-	c = mix(c, frame, max(border, bars));
+	// The frame round it and the bars between its panes: rounded, lighter where they look up, their shadow on the glass.
+	vec2 e = min(m, size - m), g = abs(fract(uv * panes) - 0.5) / panes * size, to = size / panes * 0.5 - g;
+	float edge = min(e.x, e.y) - 0.045, bars = min(to.x, to.y) - 0.013, d = min(edge, bars), soft = max(length(fwidth(m)) * 0.5, 0.0005);
+	if (kind != 3) c *= 0.6 + 0.4 * smoothstep(0.0, 0.05, d);
+	float up_ = edge < bars ? (e.y < e.x ? (m.y < size.y * 0.5 ? 1.0 : -0.6) : 0.0) : (to.y < to.x ? sign(fract(uv.y * panes.y) - 0.5) * -1.0 : 0.3);
+	float round_ = edge < bars ? smoothstep(-0.045, 0.0, edge) : smoothstep(-0.013, 0.0, bars);
+	vec3 wood = mix(frame, kind == 0 ? frame : frame * mix(vec3(1.0), room_cloth(40.0, seed) * 2.4, 0.7), 0.8);
+	c = mix(c, wood * (0.8 + 0.5 * up_ * round_) + glow * energy * 0.05 * round_, smoothstep(soft, -soft, d) * (kind == 3 ? 0.0 : 1.0));
 	ALBEDO = c;
 }
