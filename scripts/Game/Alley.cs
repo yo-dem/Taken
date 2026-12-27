@@ -56,6 +56,7 @@ public partial class Alley : Node3D
         Mist();
         Drains();
         Cartons();
+        Scaffold(); // (another way round the corner, over planks: Alley.Scaffold.cs)
         Barrier();
         WineHouse();
 
@@ -133,6 +134,7 @@ public partial class Alley : Node3D
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
             _player.Driver = t => t < 1f ? (Vector2.Zero, 0, false) : t < 14f ? (new Vector2(0f, 1f), 3, false) : (Vector2.Zero, 0, false);
         if (drive == "paw") PawPlant();
+        if (drive == "scaffold") WalkScaffold();
         if (drive == "first") WalkFirst();
         if (drive == "roof") WalkRoof();
         if (drive == "wake") WakeUp();

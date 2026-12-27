@@ -282,7 +282,7 @@ public partial class CatController : CharacterBody3D
         bool toward = !still && _overTo is null && wanted.Normalized().Dot(facing) > 0.5f;
         // How far ahead the edge is, if near: it runs on until it must slow to stop at it, as at a wall.
         float? edgeAt = IsOnFloor() ? EdgeAhead(EdgeStop + Stopping(0.9f) + 0.12f) : null;
-        bool edge = edgeAt is { } slit && !StepBeyond(facing, slit);
+        bool edge = edgeAt is { } slit && !StepBeyond(facing, slit) && !((leap || _runUp > 0f) && SeatBefore(facing, slit));
         // Space toward a top across that is out of its reach, over a drop that would hurt: it stays up there, as long as that way is held.
         var onWay = still ? facing : wanted.Normalized();
         if (leap && edge && OutOfReach(onWay, edgeAt!.Value)) (_stays, leap) = (onWay, false);
@@ -682,6 +682,17 @@ public partial class CatController : CharacterBody3D
     private bool _quick;             // just landed: off again at once, at full speed if asked
     private Vector3 _jumpFrom;       // where the jump began
     private float _jumpYaw;
+
+    /// <summary>Whether something open underneath to get up on (a seat, planks) begins before that edge, or as good as: with Space it goes up there, not down.</summary>
+    private bool SeatBefore(Vector3 facing, float edge)
+    {
+        for (float high = 0.1f; high < HighestUp; high += 0.02f)
+        {
+            var at = GlobalPosition + Vector3.Up * high;
+            if (Ray(at, at + facing * (edge + NarrowGap)) is { Count: > 0 } hit && ((Node)hit["collider"]).HasMeta(Seat)) return true;
+        }
+        return false;
+    }
 
     /// <summary>The highest it jumps up onto (metres): half a block. And the furthest it jumps down.</summary>
     private const float HighestUp = 0.56f, DeepestDown = 2.2f;
