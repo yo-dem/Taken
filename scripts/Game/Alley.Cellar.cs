@@ -317,17 +317,19 @@ public partial class Alley
         for (int i = 0; i < slabs; i++)
         {
             float from = i * Tread, to = Mathf.Min((i + 1) * Tread, end), top = (i + 1) * Rise;
-            var middle = foot + along * (from + to) / 2f + across * (wide + Past) / 2f + Vector3.Up * (top - Thick / 2f);
+            // (Beside the roof's own thickness it ends at it: its edge would lie in the tiles, in one plane with them, and flicker.)
+            float past = foot.Y + top > RoofHigh - Deck ? 0f : Past;
+            var middle = foot + along * (from + to) / 2f + across * (wide + past) / 2f + Vector3.Up * (top - Thick / 2f);
             Vector3 Size(float l, float h, float w) => (along * l).Abs() + (across * w).Abs() + Vector3.Up * h;
-            var drawn = Size(to - from + Nosing, Thick, wide + Past);
+            var drawn = Size(to - from + Nosing, Thick, wide + past);
             Box(middle - along * Nosing / 2f - drawn / 2f, drawn, _stones[i % 2], false);
             if (built)
             {
                 var wall = Size(to - from, foot.Y + top - Thick, wide - 0.05f);
-                Box((middle - across * (Past + 0.05f) / 2f) with { Y = wall.Y / 2f } - wall / 2f, wall, _stones[1], false);
+                Box((middle - across * (past + 0.05f) / 2f) with { Y = wall.Y / 2f } - wall / 2f, wall, _stones[1], false);
             }
             var step = new StaticBody3D { CollisionLayer = CatController.SlabLayer, CollisionMask = 0, Position = middle };
-            step.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Size(to - from, Thick, wide + Past) } });
+            step.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Size(to - from, Thick, wide + past) } });
             _into.AddChild(step);
         }
         // The incline: from half a tread before the first slab up to the landing, half way up each.
