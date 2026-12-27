@@ -116,7 +116,7 @@ public partial class CatController : CharacterBody3D
         if (Driver is null)
         {
             PawHeld = Input.IsActionPressed(Controls.Paw);
-            if (Input.IsActionJustPressed(Controls.Paw)) Paw();
+            if (Controls.PawPressed) Paw();
         }
         if (_scuffle is not null && Scuffling(dt, way, leap)) return;
         StayLow(dt, way, ref rung, ref leap);

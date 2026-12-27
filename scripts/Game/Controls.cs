@@ -13,6 +13,12 @@ public static class Controls
     public const string Trot = "trot", Leap = "leap", Low = "low", Paw = "paw", Memory = "memory", Zoom = "zoom";
     public const string LookLeft = "look_left", LookRight = "look_right", LookUp = "look_up", LookDown = "look_down";
 
+    /// <summary>When a click only took the mouse into the window (milliseconds): it is not a paw's.</summary>
+    public static ulong MouseTaken { private get; set; }
+
+    /// <summary>The paw key (E, a click, X) just pressed.</summary>
+    public static bool PawPressed => Input.IsActionJustPressed(Paw) && (MouseTaken == 0 || Time.GetTicksMsec() - MouseTaken > 150);
+
     public static void Ensure()
     {
         if (InputMap.HasAction(Forward)) return;
@@ -24,6 +30,7 @@ public static class Controls
         Keys(Leap, Key.Space);
         Keys(Low, Key.C);
         Keys(Paw, Key.E);
+        InputMap.ActionAddEvent(Paw, new InputEventMouseButton { ButtonIndex = MouseButton.Left });
         Keys(Memory, Key.Tab, Key.I);
 
         Add(Zoom);

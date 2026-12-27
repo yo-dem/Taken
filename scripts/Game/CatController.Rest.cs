@@ -82,7 +82,7 @@ public partial class CatController
         if (_rousing < 0f)
         {
             if (Cat.CurrentPose != CatPose.Curled || Cat.Slumber < 0.4f || Cat.Gesturing || _startled > 0f || _boltFor > 0f) return false;
-            bool key = Driver is null && (Input.IsActionJustPressed(Controls.Low) || Input.IsActionJustPressed(Controls.Paw) && CushionNear(0.13f) is null);
+            bool key = Driver is null && (Input.IsActionJustPressed(Controls.Low) || Controls.PawPressed && CushionNear(0.13f) is null);
             if (way.LengthSquared() < 0.01f && !leap && !key) return false;
             (_rousing, Cat.Rouses) = (0f, true);
             Idle.Wake();

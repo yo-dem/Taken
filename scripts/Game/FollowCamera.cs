@@ -133,6 +133,7 @@ public partial class FollowCamera : Node3D
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
+                if (Input.MouseMode != Input.MouseModeEnum.Captured) Controls.MouseTaken = Time.GetTicksMsec();
                 Input.MouseMode = Input.MouseModeEnum.Captured;
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }:
