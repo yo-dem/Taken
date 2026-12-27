@@ -185,14 +185,15 @@ public partial class CatController
     private static Vector3 Level(Vector3 v) => v with { Y = 0f };
 
     // A passage near by, or something to push: it looks at its mouth a moment, ears up, once as it comes near, and again now and then standing there.
-    private const float NoticeFrom = 1.8f, NoticeFor = 1.5f, NoticeAgain = 5f;
+    private const float NoticeFrom = 1.2f, NoticeFor = 1.5f, NoticeAgain = 15f;
     private Vector3? _noticed;             // the mouth it has seen
     private float _noticing;               // since when
     private float _noticePitch = -8f;      // how far up it looks at it (degrees)
 
-    // Passages call it from afar, and again; other things only from close by, right before it, and then not again for a long while:
-    // turning to every plant along the lane it seemed distracted (the user's wish).
-    private const float LoadFrom = 1.2f, SmallFrom = 0.9f, PlantFrom = 0.6f, SmallFor = 0.9f, NoticeRest = 60f;
+    // Passages call it, and again; other things only from right by them (measured from its middle: its nose is 10 cm on), then not
+    // again for minutes, and never one after another: turning to every plant it seemed distracted (the user's wish, asked twice).
+    private const float LoadFrom = 0.7f, SmallFrom = 0.4f, PlantFrom = 0.3f, SmallFor = 0.9f, NoticeRest = 180f, GlanceRest = 15f;
+    private float _glanced = -GlanceRest; // when it last glanced at such a thing
     private readonly System.Collections.Generic.Dictionary<object, float> _seenLast = [];
     private bool _glance; // only a glance at it, then on
 
@@ -238,12 +239,13 @@ public partial class CatController
         void See(Vector3 at, Vector3 onward, float within, object? once = null)
         {
             var to = Level(at - eyes);
-            if (_noticed is not null || to.Length() > within || to.Length() < (once is Plant ? 0.15f : 0.35f) || to.Dot(Level(onward)) < 0f || Mathf.Abs(at.Y - eyes.Y) > 0.4f) return;
+            if (_noticed is not null || to.Length() > within || to.Length() < (once is null or Pushable ? 0.35f : 0.12f) || to.Dot(Level(onward)) < 0f || Mathf.Abs(at.Y - eyes.Y) > 0.4f) return;
             if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z))) > (once is null ? 1.7f : 0.8f) || Ray(eyes, at).Count > 0) return;
             if (once is not null)
             {
+                if (_time - _glanced < GlanceRest) return;
                 if (_seenLast.TryGetValue(once, out float then) && _time - then < NoticeRest) return;
-                _seenLast[once] = _time;
+                _seenLast[once] = _glanced = _time;
             }
             (_noticed, _noticing, _glance, _noticePitch) = (at, 0f, once is not null, -8f);
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"NOTICE {_time:0.00}s {at} from {GlobalPosition}");

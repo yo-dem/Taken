@@ -11,11 +11,8 @@ public sealed partial class Hung : Node3D
     public required Drawing Of;
 
     /// <summary>How far aside of it the cat may be (metres).</summary>
-    public float Aside = 0.5f;
+    public float Aside = 0.75f;
 
     /// <summary>From how far before it the cat sees it (metres).</summary>
     public float From = Memory.SeenFrom;
-
-    /// <summary>Going by is enough: neither the cat nor the view need be turned toward it.</summary>
-    public bool Passing;
 }

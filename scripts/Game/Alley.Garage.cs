@@ -77,7 +77,7 @@ public partial class Alley
         _bowls.Add(bowl);
         // By the way in, on the wall at one's side: seen as soon as the cat is in, whichever way it looks.
         var first = Picture(room, new Vector3(Left + 0.01f, 0.6f, -1.62f), Drawing.Together);
-        (first.RotationDegrees, first.Aside, first.From, first.Passing) = (new Vector3(0f, 90f, Drawing.Together.Tilt), 0.75f, 1.75f, true);
+        first.RotationDegrees = new Vector3(0f, 90f, Drawing.Together.Tilt);
         BehindPicture(room); // the other one, stood on the floor, and what is behind it
 
         // All one can stand on is within a jump (CatController.HighestUp) of the floor or of something lower beside it: chair, bench;

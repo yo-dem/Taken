@@ -234,7 +234,7 @@ public partial class FollowCamera : Node3D
     }
 
     // How high over the cat's feet the view is held (metres): more, and the cat is lower in it, with more to see ahead.
-    private static readonly float High = Taken.Tools.Shot.Number("camhigh", 0.21f);
+    private static readonly float High = Taken.Tools.Shot.Number("camhigh", 0.25f);
 
     // A point above the cat; looking up, lower, nearly at the ground (the camera goes down
     // with it, behind the cat, to look up at the sky).
