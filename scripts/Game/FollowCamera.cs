@@ -233,16 +233,19 @@ public partial class FollowCamera : Node3D
         _camera.Fov = times == 1f ? Wide : 2f * Mathf.RadToDeg(Mathf.Atan(Mathf.Tan(Mathf.DegToRad(Wide / 2f)) / times));
     }
 
-    // A point just above the cat's back; looking up, lower, nearly at the ground (the camera goes down
+    // How high over the cat's feet the view is held (metres): more, and the cat is lower in it, with more to see ahead.
+    private static readonly float High = Taken.Tools.Shot.Number("camhigh", 0.15f);
+
+    // A point above the cat; looking up, lower, nearly at the ground (the camera goes down
     // with it, behind the cat, to look up at the sky).
-    private Vector3 Aim() => Target!.GlobalPosition + new Vector3(0f, 0.09f + ZoomRise * _near - LookUpDrop * Mathf.SmoothStep(0f, Mathf.DegToRad(17f), Mathf.Max(Pitch, 0f)), 0f);
+    private Vector3 Aim() => Target!.GlobalPosition + new Vector3(0f, High + ZoomRise * _near - LookUpDrop * Mathf.SmoothStep(0f, Mathf.DegToRad(17f), Mathf.Max(Pitch, 0f)), 0f);
 
     // Looking up (as Roads does): past level the camera does not go round under the cat; it comes down
     // nearly to the ground, closer, and tilts its view up, so the sky fills the screen.
-    // How much lower it goes (metres): down to 4.5 cm off the ground, no lower: the spheres that feel
+    // How much lower it goes: down to 4.5 cm off the ground, no lower: the spheres that feel
     // for walls round the view must not touch the floor (they did, and the camera shook, rising and
     // falling back).
-    private const float LookUpDrop = 0.045f;
+    private static readonly float LookUpDrop = High - 0.045f;
     private const float LookUpCloser = 0.45f; // how much nearer, looking right up
 
     // Where the opening glide has got to: how far, how much higher and how much aside. It slows to
