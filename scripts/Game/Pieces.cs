@@ -25,16 +25,25 @@ public sealed class Pieces
     {
         var tool = Of(colour);
         int n = rings[0].Length;
-        // Which way round its rings run is worked out, so that its faces always look outward.
+        // Which way round its rings run is worked out, so that its faces always look outward: from the room it holds, its ends
+        // closed (more or less than none), right for any shape. (Faces looking away from its middle would not do: a wide flat foot
+        // under a tall stem was turned inside out, and its underside flickered in the table's top.)
         var middle = Vector3.Zero;
         foreach (var ring in rings) foreach (var p in ring) middle += p / (n * rings.Count);
         float outward = 0f;
         for (int r = 0; r + 1 < rings.Count; r++)
             for (int i = 0; i < n; i++)
             {
-                Vector3 a = rings[r][i], b = rings[r][(i + 1) % n], c = rings[r + 1][i];
-                outward += (b - a).Cross(c - a).Dot(a - middle);
+                Vector3 a = rings[r][i], b = rings[r][(i + 1) % n], c = rings[r + 1][i], d = rings[r + 1][(i + 1) % n];
+                Holds(a, b, c);
+                Holds(b, d, c);
             }
+        for (int i = 2; i < n; i++)
+        {
+            Holds(rings[0][0], rings[0][i], rings[0][i - 1]);
+            Holds(rings[^1][0], rings[^1][i - 1], rings[^1][i]);
+        }
+        void Holds(Vector3 a, Vector3 b, Vector3 c) => outward += (b - a).Cross(c - a).Dot(a - middle);
         void Face(Vector3 a, Vector3 b, Vector3 c)
         {
             if ((b - a).Cross(c - a).LengthSquared() < 1e-14f) return;
