@@ -20,7 +20,8 @@ public partial class Alley
             ("press", _first, new(2.05f, F, -1.9f), new(2.05f, F, -1.2f)), ("behind the press", _first, new(1.55f, F, -1.8f), new(2.05f, F, -0.9f)), ("ladder", _first, new(1.53f, F, -1.8f), new(1.53f, F, -0.95f)),
             ("rack", _first, new(0f, F, -2.35f), new(-0.55f, F, -2.35f)), ("rack aslant", _first, new(-0.2f, F, -1.6f), new(-0.55f, F, -2.5f)),
             ("by the hearth", _first, new(0.4f, F, -4.3f), new(-0.55f, F, -4.3f)), ("past the hearth", _first, new(0.4f, F, -5.1f), new(-0.55f, F, -5.4f)), ("casks", _first, new(1.55f, F, -5f), new(1.55f, F, -5.68f)), ("jug", _first, new(1.9f, F, -5f), new(1.9f, F, -5.68f)),
-            ("bench", _end, new(2f, F, -1.9f), new(2f, F, -0.95f)), ("bench, far in", _end, new(1.75f, F, -1.8f), new(2.3f, F, -0.9f)), ("onto the table", _first, new(2.9f, F, -1.75f), new(2.9f, 0.545f, -1.1f)),
+            ("bench", _end, new(2f, F, -1.9f), new(2f, F, -0.95f)), ("bench, far in", _end, new(1.75f, F, -1.8f), new(2.3f, F, -0.9f)), ("scooter", _end, new(2.45f, F, -2.47f), new(3.18f, F, -2.47f)), ("behind the scooter", _end, new(2.5f, F, -3.42f), new(3.2f, F, -3.3f)),
+            ("telescope", _first, new(0.75f, RoofHigh + 0.005f, -5.45f), new(0.6f, RoofHigh + 0.005f, -5.98f)), ("lemon", _first, new(0.15f, RoofHigh + 0.005f, -5.75f), new(-0.35f, RoofHigh + 0.005f, -5.73f)), ("onto the table", _first, new(2.9f, F, -1.75f), new(2.9f, 0.545f, -1.1f)),
         ];
         int from = (int)Shot.Number("n", 0f), shown = -1, gait = (int)Shot.Number("gait", 2f);
         float near = 9f, high = 0f;

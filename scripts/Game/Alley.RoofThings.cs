@@ -77,10 +77,12 @@ public partial class Alley
         foreach (float at in new[] { 0.15f, 0.3f, 0.45f }) own.Turned(tube, [new(0.034f, at), new(0.034f, at + 0.014f)], 12, Brass * 1.1f);
         own.Turned(tube, [new(0.039f, 0.46f), new(0.041f, 0.54f), new(0.036f, 0.54f), new(0.034f, 0.5f)], 12, Brass);
         lines.Rod(eye - aim * 0.3f, eye + aim * 0.3f, Line, Brass, 4);
-        Stands(new Vector3(0.42f, H, CellarBack), new Vector3(0.36f, 0.85f, 0.52f), Brass);
+        // (One goes between its legs.)
+        for (int i = 0; i < 3; i++) Post((eye with { Y = H }) + new Vector3(0f, 0f, 0.205f).Rotated(Vector3.Up, 0.5f + i * Mathf.Tau / 3f) - Vector3.Up * 0.02f, 0.045f, 0.4f);
+        Stands(new Vector3(eye.X - 0.17f, H + 0.32f, eye.Z - 0.17f), new Vector3(0.34f, 0.56f, 0.34f), Brass);
 
         // The lemon tree, in the corner past the stairwell.
-        var pot = new Vector3(-0.4f, H, -5.98f);
+        var pot = new Vector3(CellarLeft + 0.216f, H, CellarBack + 0.216f); // right in the corner: no slot behind it
         own.Turned(At(pot), [new(0.15f, 0f), new(0.2f, 0.25f), new(0.215f, 0.25f), new(0.215f, 0.3f), new(0.18f, 0.3f), new(0.175f, 0.27f)], 12, Clay);
         own.Disc(pot + Vector3.Up * 0.272f, Vector3.Up, 0.177f, 0.01f, Earth, 12);
         own.Turned(At(pot), [new(0.19f, 0.14f), new(0.198f, 0.15f), new(0.2f, 0.17f), new(0.19f, 0.18f)], 12, Clay * 1.15f, ends: false);
@@ -95,7 +97,11 @@ public partial class Alley
         }
         Rounds(lines, At(pot), Foliage, 4, new(0.16f, 0f), new(0.2f, 0.3f));
         Rounds(lines, At(crown), Foliage, 0, new Vector2(0.27f, 0f));
-        Stands(new Vector3(CellarLeft, H, CellarBack), new Vector3(StairLeft - CellarLeft, 0.9f, LandingFront - 0.02f - CellarBack), Foliage);
+        Vector3 potMin = pot - new Vector3(0.215f, 0f, 0.215f), potSize = new(0.43f, 1.2f, 0.43f);
+        var potBody = Solids(potMin, potSize, (pot + new Vector3(-0.03f, 0.3f, -0.03f), new Vector3(0.06f, 0.7f, 0.06f)));
+        Rounded(potBody, pot + Vector3.Up * 0.15f, 0.205f, 0.3f);
+        Vanishes(_roof, own, lines, potBody, potSize, Foliage);
+        (own, lines) = (new Pieces(), new Pieces());
 
         // A trough of tomatoes and salad by the parapet, their canes tied at the top.
         const float T0 = -4.18f, T1 = -2.08f, Tx = 3.34f, Deep = 0.22f;

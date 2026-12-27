@@ -102,11 +102,24 @@ public partial class Alley
         Stands(1.8f, 2.68f, Back, Back + 0.05f, 1.95f);
 
         const float Sx = 2.92f, Sz = -3.08f; // where its back wheel stands, close by the wall
-        Scooter(room, new Vector3(Sx, 0f, Sz), -90f);
-        Top(Sx - 0.15f, Sx + 0.13f, Sz - 0.5f * Smaller, Sz + 0.37f * Smaller, 0.75f);  // seat and carrier
-        Top(Sx - 0.18f, Sx + 0.18f, Sz + 0.37f * Smaller, Sz + 0.84f * Smaller, 0.245f); // where the feet go
-        Stands(Sx - 0.2f, Right, Sz + 0.84f * Smaller, Sz + 1.4f * Smaller, 1.05f);
-        Stands(Sx + 0.13f, Right, Sz - 0.55f * Smaller, Sz + 0.84f * Smaller, 1.05f);
+        var scooterLooks = Scooter(room, new Vector3(Sx, 0f, Sz), -90f);
+        // Under it one gets through, before the engine, and along the wall behind it.
+        (Vector3, Vector3) Block(float x0, float x1, float y0, float y1, float z0, float z1) => (new Vector3(x0, y0, Sz + z0 * Smaller), new Vector3(x1 - x0, y1 - y0, (z1 - z0) * Smaller));
+        Vector3 longMin = new(Sx - 0.22f, 0f, Sz - 0.55f * Smaller), longSize = new(Right - Sx + 0.22f, 1.05f, 1.95f * Smaller);
+        var seat = Solids(longMin, longSize,
+            Block(Sx - 0.15f, Sx + 0.15f, 0f, 0.4f, -0.21f, 0.37f),            // wheel, engine, the stand's feet
+            Block(Sx - 0.15f, Sx + 0.13f, 0.3f, Floor + 0.75f, -0.5f, 0.37f)); // the shell; seat and carrier
+        seat.RemoveMeta(CatController.NoClimb);
+        // Where the feet go: up onto it by its edge, as onto a chair, open under it.
+        var step = Solids(longMin, longSize, Block(Sx - 0.18f, Sx + 0.18f, 0.215f, Floor + 0.273f, 0.37f, 0.84f));
+        step.RemoveMeta(CatController.NoClimb);
+        step.SetMeta(CatController.Seat, true);
+        var front_ = Solids(longMin, longSize,
+            Block(Sx - 0.07f, Sx + 0.07f, 0f, 0.5f, 0.93f, 1.35f),             // its other wheel
+            Block(Sx - 0.2f, Right, 0.25f, 1.05f, 0.84f, 1.4f),                // the shield, the handlebar
+            Block(Sx + 0.13f, Right, 0.3f, 1.05f, -0.55f, 0.84f));             // nothing drops down behind it from the seat
+        foreach (var (part, its) in new (StaticBody3D, List<ShaderMaterial>)[] { (seat, scooterLooks), (step, []), (front_, []) })
+            _screens.Add(new Screen(part, new Aabb(-longSize / 2f, longSize), its) { Furniture = true, OnlyUnder = true, Low = 0.2f - longSize.Y / 2f });
 
         Shelves(room, Back);
         Top(2.86f, Right, Back, Back + 0.86f, ShelvesHigh);
@@ -264,7 +277,7 @@ public partial class Alley
     // ---- The scooter ----
 
     /// <summary>An old scooter on its stand, its back wheel's hub over a point, its front toward +X turned by yaw.</summary>
-    private void Scooter(Node3D into, Vector3 at, float yaw)
+    private List<ShaderMaterial> Scooter(Node3D into, Vector3 at, float yaw)
     {
         var scooter = new Node3D { Name = "Scooter", Position = at, RotationDegrees = new Vector3(0f, yaw, 0f), Scale = Vector3.One * Smaller };
         into.AddChild(scooter);
@@ -303,9 +316,9 @@ public partial class Alley
         p.Box(V(-0.08f, 0.8135f, 0.03f), V(0.13f, 0.004f, 0.03f), Cream * 0.8f, new Vector3(0f, 24f, 1f));
         p.Box(V(-0.08f, 0.8145f, 0.03f), V(0.11f, 0.004f, 0.026f), Cream * 0.85f, new Vector3(0f, -38f, 1f));
         // Where the feet go, a ribbed mat on it.
-        p.Loft([Floorboard(0.36f, 0.24f), Floorboard(0.6f, 0.225f), Floorboard(0.84f, 0.24f), Floorboard(0.93f, 0.3f)], OldTeal);
+        p.Loft([Floorboard(0.36f, 0.27f), Floorboard(0.6f, 0.258f), Floorboard(0.84f, 0.268f), Floorboard(0.93f, 0.31f)], OldTeal);
         Vector3[] Floorboard(float x, float y) => [V(x, y - 0.03f, -0.13f), V(x, y + 0.02f, -0.19f), V(x, y + 0.03f, -0.15f), V(x, y + 0.03f, 0.15f), V(x, y + 0.02f, 0.19f), V(x, y - 0.03f, 0.13f)];
-        for (int i = 0; i < 6; i++) p.Box(V(0.63f, 0.2595f, -0.1f + i * 0.04f), V(0.36f, 0.007f, 0.018f), Rubber);
+        for (int i = 0; i < 6; i++) p.Box(V(0.63f, 0.2925f, -0.1f + i * 0.04f), V(0.36f, 0.007f, 0.018f), Rubber);
         // The shield before the legs, bent back at its sides, a cream edge round it.
         Vector3[] Shield(float y, float x, float half) => [V(x - 0.05f, y, -half), V(x + 0.012f, y, -half * 0.6f), V(x + 0.03f, y, 0f), V(x + 0.012f, y, half * 0.6f), V(x - 0.05f, y, half), V(x - 0.065f, y, half * 0.97f), V(x - 0.012f, y, half * 0.55f), V(x - 0.012f, y, -half * 0.55f), V(x - 0.065f, y, -half * 0.97f)];
         p.Loft([Shield(0.25f, 0.9f, 0.185f), Shield(0.42f, 0.95f, 0.235f), Shield(0.62f, 0.955f, 0.24f), Shield(0.78f, 0.945f, 0.2f), Shield(0.88f, 0.93f, 0.12f)], OldTeal);
@@ -366,7 +379,14 @@ public partial class Alley
         p.Box(V(-0.345f, 0.42f), V(0.006f, 0.12f, 0.14f), Cream, new Vector3(0f, 0f, -14f));
         foreach (float s in new[] { -1f, 1f }) p.Bent(0.007f, Steel, V(-0.2f, 0.68f, s * 0.1f), V(-0.29f, 0.79f, s * 0.11f), V(-0.5f, 0.795f, s * 0.11f));
         foreach (float x in new[] { -0.3f, -0.4f, -0.5f }) p.Rod(V(x, 0.795f, -0.11f), V(x, 0.795f, 0.11f), 0.006f, Steel);
-        p.Into(scooter, Plain);
+        // What is left of it when it vanishes: its wheels, and its shape seen from the side.
+        var lines = new Pieces();
+        foreach (float hub in new[] { 0f, Base }) lines.Ring(new Transform3D(axle, V(hub, R + 0.01f)), R, Line, Line, 24, Cream, 4);
+        lines.Bent(Line, Cream, V(0.36f, 0.27f), V(0.84f, 0.27f), V(0.9f, 0.62f), V(0.9f, 0.98f));
+        lines.Bent(Line, Cream, V(0.36f, 0.27f), V(0.34f, 0.74f), V(-0.27f, 0.78f), V(-0.34f, 0.55f), V(0.1f, 0.32f), V(0.36f, 0.27f));
+        lines.Bent(Line, Cream, V(Base, R + 0.01f), V(0.985f, 0.6f), V(0.9f, 0.98f));
+        lines.Rod(V(0.86f, 0.985f, -0.33f), V(0.86f, 0.985f, 0.33f), Line, Cream, 4);
+        return Outlined(scooter, p, lines, OldTeal);
     }
 
     // ---- Barrels ----

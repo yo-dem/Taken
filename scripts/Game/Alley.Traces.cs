@@ -125,7 +125,11 @@ public partial class Alley
     /// A large thing of many parts that vanishes when it hides the cat, as the cartons do: what it is made of, the few lines
     /// that are left of it, and what is solid of it (the camera takes no notice of that).
     /// </summary>
-    private void Vanishes(Node3D into, Pieces made, Pieces lines, StaticBody3D body, Vector3 size, Color colour)
+    private void Vanishes(Node3D into, Pieces made, Pieces lines, StaticBody3D body, Vector3 size, Color colour) =>
+        _screens.Add(new Screen(body, new Aabb(-size / 2f, size), Outlined(into, made, lines, colour)) { Furniture = true });
+
+    /// <summary>Draws such a thing, and the lines that are left of it once it is gone.</summary>
+    private List<ShaderMaterial> Outlined(Node3D into, Pieces made, Pieces lines, Color colour)
     {
         var looks = new List<ShaderMaterial>();
         made.Into(into, c => { var look = VanishingPaper(Plain(c)); looks.Add(look); return look; });
@@ -133,7 +137,7 @@ public partial class Alley
         var outline = lines.Into(into, _ => ink);
         (outline.Visible, outline.CastShadow) = (false, GeometryInstance3D.ShadowCastingSetting.Off);
         _outlines[looks[0]] = (outline, ink);
-        _screens.Add(new Screen(body, new Aabb(-size / 2f, size), looks) { Furniture = true });
+        return looks;
     }
 
     /// <summary>The same for a wooden crate.</summary>

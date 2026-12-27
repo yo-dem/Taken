@@ -80,6 +80,7 @@ public partial class Alley
         public bool Gone;
         public bool Furniture; // not one of the cartons (for the checks that jump onto those)
         public bool OnlyUnder; // solid to the view, and never gone, but with the cat under it (what stands on it would hang in the air)
+        public float Low;      // under it: lower than this (from its middle)
         public bool Under;     // the cat is under it
     }
 
@@ -102,7 +103,7 @@ public partial class Alley
             bool within = screen.Room.Grow(0.08f).HasPoint(from), hides = within || screen.Room.Grow(0.03f).IntersectsSegment(from, to);
             if (screen.OnlyUnder)
             {
-                bool under = screen.Room.Grow(screen.Under ? 0.12f : 0f).HasPoint(to) && to.Y < 0f;
+                bool under = screen.Room.Grow(screen.Under ? 0.12f : 0f).HasPoint(to) && to.Y < screen.Low;
                 if (under != screen.Under) _view.Ignore(screen.Body, screen.Under = under);
                 if (!under) (within, hides) = (false, false);
             }
