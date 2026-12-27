@@ -8,7 +8,7 @@ puzzles. Wordless environmental storytelling. PC only (keyboard/mouse and gamepa
 Godot 4.8 .NET, C# (.NET 10). No Blender: level pieces come from Godot primitives, CSG and
 GridMap or small C# generators; the cat is generated in C# as rigid papercraft segments on a
 code-driven skeleton with procedural animation. The user is a software engineer learning Godot
-(plan in `docs/FASE-0.md`). Reply in Italian; code, comments and this file in English.
+(plan in `docs/FASE-0.md`). The plan for the whole game (6-8 hours, five places, out by the end of June 2028, who does what) is `docs/PIANO.md`. Reply in Italian; code, comments and this file in English.
 
 ## Layout
 
