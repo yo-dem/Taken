@@ -82,9 +82,10 @@ public partial class Alley : Node3D
         });
 
         // It begins on the roof (Alley.Roof.cs); for checking (drive=), by default in the other.
-        bool begins = !Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("at");
-        _player = new CatController { Name = "Player", Position = Shot.Args.ContainsKey("onwall") ? _first.ToGlobal(new Vector3(1.95f, RoofHigh + ParapetHigh + 0.01f, CellarBack - OuterWall / 2f)) : begins ? _first.ToGlobal(RoofStarts) : new Vector3(1.8f, 0f, 2.5f) };
-        if (begins) _player.Rotation = new Vector3(0f, Mathf.Pi / 2f, 0f);
+        bool begins = (!Shot.Args.ContainsKey("drive") || Shot.Args["drive"] == "wake") && !Shot.Args.ContainsKey("at");
+        _player = new CatController { Name = "Player", Position = Shot.Args.ContainsKey("onwall") ? _first.ToGlobal(new Vector3(1.95f, RoofHigh + ParapetHigh + 0.01f, CellarBack - OuterWall / 2f)) : begins ? _first.ToGlobal(RoofBed) : new Vector3(1.8f, 0f, 2.5f) };
+        // Asleep on its bed. (On the parapet, for checking, it sits.)
+        if (begins) (_player.Rotation, _player.Sleeps) = (new Vector3(0f, Mathf.Pi / 2f, 0f), !Shot.Args.ContainsKey("onwall"));
         if (Shot.Args.TryGetValue("at", out var place) && place.Split(',') is [var px, var pz]) // at=x,z puts the cat there
             _player.Position = new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0.1f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture));
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
@@ -99,7 +100,7 @@ public partial class Alley : Node3D
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? -Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
-        if (begins) _view.Pitch = Mathf.DegToRad(-5f); // the sky in it
+        if (begins) _view.Pitch = Mathf.DegToRad(-12f); // the bed, the town over the parapet, the sky
         AddChild(_view);
         _view.Ignore(_player);
         _player.View = _view;
@@ -132,6 +133,7 @@ public partial class Alley : Node3D
         if (drive == "paw") PawPlant();
         if (drive == "first") WalkFirst();
         if (drive == "roof") WalkRoof();
+        if (drive == "wake") WakeUp();
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();
         if (drive == "chair") AboutChair();

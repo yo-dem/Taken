@@ -185,6 +185,7 @@ public partial class Alley
                 l.Rod(new Vector3(Left + x, 0f, RackZ + z * RackLong / 2f), new Vector3(Left + x, 1f, RackZ + z * RackLong / 2f), Line, Oak, 4);
             }
         Stands(Left, Left + 0.3f, RackZ - 0.5f, RackZ + 0.5f, 1.02f, Oak);
+        CellarThings();
     }
 
     /// <summary>Upright staves held by hoops, wider below; boards laid over the back half, the must in the other.</summary>

@@ -59,13 +59,15 @@ public partial class CatController : CharacterBody3D
         Cat = Other ?? new PaperCat { Name = "Cat" };
         SetMeta(NoClimb, true); // no cat jumps onto another
         AddChild(Cat);
-        Cat.Transition(CatPose.Sitting); // sits, in its pose, from the first frame
+        Cat.Transition(Sleeps ? CatPose.Curled : CatPose.Sitting); // in its pose from the first frame
         Idle = new CatIdle(Cat, IdleSeed)
         {
             Log = Taken.Tools.Shot.Args.ContainsKey("idlelog"),
             // Room on the floor round it for a gesture or a pose that reaches out.
             Room = (half, ahead, behind) => !IsOnFloor() || (Supported(GlobalPosition, Rotation.Y, half, ahead, behind) && LevelUnder(half, ahead, behind)),
         };
+
+        if (Sleeps) Idle.Sleep();
 
         // A capsule lying along the body, from the chest to the haunches, its bottom at the paws.
         AddChild(new CollisionShape3D

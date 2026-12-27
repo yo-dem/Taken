@@ -6,13 +6,13 @@ namespace Taken.Game;
 
 /// <summary>
 /// Where the level begins: the roof of the wine maker's house, a quiet place under the sky. A pergola with a vine and
-/// bulbs in it, a chair, a cushion, pots along the parapet, the warm light of the cellar coming up the stairwell; on one
+/// bulbs in it, the kitten's bed and all that is about it (Alley.RoofThings.cs), the warm light of the cellar coming up the stairwell; on one
 /// side the city far off, on the other the lane one is going down to.
 /// </summary>
 public partial class Alley
 {
     private const float ParapetHigh = 0.3f;
-    private static readonly Vector3 RoofStarts = new(1.95f, RoofHigh, -4.75f); // (in the first lane's space) looking out at the city, the way down behind it
+    private static readonly Vector3 RoofStarts = new(1.95f, RoofHigh, -4.75f); // (in the first lane's space) between its bed and the pergola: where drive=roof begins
 
     private Node3D _roof = null!;
 
@@ -96,12 +96,14 @@ public partial class Alley
         Bottle(p, new Vector3(2.88f, RoofHigh + 0.3f, -2.36f), GreenGlass, 1.2f);
         p.Turned(new Transform3D(Basis.Identity, new Vector3(2.76f, RoofHigh + 0.3f, -2.3f)), [new(0.022f, 0f), new(0.022f, 0.004f), new(0.004f, 0.008f), new(0.004f, 0.045f), new(0.022f, 0.06f), new(0.024f, 0.09f)], 9, Glass);
         Solid(new Vector3(2.72f, RoofHigh + 0.3f, -2.42f), new Vector3(0.24f, 0.14f, 0.18f));
-        Cushion(ground, new Vector3(1.6f, 0f, -2.7f), 0.2f);
+        LanternBase(p, new Vector3(2.66f, RoofHigh + 0.3f, -2.5f));
+        Night.Panel(_roof, new Vector3(2.66f, RoofHigh + 0.405f, -2.5f), new Vector3(0.05f, 0.09f, 0.05f), Warm, 2.2f);
+        RoofThings(p, ground);
         p.Into(_roof, Plain);
 
         // Pots along the parapet.
         Color red = new(0.92f, 0.42f, 0.38f), white = new(0.93f, 0.9f, 0.82f), blue = new(0.5f, 0.58f, 0.86f);
-        foreach (var (x, z, kind, flower) in new[] { (3.44f, -4.55f, 0, red), (3.42f, -4.75f, 2, white), (0.95f, -6.14f, 1, blue), (1.2f, -6.12f, 2, blue), (1.5f, -0.96f, 0, white), (2.75f, -0.95f, 1, red) })
+        foreach (var (x, z, kind, flower) in new[] { (0.08f, -6.16f, 0, red), (1.12f, -6.14f, 2, white), (0.95f, -6.14f, 1, blue), (2.62f, -6.12f, 2, blue), (0.26f, -6.18f, 0, white), (2.18f, -0.96f, 1, red) })
             Potted(_first.ToGlobal(new Vector3(x, RoofHigh, z)), kind, flower);
 
         Around();
@@ -161,7 +163,7 @@ public partial class Alley
 
         // The bulbs: to and fro under the beams, then over to a pole by the lane.
         float under = RoofHigh + High - 0.02f;
-        Vector3 pole = new(0.35f, RoofHigh + 1.75f, -0.95f);
+        Vector3 pole = new(0.35f, RoofHigh + 1.75f, CellarFront - 0.025f);
         p.Rod(pole with { Y = RoofHigh }, pole, 0.018f, Iron * 1.2f);
         var stand = new StaticBody3D { Position = pole with { Y = RoofHigh + 0.5f } };
         stand.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.04f, 1f, 0.04f) } });
@@ -181,7 +183,7 @@ public partial class Alley
         String(new(X0, under, Z1), pole, 6, 0.14f);
         String(new(X0, under, Z0), new(-0.6f, RoofHigh + 1.7f, -6.2f), 8, 0.2f);
         p.Rod(new Vector3(-0.6f, RoofHigh + ParapetHigh, -6.22f), new Vector3(-0.6f, RoofHigh + 1.72f, -6.22f), 0.018f, Iron * 1.2f);
-        foreach (var (at, energy, range) in new[] { (new Vector3(2.2f, RoofHigh + 1.25f, -3.1f), 1.5f, 3.6f), (new Vector3(0.5f, RoofHigh + 1.3f, -5.2f), 0.6f, 2.6f), (new Vector3(0.7f, RoofHigh + 1.3f, -1.4f), 0.6f, 2.4f) })
+        foreach (var (at, energy, range) in new[] { (new Vector3(2.2f, RoofHigh + 1.25f, -3.1f), 1.5f, 3.6f), (new Vector3(1.4f, RoofHigh + 1.2f, -5.1f), 0.9f, 2.8f), (new Vector3(0.7f, RoofHigh + 1.3f, -1.4f), 0.6f, 2.4f) })
             _roof.AddChild(new OmniLight3D { Position = at, LightColor = new Color(1f, 0.7f, 0.42f), LightEnergy = energy, OmniRange = range, OmniAttenuation = 1.1f, LightVolumetricFogEnergy = 0.4f });
     }
 
@@ -204,6 +206,18 @@ public partial class Alley
 
     // ---- For checking ----
 
+    /// <summary>drive=wake: the beginning, asleep; after four seconds off its bed (way=&lt;degrees&gt; from the view's forward, gait=).</summary>
+    private void WakeUp()
+    {
+        float said = 0f;
+        var way = Vector2.Down.Rotated(Mathf.DegToRad(Shot.Number("way", 0f)));
+        _player.Driver = t =>
+        {
+            if (t > said) { said = t + 0.5f; GD.Print($"WAKE {t:0.0}s {_player.Cat.CurrentPose.Name} asleep={_player.Idle.Asleep} at={_first.ToLocal(_player.GlobalPosition):0.00}"); }
+            return t is > 4f and < 6.5f ? (way, (int)Shot.Number("gait", 3f), false) : (Vector2.Zero, 0, false);
+        };
+    }
+
     /// <summary>
     /// drive=roof: from the beginning down the stair, through the cellar, out under the shutter, and all the way back up
     /// (gait= 2 or 3); says each LEG, THERE or LATE. back=&lt;s&gt; turns back for so long, every five seconds.
@@ -223,7 +237,7 @@ public partial class Alley
         if (Shot.Args.ContainsKey("mad"))
         {
             var random = new RandomNumberGenerator { Seed = (ulong)Shot.Number("seed", 1f) };
-            Vector3[] places = [RoofStarts, new(Mid, RoofHigh, -1.25f), route[4], route[5], new(3.28f, First / 2f + 0.03f, -3.9f), new(1.4f, CellarFloor, -2f), new(2.5f, CellarFloor, -5f), new(3.3f, RoofHigh, -1.2f), new(0.3f, CellarFloor, -4.5f), new(Mid, (Second + RoofHigh) / 2f + 0.03f, -3.7f)];
+            Vector3[] places = [RoofStarts, new(Mid, RoofHigh, -1.25f), route[4], route[5], new(3.28f, First / 2f + 0.03f, -3.9f), new(1.4f, CellarFloor, -2f), new(2.5f, CellarFloor, -5f), new(2.6f, RoofHigh, -1.65f), new(0.3f, CellarFloor, -4.5f), new(1.6f, RoofHigh, -6.05f), new(3.42f, RoofHigh, -1.45f), new(3.15f, RoofHigh, -4.38f), new(0.1f, RoofHigh, -6f), new(2.2f, CellarFloor, -1.75f), new(2.35f, CellarFloor, -3.9f), new(-0.4f, CellarFloor, -1.4f), new(3f, CellarFloor + 0.55f, -1.15f), new(3.2f, RoofHigh + 0.36f, -5.2f), new(Mid, (Second + RoofHigh) / 2f + 0.03f, -3.7f)];
             if (Shot.Args.ContainsKey("kerb")) places = [new(0.4f, Pavement, 1.5f), new(1f, 0f, 0.8f), new(0.3f, 0f, 0.6f), new(1.2f, 0f, 1.8f)]; // about the pavement's round end
             float until = 0f, since = 0f, set = 0f;
             var (way, spot, going, place) = (Vector2.Zero, Vector3.Zero, 3, 0);

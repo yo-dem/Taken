@@ -108,13 +108,13 @@ public partial class Alley
         };
     }
 
-    /// <summary>drive=bed: the same by the cushion, to sleep on it.</summary>
+    /// <summary>drive=bed: the same by the cushion, to sleep on it (which=&lt;n&gt; another: 0 and 1 in the garage, 2 to 4 on the roof; below=&lt;m&gt; from so much lower, for a seat).</summary>
     private void GoSleep()
     {
-        var bed = _cushions[0];
+        var bed = _cushions[(int)Shot.Number("which", 0f)];
         float from = Mathf.DegToRad(Shot.Number("from", 270f)), said = 0f;
         _player.View = null;
-        _player.Position = bed + new Vector3(Mathf.Sin(from), 0f, Mathf.Cos(from)) * Shot.Number("off", 0.45f);
+        _player.Position = bed + new Vector3(Mathf.Sin(from), 0f, Mathf.Cos(from)) * Shot.Number("off", 0.45f) + Vector3.Down * Shot.Number("below", 0f);
         _player.Rotation = new Vector3(0f, from + Mathf.Pi + Mathf.DegToRad(Shot.Number("facing", 0f)), 0f);
         if (Shot.Args.ContainsKey("across"))
         {
@@ -219,10 +219,10 @@ public partial class Alley
         };
     }
 
-    /// <summary>drive=drink: before the bowl of milk (from=&lt;degrees&gt; round it, off=&lt;metres&gt;), the key pressed; away=&lt;s&gt; walks off then.</summary>
+    /// <summary>drive=drink: before the bowl of milk (which=1 the one on the roof; from=&lt;degrees&gt; round it, off=&lt;metres&gt;), the key pressed; away=&lt;s&gt; walks off then.</summary>
     private void DrinkMilk()
     {
-        var bowl = _bowls[0];
+        var bowl = _bowls[(int)Shot.Number("which", 0f)];
         float from = Mathf.DegToRad(Shot.Number("from", 180f)), said = 0f;
         _player.View = null;
         _player.Position = bowl.GlobalPosition + new Vector3(Mathf.Sin(from), 0f, Mathf.Cos(from)) * Shot.Number("off", 0.3f) + Vector3.Up * 0.01f;

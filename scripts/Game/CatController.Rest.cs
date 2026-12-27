@@ -67,6 +67,9 @@ public partial class CatController
         return true;
     }
 
+    /// <summary>It begins asleep, curled up, until steered.</summary>
+    public bool Sleeps;
+
     /// <summary>What it can sleep on: the middle of each one's top.</summary>
     public readonly System.Collections.Generic.List<Vector3> Cushions = [];
 

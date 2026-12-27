@@ -265,7 +265,7 @@ public partial class Alley
         Node3D Bit()
         {
             var bit = new Node3D { Visible = false };
-            _garage.AddChild(bit);
+            thing.GetParent().AddChild(bit);
             thing.Bits.Add(bit);
             return bit;
         }
@@ -288,7 +288,7 @@ public partial class Alley
         Pool(-wide * 0.5f, -wide * 0.7f, wide * 0.4f, 0.0013f);
         Pool(wide * 1.35f, -wide * 0.35f, wide * 0.16f, 0.0012f);
         thing.Stain = new Node3D { Visible = false };
-        _garage.AddChild(thing.Stain);
+        thing.GetParent().AddChild(thing.Stain);
         p.Into(thing.Stain, Plain);
     }
 
