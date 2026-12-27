@@ -127,6 +127,7 @@ public partial class Alley : Node3D
         AddChild(new Memory { Player = _player, View = _view, Hung = _drawings, Busy = () => _propped.Unsafe });
 
         if (Shot.Args.ContainsKey("coplanar")) CallDeferred(MethodName.PrintCoplanar);
+        if (Shot.Args.TryGetValue("unseen", out var unseen)) GetTree().CreateTimer(0.3f).Timeout += () => PrintUnseen(unseen);
         // For checking: shot= saves a frame; drive=run runs up the lane to the street.
         if (Shot.Args.ContainsKey("shot")) AddChild(new Shot { Name = "Shot", ProcessMode = ProcessModeEnum.Always });
         if (Shot.Args.TryGetValue("drive", out var drive) && drive == "run")
@@ -136,6 +137,7 @@ public partial class Alley : Node3D
         if (drive == "roof") WalkRoof();
         if (drive == "wake") WakeUp();
         if (drive == "wool") PlayWool();
+        if (drive == "under") GoUnder();
         if (drive == "mash") MashKeys();
         if (drive == "drink") DrinkMilk();
         if (drive == "bed") GoSleep();

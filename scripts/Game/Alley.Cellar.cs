@@ -110,7 +110,11 @@ public partial class Alley
         void Stands(float x0, float x1, float z0, float z1, float high, Color colour)
         {
             var size = new Vector3(x1 - x0, high, z1 - z0);
-            Vanishes(_cellar, p, l, Solid(new Vector3(x0, 0f, z0), size), size, colour);
+            Gather(Solid(new Vector3(x0, 0f, z0), size), size, colour);
+        }
+        void Gather(StaticBody3D body, Vector3 size, Color colour)
+        {
+            Vanishes(_cellar, p, l, body, size, colour);
             (p, l) = (new Pieces(), new Pieces());
         }
         p.Into(_cellar, Plain);
@@ -136,16 +140,23 @@ public partial class Alley
         l.Rod(press + Vector3.Up * 0.66f, press + Vector3.Up * 1.22f, Line, Oak, 4);
         l.Rod(press + new Vector3(-0.28f, 0.965f, 0.1f), press + new Vector3(0.28f, 0.965f, -0.1f), Line, Oak, 4);
         foreach (float a in new[] { 0.5f, 2.6f, 4.7f }) l.Rod(press + new Vector3(0f, 0f, 0.24f).Rotated(Vector3.Up, a), press + new Vector3(0f, 0.22f, 0.17f).Rotated(Vector3.Up, a), Line, Oak, 4);
-        Stands(press.X - 0.3f, press.X + 0.3f, press.Z - 0.3f, Front, 1.35f, Oak);
+        // (On three legs: open under it.)
+        Vector3 pressMin = new(press.X - 0.3f, 0f, press.Z - 0.3f), pressSize = new(0.6f, 1.35f, 0.6f);
+        var pressed = Solids(pressMin, pressSize);
+        Rounded(pressed, press + Vector3.Up * 0.7f, 0.27f, 1f);
+        foreach (float a in new[] { 0.5f, 2.6f, 4.7f }) Post(press + new Vector3(0f, 0f, 0.215f).Rotated(Vector3.Up, a), 0.045f, 0.2f);
+        Gather(pressed, pressSize, Oak);
 
         // Casks lying along the back wall under the second flight, each on its cradle; a jug under a tap.
         foreach (float x in new[] { 2.62f, 1.9f, 1.18f })
         {
+            float x0 = x == 1.18f ? 0.8f : x - 0.36f, x1 = x == 2.62f ? StairRight : x + 0.36f;
             var lying = new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f) * new Basis(Vector3.Up, x * 9f), new Vector3(x, 0.42f, Back + 0.03f));
             BarrelShape(p, lying, 0.3f, 0.56f, 16);
             foreach (float z in new[] { Back + 0.12f, Back + 0.5f })
             {
-                p.Box(new Vector3(x, 0.07f, z), new Vector3(0.6f, 0.12f, 0.07f), Oak * 0.6f);
+                // (The front beam goes on to the next cask: between two of them there is no room but for a ball of wool, never got out again.)
+                p.Box(new Vector3(z > Back + 0.3f ? (x0 + x1) / 2f : x, 0.07f, z), new Vector3(z > Back + 0.3f ? x1 - x0 : 0.6f, 0.12f, 0.07f), Oak * 0.6f);
                 foreach (float s in new[] { -1f, 1f }) p.Box(new Vector3(x + s * 0.2f, 0.17f, z), new Vector3(0.12f, 0.1f, 0.06f), Oak * 0.7f, new Vector3(0f, 0f, s * 35f));
             }
             float face = Back + 0.59f;
@@ -154,7 +165,11 @@ public partial class Alley
             p.Box(new Vector3(x, 0.255f, face + 0.045f), new Vector3(0.045f, 0.01f, 0.012f), Mustard * 0.8f);
             if (x == 1.9f) p.Turned(new Transform3D(Basis.Identity, new Vector3(1.9f, Floor, Back + 0.66f)), [new(0.045f, 0f), new(0.065f, 0.05f), new(0.05f, 0.11f), new(0.035f, 0.13f), new(0.042f, 0.15f)], 10, Slate);
             Rounds(l, lying, Oak, 4, new(0.264f, 0f), new(0.3f, 0.28f), new(0.264f, 0.56f));
-            Stands(x == 1.18f ? 0.8f : x - 0.36f, x == 2.62f ? StairRight : x + 0.36f, Back, Back + 0.76f, 0.8f, Oak);
+            var size = new Vector3(x1 - x0, 0.8f, 0.76f);
+            var cask = Solids(new Vector3(x0, 0f, Back), size, (new Vector3(x0, 0f, Back), new Vector3(x1 - x0, 0.8f, 0.535f)));
+            Rounded(cask, new Vector3(x, 0.42f, Back + 0.31f), 0.3f, 0.56f, lying: true);
+            Gather(cask, size, Oak);
+            if (x == 1.9f) Post(new Vector3(x, 0f, Back + 0.66f), 0.11f, 0.16f);
         }
 
         // Demijohns in their wicker, in the corner under the landing.
@@ -163,11 +178,17 @@ public partial class Alley
             Demijohn(p, new Vector3(x, Floor, z), size);
             Rounds(l, new Transform3D(Basis.Identity.Scaled(Vector3.One * size), new Vector3(x, Floor, z)), Wicker, 4, new(0.12f, 0f), new(0.165f, 0.23f), new(0.035f, 0.385f), new(0.035f, 0.46f));
         }
+        // (Behind a board on edge: nothing gets in between them.)
+        p.Box(new Vector3((Left + 0.8f) / 2f, 0.065f, Back + 0.787f), new Vector3(0.8f - Left - 0.03f, 0.11f, 0.022f), Oak * 0.8f);
+        p.Box(new Vector3(0.787f, 0.065f, Back + 0.66f), new Vector3(0.022f, 0.11f, 0.23f), Oak * 0.72f);
         Stands(Left, 0.8f, Back, Back + 0.8f, 0.6f, Wicker);
 
         // The still, on its hearth, by the wall under the last flight.
         Still(p, l);
-        Stands(Left, StairLeft - 0.03f, -5.5f, -3.2f, 1.28f, Copper);
+        // (The hearth, and the cask; between them one walks under the neck.)
+        Vector3 stillMin = new(Left, 0f, -5.5f), stillSize = new(StairLeft - 0.03f - Left, 1.28f, 2.3f);
+        Gather(Solids(stillMin, stillSize, (new Vector3(Left, 0f, -5.31f), new Vector3(0.645f, 1.28f, 0.72f)), (new Vector3(Left, 0f, -4.01f), new Vector3(0.59f, 0.8f, 0.52f))), stillSize, Copper);
+        Post(new Vector3(Left + 0.64f, 0f, -3.75f), 0.09f, 0.14f);
 
         // Bottles on two boards, under the top of the stair.
         const float RackZ = -2.35f, RackLong = 0.95f;
@@ -184,7 +205,10 @@ public partial class Alley
                 p.Box(new Vector3(Left + x, 0.5f, RackZ + z * RackLong / 2f), new Vector3(0.03f, 1f, 0.03f), Oak * 0.8f);
                 l.Rod(new Vector3(Left + x, 0f, RackZ + z * RackLong / 2f), new Vector3(Left + x, 1f, RackZ + z * RackLong / 2f), Line, Oak, 4);
             }
-        Stands(Left, Left + 0.3f, RackZ - 0.5f, RackZ + 0.5f, 1.02f, Oak);
+        // (Open under its lower board.)
+        var rackSize = new Vector3(0.3f, 1.02f, 1f);
+        Gather(Solids(new Vector3(Left, 0f, RackZ - 0.5f), rackSize, (new Vector3(Left, 0.305f, RackZ - 0.5f), new Vector3(0.3f, 0.715f, 1f))), rackSize, Oak);
+        foreach (float z in new[] { -1f, 1f }) foreach (float x in new[] { 0.03f, 0.27f }) Post(new Vector3(Left + x, 0f, RackZ + z * RackLong / 2f), 0.034f, 0.3f);
         CellarThings();
     }
 

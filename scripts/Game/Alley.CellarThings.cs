@@ -19,6 +19,10 @@ public partial class Alley
         {
             var body = Solid(min, size);
             if (climb) body.RemoveMeta(CatController.NoClimb);
+            Gather(body, size, colour);
+        }
+        void Gather(StaticBody3D body, Vector3 size, Color colour)
+        {
             Vanishes(_cellar, own, lines, body, size, colour);
             (own, lines) = (new Pieces(), new Pieces());
         }
@@ -49,12 +53,27 @@ public partial class Alley
         for (int i = 0; i < 3; i++) own.Box(new Vector3((T0 + Right) / 2f, High - 0.016f, Edge + 0.075f + i * 0.151f), new Vector3(Right - T0 - 0.02f, 0.032f, 0.146f), Oak * (1.1f - 0.08f * (i % 2)));
         own.Box(new Vector3((T0 + Right) / 2f, High - 0.07f, Edge + 0.05f), new Vector3(Right - T0 - 0.12f, 0.075f, 0.02f), Oak * 0.8f);
         foreach (float x in new[] { T0 + 0.05f, Right - 0.05f }) foreach (float z in new[] { Edge + 0.05f, Front - 0.04f }) own.Box(new Vector3(x, (Floor + High - 0.03f) / 2f, z), new Vector3(0.055f, High - 0.04f, 0.055f), Oak * 0.75f);
-        foreach (var (x, lean, tone) in new[] { (2.62f, 3f, 1f), (2.9f, -5f, 0.88f) }) Sack(own, new Vector3(x, Floor, -1.04f), lean, Wicker * 1.15f * tone);
-        own.Box(new Vector3(3.3f, Floor + 0.12f, -1.03f), new Vector3(0.38f, 0.02f, 0.32f), Oak);
-        foreach (float y in new[] { 0.05f, 0.13f, 0.21f }) own.Box(new Vector3(3.3f, Floor + y, -1.19f), new Vector3(0.4f, 0.055f, 0.014f), Oak * 1.15f);
-        for (int i = 0; i < 6; i++) Bottle(own, new Vector3(3.17f + 0.13f * (i % 3), Floor + 0.13f, -1.1f + 0.13f * (i / 3)), i % 2 == 0 ? GreenGlass : Must * 1.3f, 0.95f);
         Edges(lines, new Vector3(T0, Floor, Edge), new Vector3(Right - T0, High - Floor, Front - Edge), Oak);
-        Stands(new Vector3(T0, 0f, Edge), new Vector3(Right - T0, High, Front - Edge), Oak, climb: true);
+        // (Open under it, but for its legs and what stands there against the wall: the cat walks in, and jumps up by its edge, as onto a chair.)
+        Vector3 topMin = new(T0, High - 0.11f, Edge), topSize = new(Right - T0, 0.11f, Front - Edge);
+        var topBody = Solid(topMin, topSize);
+        topBody.RemoveMeta(CatController.NoClimb);
+        topBody.SetMeta(CatController.Seat, true);
+        Gather(topBody, topSize, Oak);
+        foreach (float x in new[] { T0 + 0.05f, Right - 0.05f }) foreach (float z in new[] { Edge + 0.05f, Front - 0.04f }) Post(new Vector3(x, 0f, z), 0.055f, High - 0.11f);
+        Vector3 underMin = new(2.59f, 0f, -1.16f), underSize = new(Right - 2.59f, 0.42f, Front + 1.16f);
+        var kept = Solids(underMin, underSize, (new Vector3(3.17f, 0f, -1.155f), new Vector3(Right - 3.17f, 0.42f, Front + 1.155f)));
+        foreach (var (x, lean, tone) in new[] { (2.735f, 3f, 1f), (3.02f, -5f, 0.88f) })
+        {
+            var sack = new Vector3(x, Floor, -0.955f);
+            Sack(own, sack, lean, Wicker * 1.15f * tone);
+            Rounds(lines, At(sack), Oak, 0, new Vector2(0.12f, 0.1f));
+            Rounded(kept, sack + Vector3.Up * 0.2f, 0.125f, 0.42f);
+        }
+        own.Box(new Vector3(3.38f, Floor + 0.12f, -0.985f), new Vector3(0.38f, 0.02f, 0.32f), Oak);
+        foreach (float y in new[] { 0.05f, 0.13f, 0.21f }) own.Box(new Vector3(3.38f, Floor + y, -1.145f), new Vector3(0.4f, 0.055f, 0.014f), Oak * 1.15f);
+        for (int i = 0; i < 6; i++) Bottle(own, new Vector3(3.25f + 0.13f * (i % 3), Floor + 0.13f, -1.055f + 0.13f * (i / 3)), i % 2 == 0 ? GreenGlass : Must * 1.3f, 0.95f);
+        Gather(kept, underSize, Oak);
         // Along the wall what stays: a book of accounts, a rack of glasses, a scale.
         Vector3 On(float x, float z = -0.91f) => new(x, High, z);
         p.Box(On(2.6f) + Vector3.Up * 0.012f, new Vector3(0.27f, 0.02f, 0.18f), Leather, new Vector3(0f, 6f, 0f));
@@ -142,7 +161,13 @@ public partial class Alley
         // The ladder, by the way in.
         Ladder(own, new Vector3(1.53f, Floor, -1.34f), new Vector3(1.53f, 2.2f, Front - 0.02f), 0.32f, 9);
         foreach (float s in new[] { -0.15f, 0.15f }) lines.Rod(new Vector3(1.53f + s, Floor, -1.34f), new Vector3(1.53f + s, 2.2f, Front - 0.02f), Line, Oak, 4);
-        Stands(new Vector3(1.36f, 0f, -1.38f), new Vector3(0.4f, 0.85f, Front + 1.38f), Oak);
+        // (It leans: one passes behind it, and between its two feet.)
+        float leans = Mathf.Atan2(Front - 0.02f + 1.34f, 2.2f - Floor), length = 0.6f;
+        var rungs = Solid(new Vector3(1.35f, 0.27f, -1.34f), new Vector3(0.36f, length, 0.045f));
+        rungs.Position = new Vector3(1.53f, Floor, -1.34f) + new Vector3(0f, Mathf.Cos(leans), Mathf.Sin(leans)) * (0.26f + length / 2f);
+        rungs.Rotation = new Vector3(leans, 0f, 0f);
+        Gather(rungs, new Vector3(0.36f, length, 0.045f), Oak);
+        foreach (float s in new[] { -0.16f, 0.16f }) Post(new Vector3(1.53f + s, 0f, -1.31f), 0.045f, 0.28f);
 
         // Crates of grapes just come in, by the stair.
         for (int k = 0; k < 2; k++)

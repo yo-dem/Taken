@@ -113,10 +113,17 @@ public partial class Alley
         Trunk(room, new Vector3(3.02f, 0f, Back + 1.09f));
         Top(2.81f, Right, Back + 0.86f, Sz - 0.5f * Smaller, 0.48f);
 
-        Bench(room, front - Skin);
-        Top(BenchFrom, Right, BenchFace, front, BenchHigh);
-        Stands(2.86f, Right, front - 0.22f, front, BenchHigh + 0.3f); // the radio, too heavy for a cat
-        Stands(BenchFrom, 1.82f, BenchFace, front, BenchHigh + 0.16f); // the vice
+        // The bench: open under its shelf, on the left; the drawers stand on the floor.
+        var bench = new Node3D { Name = "Bench" };
+        room.AddChild(bench);
+        var looks = Bench(bench, front - Skin);
+        Vector3 benchMin = new(BenchFrom, 0f, BenchFace), benchSize = new(Right - BenchFrom, Floor + BenchHigh, front - BenchFace);
+        var benchBody = Solids(benchMin, benchSize, (new Vector3(BenchFrom, 0.25f, BenchFace), benchSize with { Y = benchSize.Y - 0.25f }), (new Vector3(2.44f, 0f, BenchFace + 0.02f), new Vector3(Right - 2.44f, 0.3f, front - BenchFace - 0.02f)));
+        benchBody.RemoveMeta(CatController.NoClimb);
+        _screens.Add(new Screen(benchBody, new Aabb(-benchSize / 2f, benchSize), looks) { Furniture = true, OnlyUnder = true });
+        foreach (float z in new[] { BenchFace + 0.04f, front - Skin - 0.04f }) Post(new Vector3(BenchFrom + 0.04f, 0f, z), 0.07f, 0.25f);
+        Stands(2.86f, Right, front - 0.22f, front, BenchHigh + 0.3f, BenchHigh); // the radio, too heavy for a cat
+        Stands(BenchFrom, 1.82f, BenchFace, front, BenchHigh + 0.16f, BenchHigh); // the vice
 
         Tyres(room, new Vector3(-0.06f, 0f, -1.02f));
         Top(Left, 0.2f, -1.27f, front, 0.283f);
@@ -490,7 +497,7 @@ public partial class Alley
     // ---- The bench ----
 
     /// <summary>Along the front wall: a vice, tools on their board and the empty place of one, and a toy boat half made.</summary>
-    private void Bench(Node3D into, float wall)
+    private List<ShaderMaterial> Bench(Node3D into, float wall)
     {
         const float X0 = BenchFrom, X1 = 3.22f, High = BenchHigh;
         float Deep = wall - BenchFace, mid = (X0 + X1) / 2f, z = wall - Deep / 2f, face = wall - Deep;
@@ -498,7 +505,9 @@ public partial class Alley
         foreach (float x in new[] { X0 + 0.04f, X1 - 0.04f, 2.42f })
             foreach (float at in new[] { wall - 0.04f, face + 0.04f }) Part(into, new Vector3(x, (High - 0.05f) / 2f, at), new Vector3(0.07f, High - 0.05f, 0.07f), Oak * 0.75f);
         Part(into, new Vector3(mid, High - 0.1f, face + 0.03f), new Vector3(X1 - X0 - 0.02f, 0.1f, 0.025f), Oak * 0.82f);
-        Part(into, new Vector3(mid, 0.2f, z), new Vector3(X1 - X0 - 0.08f, 0.025f, Deep - 0.06f), Oak * 0.7f);
+        Part(into, new Vector3((X0 + 2.44f) / 2f + 0.02f, 0.2625f, z), new Vector3(2.44f - X0 - 0.04f, 0.025f, Deep - 0.06f), Oak * 0.7f); // high enough for a cat to pass under
+        Part(into, new Vector3((X1 + 2.44f) / 2f, 0.105f, face + 0.045f), new Vector3(X1 - 2.44f, 0.21f, 0.02f), Oak * 0.66f); // under the drawers it is shut
+        Part(into, new Vector3(2.452f, 0.105f, z + 0.02f), new Vector3(0.02f, 0.21f, Deep - 0.07f), Oak * 0.6f);
         Part(into, new Vector3(mid, High / 2f, wall - 0.012f), new Vector3(X1 - X0 - 0.1f, High - 0.1f, 0.01f), new Color(0.12f, 0.09f, 0.09f)); // dark under it
         // Drawers on one side, one not quite shut.
         Part(into, new Vector3(2.8f, 0.46f, z + 0.01f), new Vector3(0.66f, 0.5f, Deep - 0.08f), Oak * 0.6f);
@@ -509,9 +518,12 @@ public partial class Alley
             if (out_ > 0f) Part(into, new Vector3(2.8f, y - 0.01f, face + 0.05f), new Vector3(0.56f, 0.1f, 0.1f), Oak * 0.4f);
             Part(into, new Vector3(2.8f, y, face + 0.026f - out_), new Vector3(0.14f, 0.018f, 0.018f), Mustard * 0.7f);
         }
+        // All this vanishes when it hides the cat; what is over it does not.
+        var looks = new List<ShaderMaterial>();
+        foreach (var node in into.GetChildren()) if (node is MeshInstance3D { MaterialOverride: ShaderMaterial } mesh) looks.Add(Vanishing(mesh));
         // On the shelf under it: a toolbox, a can, a sack.
         var p = new Pieces();
-        const float Shelf = 0.2125f, Top = High;
+        const float Shelf = 0.275f, Top = High;
         p.Box(new Vector3(1.86f, Shelf + 0.075f, face + 0.17f), new Vector3(0.4f, 0.15f, 0.2f), Rust);
         p.Loft([Lid(1.66f), Lid(2.06f)], Rust * 1.12f);
         Vector3[] Lid(float x) => [new(x, Shelf + 0.152f, face + 0.07f), new(x, Shelf + 0.19f, face + 0.12f), new(x, Shelf + 0.19f, face + 0.22f), new(x, Shelf + 0.152f, face + 0.27f)];
@@ -519,6 +531,9 @@ public partial class Alley
         foreach (float x in new[] { 1.75f, 1.97f }) p.Box(new Vector3(x, Shelf + 0.14f, face + 0.066f), new Vector3(0.03f, 0.045f, 0.01f), Steel);
         p.Turned(new Transform3D(Basis.Identity, new Vector3(2.25f, Shelf, face + 0.2f)), [new(0.09f, 0f), new(0.092f, 0.2f), new(0.08f, 0.22f), new(0.03f, 0.235f), new(0.03f, 0.26f)], 12, Mustard * 0.8f);
         p.Turned(new Transform3D(Basis.Identity, new Vector3(2.25f, Shelf + 0.05f, face + 0.2f)), [new(0.0935f, 0f), new(0.0945f, 0.09f)], 12, Cream, ends: false);
+
+        p.Into(into, c => { var look = VanishingPaper(Plain(c)); looks.Add(look); return look; });
+        p = new Pieces();
 
         // The vice, at the bench's corner.
         var vice = new Vector3(1.72f, Top, face + 0.1f);
@@ -577,6 +592,7 @@ public partial class Alley
         for (int i = 0; i < 4; i++) p.Ring(new Transform3D(Pieces.Upright(new Vector3(0.04f * (i - 1.5f), 0.03f, 1f)), new Vector3(2.86f + i * 0.003f, 1.44f - i * 0.005f, hang - 0.006f - i * 0.009f)), 0.082f + 0.004f * (i % 2), 0.008f, 0.008f, 18, new Color(0.72f, 0.6f, 0.42f) * (1f - 0.05f * i), 5);
         for (int i = 0; i < 3; i++) p.Ring(new Transform3D(Pieces.Upright(new Vector3(0.03f, 0.05f * (i - 1f), 1f)), new Vector3(1.86f, 1.24f - i * 0.004f, hang - 0.004f - i * 0.007f)), 0.06f, 0.005f, 0.005f, 14, Iron, 4);
         p.Into(into, Plain);
+        return looks;
     }
 
     // ---- Shelves, tyres ----

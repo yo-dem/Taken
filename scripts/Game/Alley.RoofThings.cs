@@ -138,9 +138,15 @@ public partial class Alley
             for (int i = 0; i < 6; i++)
                 if (k > 0 || i > 1) Pot(own, random, new Vector3(S0 + 0.12f + i * 0.2f + random.RandfRange(-0.02f, 0.02f), y, z), (i * 3 + k * 2) % 5);
         }
+        // Slats close it below: nothing rolls in under there.
+        foreach (float y in new[] { 0.045f, 0.12f })
+        {
+            own.Box(new Vector3((S0 + S1) / 2f, H + y, Front - 0.435f), new Vector3(S1 - S0 - 0.03f, 0.062f, 0.014f), Oak * 0.9f);
+            own.Box(new Vector3(S0 + 0.022f, H + y, Front - 0.22f), new Vector3(0.014f, 0.062f, 0.41f), Oak * 0.82f);
+        }
         WateringCan(own, new Vector3(S0 + 0.2f, H + 0.2f, Front - 0.41f));
         foreach (int k in new[] { 0, 1, 2 }) Edges(lines, new Vector3(S0, H, Front - 0.49f + 0.165f * k), new Vector3(S1 - S0, 0.2f + 0.2f * k, 0.16f), Oak);
-        Stands(new Vector3(S0, H, Front - 0.5f), new Vector3(S1 - S0, 0.75f, 0.5f), Oak);
+        Stands(new Vector3(S0, H, Front - 0.46f), new Vector3(S1 - S0, 0.75f, 0.46f), Oak);
 
         // The ladder against the pergola, a basket half full of grapes at its foot.
         Ladder(p, new Vector3(1.68f, H, -1.3f), new Vector3(1.68f, H + 1.68f, -1.765f), 0.32f, 7);

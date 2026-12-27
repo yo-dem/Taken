@@ -288,6 +288,31 @@ public partial class Alley
         part.Transform = new Transform3D(Basis.LookingAt(along, Mathf.Abs(along.Normalized().Y) > 0.98f ? Vector3.Right : Vector3.Up), (a + b) / 2f);
     }
 
+    /// <summary>
+    /// The same of several blocks, each where something is really to be seen, in the room it all takes up: where one sees a way under or
+    /// between, the cat and the wool must find it (the user's wish; unseen=cellar draws a map of what bars them).
+    /// </summary>
+    private StaticBody3D Solids(Vector3 min, Vector3 size, params (Vector3 Min, Vector3 Size)[] blocks)
+    {
+        var body = new StaticBody3D { Position = min + size / 2f };
+        foreach (var (from, wide) in blocks) body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = wide }, Position = from + wide / 2f - body.Position });
+        body.SetMeta(CatController.NoClimb, true);
+        _into.AddChild(body);
+        return body;
+    }
+
+    /// <summary>One more block of such a body, round: about its middle, upright or lying along z.</summary>
+    private static void Rounded(StaticBody3D body, Vector3 middle, float radius, float high, bool lying = false) =>
+        body.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = radius, Height = high }, Position = middle - body.Position, RotationDegrees = new Vector3(lying ? 90f : 0f, 0f, 0f) });
+
+    /// <summary>Something slight standing on the floor, that the cat walks round (CatController.Leg): the leg of a table, a jug.</summary>
+    private void Post(Vector3 foot, float wide, float high)
+    {
+        var post = Solid(foot - new Vector3(wide / 2f, 0f, wide / 2f), new Vector3(wide, high, wide));
+        post.SetMeta(CatController.Leg, true);
+        _legs.Add(post);
+    }
+
     /// <summary>Unseen and solid, and nothing to climb: round things too slight to stand on.</summary>
     private StaticBody3D Solid(Vector3 min, Vector3 size)
     {

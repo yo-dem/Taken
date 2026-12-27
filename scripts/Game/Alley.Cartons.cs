@@ -79,6 +79,8 @@ public partial class Alley
         public float Since; // how long it has been in the way
         public bool Gone;
         public bool Furniture; // not one of the cartons (for the checks that jump onto those)
+        public bool OnlyUnder; // solid to the view, and never gone, but with the cat under it (what stands on it would hang in the air)
+        public bool Under;     // the cat is under it
     }
 
     private readonly List<Screen> _screens = [];
@@ -90,7 +92,7 @@ public partial class Alley
     /// </summary>
     private void SeePast(float dt)
     {
-        if (!_seesPast) foreach (var screen in _screens) _view.Ignore(screen.Body);
+        if (!_seesPast) foreach (var screen in _screens) if (!screen.OnlyUnder) _view.Ignore(screen.Body);
         if (!_seesPast) foreach (var leg in _legs) _view.Ignore(leg);
         _seesPast = true;
         Vector3 cat = _player.GlobalPosition + Vector3.Up * 0.08f, eye = _view.Camera.GlobalPosition;
@@ -98,6 +100,12 @@ public partial class Alley
         {
             Vector3 from = screen.Body.ToLocal(eye), to = screen.Body.ToLocal(cat);
             bool within = screen.Room.Grow(0.08f).HasPoint(from), hides = within || screen.Room.Grow(0.03f).IntersectsSegment(from, to);
+            if (screen.OnlyUnder)
+            {
+                bool under = screen.Room.Grow(screen.Under ? 0.12f : 0f).HasPoint(to) && to.Y < 0f;
+                if (under != screen.Under) _view.Ignore(screen.Body, screen.Under = under);
+                if (!under) (within, hides) = (false, false);
+            }
             // Not for a moment only; nor what it is jumping onto, or down from: that it comes up against, and over.
             if (!within && !screen.Gone && !_player.Settled) hides = false;
             screen.Since = hides ? screen.Since + dt : 0f;
