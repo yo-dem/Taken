@@ -181,7 +181,7 @@ public partial class Alley
         p.Rod(b with { Y = H }, b + Vector3.Up * 0.04f, 0.018f, Iron * 1.2f);
         Vector3 On(float t) => a.Lerp(b, t) + Vector3.Down * 0.12f * 4f * t * (1f - t);
         Wire(p, a, b, 0.12f, 0.005f);
-        foreach (var (t, what, cloth, trim) in new[] { (0.3f, "sheet", Cream, Blue_), (0.44f, "towel", Rust * 1.2f, Cream), (0.56f, "socks", Mustard, Slate), (0.7f, "trousers", Blue_, Cream) })
+        foreach (var (t, what, cloth, trim) in new[] { (0.3f, "sheet", Cream, Blue_), (0.44f, "towel", Rust * 1.2f, Cream), (0.56f, "towel", Mustard, Slate), (0.7f, "trousers", Blue_, Cream) })
         {
             var thing = new Node3D { Position = On(t), RotationDegrees = new Vector3(0f, 90f, 0f) };
             _roof.AddChild(thing);

@@ -14,9 +14,9 @@ public partial class Alley
 
     private void Lines()
     {
-        Washing(new Vector3(0f, 4.75f, 5.2f), new Vector3(Width, 4.6f, 5.7f), "trousers sheet socks tablecloth");
+        Washing(new Vector3(0f, 4.75f, 5.2f), new Vector3(Width, 4.6f, 5.7f), "trousers sheet towel tablecloth");
         Washing(new Vector3(0f, 3.35f, 7.5f), new Vector3(Width, 3.5f, 7.1f), "towel tablecloth trousers towel");
-        Washing(new Vector3(0f, 4.9f, 11.2f), new Vector3(Width, 4.7f, 10.8f), "sheet trousers tablecloth socks");
+        Washing(new Vector3(0f, 4.9f, 11.2f), new Vector3(Width, 4.7f, 10.8f), "sheet trousers tablecloth towel");
         Washing(new Vector3(0f, 3.4f, 15.2f), new Vector3(Width, 3.55f, 14.8f), "tablecloth trousers sheet");
     }
 
@@ -96,16 +96,6 @@ public partial class Alley
                 Part(on, new Vector3(0f, -0.02f, 0f), new Vector3(0.325f, 0.035f, Thin + 0.004f), trim);
                 foreach (float s in new[] { -1f, 1f }) Part(on, new Vector3(s * 0.088f, -0.38f, 0.001f * s), new Vector3(0.14f, 0.52f, Thin), cloth, new Vector3(0f, 0f, s * 2.5f));
                 Peg(-0.13f); Peg(0.13f);
-                break;
-            default: // socks, one pair and one alone
-                foreach (float x in new[] { -0.2f, -0.07f, 0.14f })
-                {
-                    var sock = x > 0f ? trim : cloth;
-                    Part(on, new Vector3(x, -0.1f, 0f), new Vector3(0.065f, 0.2f, Thin), sock);
-                    Part(on, new Vector3(x + 0.03f, -0.215f, 0f), new Vector3(0.125f, 0.06f, Thin + 0.002f), sock);
-                    Part(on, new Vector3(x, -0.03f, 0f), new Vector3(0.068f, 0.025f, Thin + 0.004f), x > 0f ? cloth : trim);
-                    Peg(x);
-                }
                 break;
         }
     }

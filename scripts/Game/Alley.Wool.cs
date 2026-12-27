@@ -52,7 +52,7 @@ public partial class Alley
     /// <summary>
     /// drive=wool: before ball n= (from=&lt;degrees&gt; round it, off=&lt;metres&gt;), the paw key held (tap=1 once): where it goes; through=1 runs into it instead.
     /// throw=1 (seed=): the balls sent off any way, again and again: STRAY (out of where one can go), LOST, NEVER (still rolling after 12 s): none.
-    /// drop=x,y,z toward=x,y,z (the roof house's own space): ball n= sent off from there at that speed, where it goes. THREAD: so many bits of the thread go through something.
+    /// drop=x,y,z toward=x,y,z (the roof house's own space): ball n= sent off from there at that speed, where it goes. THREAD: more than one bit of its loose end goes through something, or it is drawn too long.
     /// </summary>
     private void PlayWool()
     {
@@ -68,7 +68,7 @@ public partial class Alley
                 {
                     var wool = _wools[i];
                     var at = _first.ToLocal(wool.GlobalPosition);
-                    if (t > said && wool.Through() is > 0 and var bits) GD.Print($"THREAD {t:0.0}s {wool.Name} {bits} at={at:0.00}");
+                    if (t > said && wool.Checked() is var (bits, far) && (bits > 1 || far > 0.36f)) GD.Print($"THREAD {t:0.0}s {wool.Name} {bits} long={far:0.00} at={at:0.00}");
                     bool roof = i == 0, house = at.X > CellarLeft - OuterWall - 0.05f && at.X < CellarRight + OuterWall + 0.05f && at.Z > CellarBack - OuterWall - 0.05f;
                     if (roof && !house || at.Y < -0.1f) { GD.Print($"STRAY {t:0.0}s {wool.Name} at={at:0.00}"); wool.GlobalPosition = began[i].At; }
                     if (t - began[i].Since > 12f) { GD.Print($"NEVER {t:0.0}s {wool.Name} at={at:0.00}"); began[i] = (began[i].At, t); }
@@ -91,7 +91,7 @@ public partial class Alley
             _player.Driver = t =>
             {
                 if (t > 0.5f && !sent) { sent = true; ball.Put(at); ball.Send(way); }
-                if (t > said) { said = t + 0.25f; GD.Print($"DROP {t:0.0}s at={_first.ToLocal(ball.GlobalPosition):0.00} rests={ball.Rests} through={ball.Through()}"); }
+                if (t > said) { said = t + 0.25f; GD.Print($"DROP {t:0.0}s at={_first.ToLocal(ball.GlobalPosition):0.00} rests={ball.Rests} thread={ball.Checked()}"); }
                 return (Vector2.Zero, 0, false);
             };
             return;
