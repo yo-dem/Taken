@@ -28,6 +28,30 @@ public partial class PaperCat
     /// <summary>How fast the jump carries it on just now (metres a second).</summary>
     public float JumpComing => Jumping ? (CarryAt(_jumpT).Z - CarryAt(Mathf.Max(0f, _jumpT - 0.016f)).Z) / 0.016f * PaperMesh.Cm : 0f;
 
+    // Going at the face aslant: how much further ahead the edge is for each cm to its left. And the turn left to do.
+    private float _jumpSkew, _jumpTurn, _jumpSpin;
+    private const float TurnFor = JumpGather + JumpPush * 0.6f;
+
+    /// <summary>How far it has turned since the jump began (radians): on from the speed it was turning at, and gently to rest.</summary>
+    public float JumpTurned => !Jumping ? _jumpTurn : TurnedAt(_jumpT);
+
+    private float TurnedAt(float t)
+    {
+        float u = Mathf.Clamp(t / TurnFor, 0f, 1f);
+        return _jumpTurn * Mathf.SmoothStep(0f, 1f, u) + _jumpSpin * TurnFor * u * (1f - u) * (1f - u);
+    }
+
+    /// <summary>A paw as the body turns over it while it gathers: it stays where it stands, then steps round to its new place, one after another.</summary>
+    private void StepRound(int i, float t, ref Vector3 at, ref Quaternion turn)
+    {
+        if (!Hangs || Mathf.Abs(_jumpTurn) < 0.03f || t >= TurnFor) return;
+        float from = i switch { 1 => 0.05f, 3 => 0.35f, 2 => 0.2f, _ => 0.5f } * JumpGather;
+        float m = Mathf.Clamp((t - from) / (0.45f * JumpGather), 0f, 1f);
+        var rest = new Quaternion(Vector3.Up, _jumpTurn * Mathf.SmoothStep(0f, 1f, m) - TurnedAt(t));
+        at = rest * at + Vector3.Up * Mathf.Sin(Mathf.Pi * m) * Mathf.Min(1.2f, 3f * Mathf.Abs(_jumpTurn)) * PaperMesh.Cm;
+        turn = rest * turn;
+    }
+
     /// <summary>How far through the jump it is until its front paws reach the edge, 0 to 1 (1 from there on).</summary>
     public float JumpReach => Jumping ? Mathf.Min(1f, _jumpT / (Before + _flight)) : 1f;
 
@@ -40,8 +64,12 @@ public partial class PaperCat
     /// what it jumps onto is (metres; negative: no face, as jumping down). <paramref name="coming"/>:
     /// the speed it is going at (metres a second), run out while it gathers.
     /// </summary>
-    public void Jump(float up, float ahead, float coming = 0f, float face = -1f, bool goOn = false)
+    /// <param name="slant">How far from square to the face it goes at it (radians, toward its right).</param>
+    /// <param name="turn">How far it still turns (radians), stepping round as it gathers; whoever carries it reads <see cref="JumpTurned"/>.</param>
+    /// <param name="spin">How fast it was turning as it began (radians a second).</param>
+    public void Jump(float up, float ahead, float coming = 0f, float face = -1f, bool goOn = false, float slant = 0f, float turn = 0f, float spin = 0f)
     {
+        (_jumpSkew, _jumpTurn, _jumpSpin) = (-Mathf.Tan(slant), turn, spin);
         _goOn = goOn;
         _over = false;
         _jumpUp = up / PaperMesh.Cm;
@@ -241,6 +269,7 @@ public partial class PaperCat
         {
             bool isFront = i is 1 or 3;
             var (at, turn) = _standPaws[i];
+            StepRound(i, t, ref at, ref turn);
             var offset = (isFront ? front : hind) * PaperMesh.Cm;
             float body = isFront ? frontBody : hindBody;
             var target = at.Lerp(carry * at + carry.Basis * offset, body);

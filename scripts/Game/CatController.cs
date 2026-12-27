@@ -781,7 +781,7 @@ public partial class CatController : CharacterBody3D
 
     /// <summary>
     /// Something it can jump up onto, ahead: the face of a block within reach, roughly the way it faces,
-    /// its top no higher than half a block, with room on top. It turns square to the face and jumps.
+    /// its top no higher than half a block, with room on top. It jumps the way it is going, aslant too.
     /// </summary>
     private bool TryUp(Vector3 facing)
     {
@@ -829,27 +829,30 @@ public partial class CatController : CharacterBody3D
         }
         _runUp = 0f;
         if ((Node)hit["collider"] is Pushable rolling) rolling.Brake();
-        // Well onto it, not over its corner: it aims at the nearest place on the edge with room on both sides, turning
-        // toward it as far as its paws can still take the edge together; what is left it goes sideways on its way up.
+        // The way it faces already, square to the edge or not, as far as its paws can still take the edge together
+        // (turned square to it, it jerked round). Well onto it, not over its corner: at the nearest place on the edge
+        // with room on both sides; what is left it goes sideways on its way up.
         var side = way.Cross(Vector3.Up);
-        float aim = OnTop(way, side, distance + 0.08f, up, (face - GlobalPosition).Dot(side));
+        var heads = Flat(GlobalBasis.Z);
+        float headed = Mathf.Clamp(Mathf.Atan2(heads.Dot(side), heads.Dot(way)), -MostSlant, MostSlant);
+        float aim = OnTop(way, side, distance + 0.08f, up, (face - GlobalPosition).Dot(side), distance * Mathf.Tan(headed));
         float slant = Mathf.Clamp(Mathf.Atan2(aim, distance), -MostSlant, MostSlant);
         way = (way * Mathf.Cos(slant) + side * Mathf.Sin(slant)).Normalized();
         _jumpAside = side * (aim - distance * Mathf.Tan(slant));
         distance /= Mathf.Cos(slant);
-        Begin(way, up, distance + 0.1f, distance);
+        Begin(way, up, distance + 0.1f, distance, slant);
         return true;
     }
 
-    private const float MostSlant = 0.5f;    // radians: how far from square it jumps up
+    private const float MostSlant = 0.6f;    // radians: how far from square it jumps up
     private const float OffCorner = 0.1f;    // how far from the ends of the edge it comes up onto it
     private Vector3 _jumpAside;              // how far it goes sideways on its way up
 
     /// <summary>
-    /// Where along the edge of what it jumps onto to come up (metres to its side): right before it, unless the top
+    /// Where along the edge of what it jumps onto to come up (metres to its side): at <paramref name="wish"/>, unless the top
     /// ends near there. Known to be there at <paramref name="known"/>; in the middle if it is narrow.
     /// </summary>
-    private float OnTop(Vector3 way, Vector3 side, float ahead, float up, float known)
+    private float OnTop(Vector3 way, Vector3 side, float ahead, float up, float known, float wish)
     {
         bool There(float s)
         {
@@ -858,10 +861,10 @@ public partial class CatController : CharacterBody3D
             return hit.Count > 0 && (Vector3)hit["normal"] != Vector3.Zero && ((Vector3)hit["position"]).Y < GlobalPosition.Y + up + 0.04f;
         }
         // As far as it matters: past where it stands, with room to spare.
-        float low = known, high = known, least = Mathf.Min(known, 0f) - 2f * OffCorner, most = Mathf.Max(known, 0f) + 2f * OffCorner;
+        float low = known, high = known, least = Mathf.Min(known, wish) - 2f * OffCorner, most = Mathf.Max(known, wish) + 2f * OffCorner;
         while (low > least && There(low - 0.02f)) low -= 0.02f;
         while (high < most && There(high + 0.02f)) high += 0.02f;
-        return high - low < 2f * OffCorner ? (low + high) / 2f : Mathf.Clamp(0f, low + OffCorner, high - OffCorner);
+        return high - low < 2f * OffCorner ? (low + high) / 2f : Mathf.Clamp(wish, low + OffCorner, high - OffCorner);
     }
 
     private const float Square = 0.8f; // going at a wall more squarely than this (a cosine) it stops; less, it goes along it
@@ -1002,8 +1005,9 @@ public partial class CatController : CharacterBody3D
         return true;
     }
 
-    private void Begin(Vector3 way, float up, float ahead, float face = -1f)
+    private void Begin(Vector3 way, float up, float ahead, float face = -1f, float slant = 0f)
     {
+        _jumpFromYaw = Rotation.Y;
         _jumpFrom = GlobalPosition;
         _jumpYaw = Mathf.Atan2(way.X, way.Z);
         Idle.Wake();
@@ -1011,14 +1015,18 @@ public partial class CatController : CharacterBody3D
         // it would take off from standing.
         float near = face >= 0f ? face - Cat.Face["jumpTakeoff"] * PaperMesh.Cm : ahead - 0.25f;
         float coming = up < 0f ? Cat.Speed : Mathf.Min(Cat.Speed, Mathf.Max(0f, near) * 2f / 0.5f); // down, it goes on with its speed
-        Cat.Jump(up, ahead, coming, face, goOn: _held);
+        Cat.Jump(up, ahead, coming, face, goOn: _held, slant: slant, turn: Mathf.AngleDifference(Rotation.Y, _jumpYaw), spin: _spin);
+        _jumpSlide = (new Vector3(Mathf.Sin(Rotation.Y), 0f, Mathf.Cos(Rotation.Y)) - way) * coming;
         Life.Tire(coming > 0.5f ? Life.Leapt : Life.Jumped);
-        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"JUMP {_time:0.00}s up={up:0.00} ahead={ahead:0.00} coming={coming:0.00} aside={_jumpAside.Length():0.00} from={GlobalPosition}");
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"JUMP {_time:0.00}s up={up:0.00} ahead={ahead:0.00} coming={coming:0.00} aside={_jumpAside.Length():0.00} slant={Mathf.RadToDeg(slant):0} turn={Mathf.RadToDeg(Mathf.AngleDifference(Rotation.Y, _jumpYaw)):0} from={GlobalPosition}");
         _rung = -1; // after the landing it takes up whatever gait is asked for
         _spin = 0f;
     }
 
-    /// <summary>Carries the cat along its jump, turned square to it while it gathers.</summary>
+    private float _jumpFromYaw;  // the way it faced as the jump began
+    private Vector3 _jumpSlide;  // its speed then, over the jump's own way
+
+    /// <summary>Carries the cat along its jump, turned the way it goes while it gathers.</summary>
     private void Carry(float dt, bool going, int rung)
     {
         // Up on top and asked to go on: it goes, rather than settle first.
@@ -1044,10 +1052,13 @@ public partial class CatController : CharacterBody3D
             return;
         }
         _jumped = true;
-        Rotation = Rotation with { Y = Mathf.LerpAngle(Rotation.Y, _jumpYaw, 1f - Mathf.Exp(-dt * 14f)) };
+        bool up = !Cat.JumpingOver && Cat.JumpGoal.Up > 0f && Cat.JumpGoal.Face >= 0f;
+        Rotation = Rotation with { Y = up ? _jumpFromYaw + Cat.JumpTurned : Mathf.LerpAngle(Rotation.Y, _jumpYaw, 1f - Mathf.Exp(-dt * 14f)) };
         var c = Cat.JumpCarry;
         var basis = Basis.FromEuler(new Vector3(0f, _jumpYaw, 0f));
         GlobalPosition = _jumpFrom + basis * new Vector3(0f, c.Y, c.Z) + _jumpAside * Mathf.SmoothStep(0f, 1f, Cat.JumpReach);
+        // (Its speed goes on the way it was going, and only then bends into the jump's.)
+        if (up) GlobalPosition += _jumpSlide * 0.5f * Cat.JumpReach * (1f - Cat.JumpReach) * (1f - Cat.JumpReach);
         Velocity = Vector3.Zero;
         Cat.LookYaw = Rotation.Y;
     }

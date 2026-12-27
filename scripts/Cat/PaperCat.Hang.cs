@@ -73,12 +73,12 @@ public partial class PaperCat
     {
         if (!Hangs) return;
         _hangUp = Mathf.Max(4f, _jumpUp - Face["jumpHang"]);
-        _hangZ = Mathf.Max(Slide, _jumpFace - Face["jumpHangGap"]);
+        _hangZ = Mathf.Max(Slide, _jumpFace - Face["jumpHangGap"] - 1.5f * Mathf.Abs(_jumpSkew)); // (aslant, a shoulder comes to it first)
         // It reaches the edge a little before the top of its arc.
         float rise = Mathf.Sqrt(2f * Gravity * (_hangUp + StillRising));
         _flight = (rise - Mathf.Sqrt(rise * rise - 2f * Gravity * _hangUp)) / Gravity;
         _haul = Face["jumpHaulTime"] * (_goOn ? 0.65f : 1f);
-        _hangEnd = _jumpFace + OverEdge - HindAt;
+        _hangEnd = _jumpFace + OverEdge + 2f * Mathf.Abs(_jumpSkew) - HindAt;
     }
 
     /// <summary>Where the hang has carried it, at seconds since it left the floor (cm, up and ahead).</summary>
@@ -210,6 +210,8 @@ public partial class PaperCat
         {
             bool isFront = i is 1 or 3, right = i >= 2;
             var (at, turn) = _standPaws[i];
+            // Going at it aslant, the edge is nearer for the paws on one side.
+            var aslant = Vector3.Back * _jumpSkew * at.X / PaperMesh.Cm;
             var end = new Vector3(0f, _jumpUp, _hangEnd + (isFront ? FrontAt : HindAt));
             // A place on the block, as the paw's target where the cat now is.
             Vector3 Model(Vector3 world) => new Vector3(at.X, at.Y, 0f) + (world - carried) * PaperMesh.Cm;
@@ -223,7 +225,7 @@ public partial class PaperCat
             {
                 // In the air both stretched out straight ahead of the body, flying, then down onto the
                 // edge; stepping on when the body comes over.
-                var held = Model(edge);
+                var held = Model(edge + aslant);
                 if (flying)
                 {
                     var shoulder = _skeleton.GetBoneGlobalPose(B(right ? "arm.R" : "arm.L")).Origin;
@@ -235,7 +237,7 @@ public partial class PaperCat
                 else
                 {
                     float from = right ? 0.6f : 0.5f;
-                    target = Model(Stepping(edge, end, h, from, from + 0.2f, 1.2f));
+                    target = Model(Stepping(edge + aslant, end, h, from, from + 0.2f, 1.2f));
                     facing = turn;
                     tilt = 0f;
                 }
@@ -249,7 +251,7 @@ public partial class PaperCat
                 target = target.Lerp(sinceOff * at, stretched);
                 facing = facing.Slerp(sinceOff.Basis.GetRotationQuaternion() * turn, stretched);
                 float onFace = Mathf.SmoothStep(0.7f, 1f, s);
-                target = target.Lerp(Model(new Vector3(0f, low, _jumpFace)), onFace);
+                target = target.Lerp(Model(new Vector3(0f, low, _jumpFace) + aslant), onFace);
                 facing = facing.Slerp(upright * turn, onFace);
                 tilt = 35f * (1f - Mathf.SmoothStep(0f, 0.4f, s));
             }
@@ -257,8 +259,8 @@ public partial class PaperCat
             {
                 // Both together: on the face until the push has straightened the legs, then drawn up it
                 // as the body rises, and up over the edge onto the top.
-                var hold = new Vector3(0f, low, _jumpFace);
-                var atEdge = new Vector3(0f, _jumpUp + 0.5f, _jumpFace - 0.5f);
+                var hold = new Vector3(0f, low, _jumpFace) + aslant;
+                var atEdge = new Vector3(0f, _jumpUp + 0.5f, _jumpFace - 0.5f) + aslant;
                 float over = Mathf.Clamp((h - 0.6f) / 0.2f, 0f, 1f);
                 var path = over > 0f ? Stepping(atEdge, end, h, 0.6f, 0.8f, 2f) : Stepping(hold, atEdge, h, HindOff, 0.6f, 0f);
                 path.Z -= 1.5f * Mathf.Sin(Mathf.Pi * Mathf.Clamp((h - HindOff) / (0.6f - HindOff), 0f, 1f)); // off the face
