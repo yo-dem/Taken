@@ -220,8 +220,7 @@ public partial class Alley
             Wire(p, a + Vector3.Up * 0.03f, b + Vector3.Up * 0.03f, 0.17f, 0.003f);
         }
 
-        // On the floor: must run out under the press, corks, a broom leaning in the corner.
-        foreach (var (x, z, r) in new[] { (2.02f, -1.55f, 0.11f), (2.13f, -1.62f, 0.06f), (1.93f, -1.66f, 0.035f) }) p.Turned(new Transform3D(new Basis(Vector3.Up, x * 40f).Scaled(new Vector3(1f, 1f, 0.7f)), new Vector3(x, Floor, z)), [new(r, 0f), new(r * 0.95f, 0.0015f)], 12, Must * 0.8f);
+        // A broom leaning in the corner.
         Vector3 brush = new(-0.58f, Floor, -0.98f), top = new(-0.62f, 1.18f, Front - 0.02f);
         p.Rod(brush + Vector3.Up * 0.24f, top, 0.01f, Wicker * 1.1f);
         p.Turned(new Transform3D(Pieces.Upright(top - brush), brush), [new(0.085f, 0f), new(0.06f, 0.14f), new(0.02f, 0.27f)], 9, Mustard * 0.8f);
