@@ -170,7 +170,7 @@ public partial class Alley
             if (!_section) _view.AsideBy = cat.Z < (HeapFrom + HeapTo) / 2f ? Vector3.Forward : Vector3.Back;
             _section = true;
             // Meanwhile the view it will go back to is turned the way the cat goes.
-            if (_view.AsideShare >= 1f) (_view.Yaw, _view.Pitch) = (Mathf.Atan2(-_player.CrawlWay.X, -_player.CrawlWay.Z), Mathf.DegToRad(-14f));
+            if (_view.AsideShare >= 1f) (_view.Yaw, _view.Pitch) = (Mathf.Atan2(-_player.CrawlWay.X, -_player.CrawlWay.Z), FollowCamera.Usual);
         }
         else if (_section && (cat.Z < HeapFrom - 0.4f || cat.Z > HeapTo + 0.35f || Mathf.Abs(cat.X - GapMid) > 0.3f)) _section = false;
         if (_section)

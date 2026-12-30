@@ -13,8 +13,11 @@ namespace Taken.Game;
 public partial class FollowCamera : Node3D
 {
     public Node3D? Target;
-    public float Yaw, Pitch = Mathf.DegToRad(-14f);
-    public float Distance = 1f;
+    /// <summary>How it looks on behind the cat, unless turned (radians): a little down.</summary>
+    public static readonly float Usual = Mathf.DegToRad(-10f);
+
+    public float Yaw, Pitch = Usual;
+    public float Distance = 1.2f;
     public bool Intro = true; // the opening glide down from above
 
     /// <summary>
@@ -38,7 +41,12 @@ public partial class FollowCamera : Node3D
 
     // Zoomed in, while the right button is held: from this many times, the wheel then nearer or further; the next time
     // it begins afresh. The view rises a little then, so that the cat is not in the way of what is looked at.
-    private const float ZoomFirst = 2f, ZoomLeast = 1.3f, ZoomMost = 8f, ZoomRise = 0.15f, Wide = 55f;
+    private const float ZoomFirst = 2f, ZoomLeast = 1.3f, ZoomMost = 8f, ZoomRise = 0.15f;
+    // How wide the view is (degrees): wide, to see what is about the cat (from further back only, the walls behind it push
+    // the view up, to look at the floor); what has a view of its own, a drawing or a passage, was framed with the other.
+    private static readonly float Wide = Taken.Tools.Shot.Number("fov", 63f);
+    private const float Framed = 55f;
+    private float _times = 1f; // how many times nearer it is now, zoomed in
     private float _zoom = ZoomFirst, _near; // how many times, and how far into it the view is (0 to 1)
     private bool _zooming;
 
@@ -218,7 +226,7 @@ public partial class FollowCamera : Node3D
     private const float AsideSeconds = 0.8f;
 
     /// <summary>Zoomed in, the view turns as much slower as it is nearer.</summary>
-    private float Finer => Mathf.Tan(Mathf.DegToRad(_camera.Fov / 2f)) / Mathf.Tan(Mathf.DegToRad(Wide / 2f));
+    private float Finer => 1f / _times;
 
     private void Zoom(float dt)
     {
@@ -228,13 +236,13 @@ public partial class FollowCamera : Node3D
         float soon = 1f - Mathf.Exp(-dt * 12f);
         _near += ((held ? 1f : 0f) - _near) * soon;
         if (!held && _near < 0.001f) _near = 0f;
-        float times = 1f / Finer, want = held ? _zoom : 1f;
-        times = Mathf.Abs(want - times) < 0.001f ? want : times * Mathf.Pow(want / times, soon);
-        _camera.Fov = times == 1f ? Wide : 2f * Mathf.RadToDeg(Mathf.Atan(Mathf.Tan(Mathf.DegToRad(Wide / 2f)) / times));
+        float want = held ? _zoom : 1f, wide = Mathf.Lerp(Wide, Framed, Share);
+        _times = Mathf.Abs(want - _times) < 0.001f ? want : _times * Mathf.Pow(want / _times, soon);
+        _camera.Fov = _times == 1f ? wide : 2f * Mathf.RadToDeg(Mathf.Atan(Mathf.Tan(Mathf.DegToRad(wide / 2f)) / _times));
     }
 
     // How high over the cat's feet the view is held (metres): more, and the cat is lower in it, with more to see ahead.
-    private static readonly float High = Taken.Tools.Shot.Number("camhigh", 0.25f);
+    private static readonly float High = Taken.Tools.Shot.Number("camhigh", 0.3f);
 
     // A point above the cat; looking up, lower, nearly at the ground (the camera goes down
     // with it, behind the cat, to look up at the sky).

@@ -266,7 +266,7 @@ public partial class Alley
         _view.AsideBy = _end.GlobalBasis * Vector3.Right;
         _view.Aside = _end.GlobalTransform * new Transform3D(Basis.LookingAt(down), eye);
         // Up is away from the view, there and back in the garage.
-        if (_view.AsideShare >= 1f) (_view.Yaw, _view.Pitch) = (Mathf.Pi, Mathf.DegToRad(-14f));
+        if (_view.AsideShare >= 1f) (_view.Yaw, _view.Pitch) = (Mathf.Pi, FollowCamera.Usual);
     }
 
     /// <summary>

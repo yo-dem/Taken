@@ -19,7 +19,7 @@ grigia di blocchi da 1 m. Il visualizzatore del gatto (pose, gesti, cursori) è 
 | rotella | | visuale più vicina o più lontana |
 | tasto destro del mouse (tenuto premuto) | grilletto sinistro | guarda ingrandito (2 volte); intanto la rotella ingrandisce ancora, fino a 8 volte; lasciato, tutto torna come prima e la volta dopo riparte da 2 |
 
-All'avvio il gatto è seduto, e la telecamera arriva da lontano e dall'alto e si avvicina rallentando fino al gatto (circa 4 s, a 1 m da lui); la rotella la interrompe subito, e intanto puoi già girarla col mouse.
+All'avvio il gatto è seduto, e la telecamera arriva da lontano e dall'alto e si avvicina rallentando fino al gatto (circa 4 s, a 1,2 m da lui); la rotella la interrompe subito, e intanto puoi già girarla col mouse.
 
 Con **C** (B sul gamepad) si accuccia dove si trova, anche se era seduto; con una direzione striscia, lasciato lì guarda in giro restando basso. Di nuovo C e si rialza. A sedersi ci pensa da solo, durante l'attesa. In salto o durante una giravolta C non fa nulla. `drive=sit` prova il tasto.
 
