@@ -213,6 +213,12 @@ public partial class NightWatch : Node
     /// <summary>The other cats about.</summary>
     public System.Collections.Generic.List<Taken.Cat.PaperCat> Others = [];
 
+    /// <summary>
+    /// The most pixels the scene is drawn with, in millions. A very dense screen (a MacBook's: 5.4) took the graphics card
+    /// longer than a sixtieth of a second; up to 1920 x 1080 (2.1) nothing changes. pixels= tries another, 0 for no limit.
+    /// </summary>
+    private const float MostPixels = 3.2f;
+
     private Label _gpu = null!;
     private float _logT, _layersT;
 
@@ -231,6 +237,9 @@ public partial class NightWatch : Node
             LightSpecular = 0.2f,
         });
 
+        GetViewport().SizeChanged += LimitPixels;
+        LimitPixels();
+
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         var hud = new CanvasLayer();
         _gpu = new Label { Position = new Vector2(16f, 64f), Modulate = new Color(0.6f, 0.6f, 0.6f) };
@@ -238,6 +247,18 @@ public partial class NightWatch : Node
         hud.AddChild(_gpu);
         AddChild(hud);
         _gpu.Visible = Shot.Args.ContainsKey("gpulog");
+    }
+
+    public override void _ExitTree() => GetViewport().SizeChanged -= LimitPixels;
+
+    /// <summary>On a screen with more pixels than that the scene alone is drawn smaller and enlarged; the bars and the drawings stay sharp.</summary>
+    private void LimitPixels()
+    {
+        var view = GetViewport();
+        var size = view.GetVisibleRect().Size;
+        float most = Shot.Number("pixels", MostPixels) * 1e6f;
+        // (Enlarged plainly: sharpened, by FSR, the fur and the bricks turned grainy, and it took a millisecond more.)
+        view.Scaling3DScale = most > 0f ? Mathf.Min(1f, Mathf.Sqrt(most / Mathf.Max(size.X * size.Y, 1f))) : 1f;
     }
 
     /// <summary>F3 shows or hides it: for whoever makes the game, not whoever plays it.</summary>
@@ -265,7 +286,7 @@ public partial class NightWatch : Node
         if (Shot.Args.ContainsKey("gpulog") && _logT > 1f)
         {
             _logT = 0f;
-            GD.Print($"GPU {gpu:0.00} ms  cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid):0.00} ms  fps {Engine.GetFramesPerSecond()}");
+            GD.Print($"GPU {gpu:0.00} ms  scale {GetViewport().Scaling3DScale:0.00}  cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid):0.00} ms  fps {Engine.GetFramesPerSecond()}");
         }
     }
 
