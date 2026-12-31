@@ -181,7 +181,7 @@ public partial class Alley
         pipes.Box(Vector3.Down * 0.36f, new Vector3(0.045f, 0.06f, 0.004f), Rust, new Vector3(0f, 30f, 45f));
         pipes.Into(chime, Plain).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
 
-        Vector3 pole = new(0.35f, H + 1.73f, CellarFront - 0.025f), far = new(CellarRight + 0.15f, H + 1.5f, CellarFront + 0.15f);
+        Vector3 pole = new(0.35f, H + 1.73f, CellarFront - 0.025f), far = new(CellarRight + OuterWall - 0.02f, H + 1.5f, CellarFront + OuterWall - 0.02f); // (at the outer corner: the cat walks round it)
         p.Rod(far with { Y = H + ParapetHigh }, far + Vector3.Up * 0.03f, 0.016f, Iron * 1.2f);
         Night.Bulbs(_roof, pole, far, 13, 0.16f);
         Wire(p, pole + Vector3.Up * 0.03f, far + Vector3.Up * 0.03f, 0.16f, 0.003f);

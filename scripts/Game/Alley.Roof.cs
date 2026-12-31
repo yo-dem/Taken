@@ -72,10 +72,11 @@ public partial class Alley
         foreach (var (x0, x1, z0, z1) in new[] { (Left - W - 1.6f, Left - W - 0.1f, Back - W - 1.6f, EndWall), (Right + W + 0.1f, Right + W + 1.6f, Back - W - 1.6f, EndWall), (Left - W, Right + W, Back - W - 1.6f, Back - W - 0.1f) })
             Solid(new Vector3(x0, 0f, z0), new Vector3(x1 - x0, RoofHigh + ParapetHigh, z1 - z0));
 
-        // The rail round the stairwell. (Along the wall's side it is the parapet: from there no jump down either.)
+        // The rail round the stairwell. (Along the wall's side it is the parapet: walked all along, but at its inner edge something unseen
+        // keeps the cat from falling down the stairwell.)
         _rails.Add(Keep(StairLeft - 0.02f, StairLeft + 0.02f, LandingFront - 0.02f, HoleFront + 0.02f, -Deck, 0.55f));
-        _rails.Add(Keep(Left - W, StairLeft + 0.02f, LandingFront - 0.02f, LandingFront + 0.02f, -Deck, 0.9f));
-        Keep(Left - W, Left + 0.01f, LandingFront, HoleFront, ParapetHigh, 0.9f);
+        _rails.Add(Keep(Left, StairLeft + 0.02f, LandingFront - 0.02f, LandingFront + 0.02f, -Deck, 0.9f));
+        Keep(Left - 0.005f, Left + 0.02f, LandingFront - 0.02f, HoleFront + 0.02f, ParapetHigh, 0.9f);
         var p = new Pieces();
         const float RailHigh = 0.44f;
         Vector3 a = new(StairLeft + 0.02f, RoofHigh, HoleFront), b = new(StairLeft + 0.02f, RoofHigh, LandingFront - 0.02f), c = new(Left, RoofHigh, LandingFront - 0.02f);
@@ -206,6 +207,60 @@ public partial class Alley
     }
 
     // ---- For checking ----
+
+    /// <summary>drive=parapet: right round on the parapet, then the other way (gait=; z= from there beside the stair): CORNER, ROUND, DOWN (off it), HELD.
+    /// push=1: beside the stairwell, run and jumped at it from all along: WELL (down it: none).</summary>
+    private void WalkParapet()
+    {
+        _player.View = null;
+        const float X0 = CellarLeft - OuterWall / 2f, X1 = CellarRight + OuterWall / 2f, Z0 = CellarBack - OuterWall / 2f, Z1 = CellarFront + OuterWall / 2f, High = RoofHigh + ParapetHigh;
+        Vector3[] corners = [new(X0, High, Z0), new(X1, High, Z0), new(X1, High, Z1), new(X0, High, Z1)];
+        int leg = 0, dir = 1, done = 0;
+        float began = 1f;
+        _player.Position = _first.ToGlobal(new Vector3(1.95f, High + 0.01f, Z0));
+        if (Shot.Args.ContainsKey("z")) (_player.Position, leg) = (_first.ToGlobal(new Vector3(X0, High + 0.01f, Shot.Number("z", 0f))), 3);
+        if (Shot.Args.ContainsKey("push"))
+        {
+            int n = -1;
+            _player.Driver = t =>
+            {
+                var at = _first.ToLocal(_player.GlobalPosition);
+                if ((int)(t / 3f) > n)
+                {
+                    n = (int)(t / 3f);
+                    _player.Position = _first.ToGlobal(new Vector3(X0 - 0.08f, High + 0.01f, Mathf.Lerp(LandingFront - 0.1f, HoleFront + 0.1f, n % 17 / 16f)));
+                    _player.Velocity = Vector3.Zero;
+                    Life.Heal(Life.Most);
+                    GD.Print($"PUSH {n} z={Mathf.Lerp(LandingFront - 0.1f, HoleFront + 0.1f, n % 17 / 16f):0.00}");
+                }
+                else if (at.X > CellarLeft && at.X < StairLeft && at.Z > LandingFront && at.Z < HoleFront && at.Y < High - 0.05f) GD.Print($"WELL {t:0.0}s at={at:0.00}");
+                var on = _first.GlobalBasis * Vector3.Right.Rotated(Vector3.Up, (n % 3 - 1) * 0.6f);
+                return (new Vector2(-on.X, on.Z), 3, t % 0.7f < 0.017f);
+            };
+            return;
+        }
+        var spot = Vector3.Zero;
+        float moved = 1f;
+        _player.Driver = t =>
+        {
+            if (t < 1f || done >= 10) return (Vector2.Zero, 0, false);
+            var at = _first.ToLocal(_player.GlobalPosition);
+            var off = corners[leg] - at;
+            if (at.DistanceTo(spot) > 0.1f) (spot, moved) = (at, t);
+            if (at.Y < High - 0.08f) { GD.Print($"DOWN {t:0.0}s at={at:0.00}"); done = 99; }
+            else if (new Vector2(off.X, off.Z).Length() < (Shot.Number("gait", 2f) < 3f ? 0.25f : 0.1f)) // (slowly it stops with its nose at the outer edge)
+            {
+                GD.Print($"CORNER {leg} {t - began:0.0}s at={at:0.00}");
+                began = t;
+                if (++done == 5) dir = -1;
+                if (done is 5 or 10) GD.Print("ROUND");
+                leg = (leg + dir + 4) % 4;
+            }
+            else if (t > moved + 6f) { GD.Print($"HELD {t:0.0}s at={at:0.00} toward {leg}"); done = 99; }
+            var w = _first.GlobalBasis * off;
+            return (new Vector2(-w.X, w.Z).Normalized(), (int)Shot.Number("gait", 2f), false);
+        };
+    }
 
     /// <summary>drive=wake: the beginning, asleep; after four seconds off its bed (way=&lt;degrees&gt; from the view's forward, gait=).</summary>
     private void WakeUp()

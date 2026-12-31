@@ -67,15 +67,16 @@ public partial class CatController
         return true;
     }
 
-    /// <summary>It begins asleep, curled up, until steered.</summary>
+    /// <summary>It begins asleep, curled up: this once it wakes by itself, as the opening view has come down to it (or before, steered).</summary>
     public bool Sleeps;
+    private const float WakesItself = 5f; // seconds
 
     private float _rousing = -1f; // since it began to wake up
     private const float EyesOpen = 1.1f, StandUp = 1.5f; // seconds: still curled up; getting on its legs
     private int _roused; // what it has done since: 1 stretched, 2 shaken its head
 
     /// <summary>
-    /// Woken by the player, never all at once: its eyes open slowly, it gets on its legs, stretches quickly (with room for it), shakes its head,
+    /// Woken by the player (at the game's beginning by itself, too), never all at once: its eyes open slowly, it gets on its legs, stretches quickly (with room for it), shakes its head,
     /// and only then goes where it is steered. False when it is not waking.
     /// </summary>
     private bool Rousing(float dt, Vector2 way, bool leap)
@@ -84,8 +85,8 @@ public partial class CatController
         {
             if (Cat.CurrentPose != CatPose.Curled || Cat.Slumber < 0.4f || Cat.Gesturing || _startled > 0f || _boltFor > 0f) return false;
             bool key = Driver is null && (Input.IsActionJustPressed(Controls.Low) || Controls.PawPressed && CushionNear(0.13f) is null);
-            if (way.LengthSquared() < 0.01f && !leap && !key) return false;
-            (_rousing, Cat.Rouses) = (0f, true);
+            if (way.LengthSquared() < 0.01f && !leap && !key && !(Sleeps && _time > WakesItself)) return false;
+            (_rousing, Cat.Rouses, Sleeps) = (0f, true, false);
             Idle.Wake();
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ROUSES {_time:0.00}s");
         }

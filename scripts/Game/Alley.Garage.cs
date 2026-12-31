@@ -96,6 +96,7 @@ public partial class Alley
         }
 
         LockedDoor(room, 2.24f);
+        GarageSkirting(room, front, 2.24f - 0.46f, 2.24f + 0.46f); // (up to the door's frame on both sides)
         Stands(1.8f, 2.68f, Back, Back + 0.05f, 1.95f);
 
         const float Sx = 2.92f, Sz = -3.08f; // where its back wheel stands, close by the wall

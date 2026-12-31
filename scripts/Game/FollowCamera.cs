@@ -44,7 +44,7 @@ public partial class FollowCamera : Node3D
     private const float ZoomFirst = 2f, ZoomLeast = 1.3f, ZoomMost = 8f, ZoomRise = 0.15f;
     // How wide the view is (degrees): wide, to see what is about the cat (from further back only, the walls behind it push
     // the view up, to look at the floor); what has a view of its own, a drawing or a passage, was framed with the other.
-    private static readonly float Wide = Taken.Tools.Shot.Number("fov", 63f);
+    private static readonly float Wide = Taken.Tools.Shot.Number("fov", 70f);
     private const float Framed = 55f;
     private float _times = 1f; // how many times nearer it is now, zoomed in
     private float _zoom = ZoomFirst, _near; // how many times, and how far into it the view is (0 to 1)

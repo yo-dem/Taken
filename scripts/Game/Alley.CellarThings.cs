@@ -228,6 +228,8 @@ public partial class Alley
         Solid(new Vector3(Left, 0f, -1.08f), new Vector3(0.24f, 0.6f, Front + 1.08f));
         p.Into(_cellar, Plain);
 
+        CellarSkirting();
+
         // On the floor two small jugs, under a cask's tap and where the still drips: to bat about, as the plants. (Clear of the cask: what it touches at first it would go through.)
         Loose(_cellar, "TapJug", new Vector3(1.9f, Floor, CellarBack + 0.66f), new Vector3(0.065f, 0.075f, 0.065f), true, q => q.Turned(At(Vector3.Zero), [new(0.045f, 0f), new(0.065f, 0.05f), new(0.05f, 0.11f), new(0.035f, 0.13f), new(0.042f, 0.15f)], 10, Slate));
         Loose(_cellar, "StillJug", new Vector3(Left + 0.665f, Floor, -3.75f), new Vector3(0.055f, 0.0675f, 0.055f), true, q => q.Turned(At(Vector3.Zero), [new(0.04f, 0f), new(0.055f, 0.05f), new(0.04f, 0.1f), new(0.03f, 0.12f), new(0.036f, 0.135f)], 10, Cream * 0.9f));

@@ -138,6 +138,7 @@ public partial class Alley : Node3D
         if (drive == "first") WalkFirst();
         if (drive == "roof") WalkRoof();
         if (drive == "wake") WakeUp();
+        if (drive == "parapet") WalkParapet();
         if (drive == "wool") PlayWool();
         if (drive == "under") GoUnder();
         if (drive == "mash") MashKeys();

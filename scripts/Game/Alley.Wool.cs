@@ -4,7 +4,7 @@ using Taken.Tools;
 
 namespace Taken.Game;
 
-/// <summary>Balls of wool (<see cref="Game.Wool"/>), one here and there where the kitten rests or passes, each its own colour.</summary>
+/// <summary>Balls of wool (<see cref="Game.Wool"/>), for the kitten to play with where it rests: one, on the roof.</summary>
 public partial class Alley
 {
     private readonly List<Wool> _wools = [];
@@ -17,10 +17,7 @@ public partial class Alley
 
     private void Wools()
     {
-        Yarn(_first.ToGlobal(new Vector3(1.54f, RoofHigh, -5.22f)), Red_);                    // by its bed
-        Yarn(_first.ToGlobal(new Vector3(0.55f, CellarFloor, -2.45f)), Mustard);              // in the cellar
-        Yarn(new Vector3(1.05f, 0f, BoxAt.Z + 0.42f), new Color(0.55f, 0.78f, 0.95f));                                   // near the cardboard box
-        Yarn(_end.ToGlobal(new Vector3(0.5f, 0.012f, -2.75f)), new Color(0.62f, 0.76f, 0.66f)); // in the garage, by the cushion
+        Yarn(_first.ToGlobal(new Vector3(1.54f, RoofHigh, -5.22f)), Red_); // by its bed, on the roof: the only one
     }
 
     private void Yarn(Vector3 foot, Color colour)
