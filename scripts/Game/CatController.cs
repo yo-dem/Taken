@@ -111,6 +111,7 @@ public partial class CatController : CharacterBody3D
         if (_isHeld) return;
         if (_romped is { } prey && prey.Left(dt)) _romped = null;
         var (way, rung, leap) = Driver?.Invoke(_time) ?? Read();
+        SteeredWay = way;
         if (Rousing(dt, way, leap)) return;
         if (Driver is null && Input.IsActionJustPressed(Controls.Low)) Low();
         if (Driver is null)
@@ -1167,6 +1168,9 @@ public partial class CatController : CharacterBody3D
     }
 
     private static Gait Asked(int rung) => rung switch { 0 => Gait.Still, 1 => Gait.Walk, 2 => Gait.Trot, _ => Gait.Run };
+
+    /// <summary>The way asked for just now (x right, y forward), whatever it is doing.</summary>
+    public Vector2 SteeredWay { get; private set; }
 
     /// <summary>The controls: a way to go (x right, y forward), the gait for it, and a leap.</summary>
     private static (Vector2 Way, int Rung, bool Leap) Read()

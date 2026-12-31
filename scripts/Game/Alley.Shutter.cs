@@ -75,8 +75,12 @@ public partial class Alley
         shutter.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(wide, High, T) }, Position = new Vector3(0f, High / 2f, 0f) });
         shutter.SetMeta(CatController.NoClimb, true);
         Part(shutter, new Vector3(0f, High / 2f, 0f), new Vector3(wide, High, T), steel);
-        for (float y = 0.1f; y < High - 0.05f; y += 0.12f) Part(shutter, new Vector3(0f, y, T / 2f + 0.006f), new Vector3(wide - 0.02f, 0.03f, 0.012f), steel * 0.75f);
-        Part(shutter, new Vector3(0f, 0.02f, T / 2f + 0.01f), new Vector3(wide - 0.01f, 0.04f, 0.024f), new Color(0.75f, 0.6f, 0.2f)); // its lower edge, yellow: what moves
+        // Its ribs and its lower edge, yellow (what moves), on both sides. (Inside there is little room before the wall it runs along: flatter, and only as wide as the way in.)
+        foreach (var (side, thick, across) in new[] { (1f, 0.012f, wide - 0.02f), (-1f, 0.004f, wide - 0.02f) })
+        {
+            for (float y = 0.1f; y < High - 0.05f; y += 0.12f) Part(shutter, new Vector3(0f, y, side * (T + thick) / 2f), new Vector3(across, 0.03f, thick), steel * 0.75f);
+            Part(shutter, new Vector3(0f, 0.02f, side * (T / 2f + thick * 0.8f)), new Vector3(across + 0.01f, 0.04f, thick * 1.9f), new Color(0.75f, 0.6f, 0.2f));
+        }
         // The guides it runs in, up past the lintel.
         var iron = new Color(0.14f, 0.14f, 0.16f);
         foreach (float side in new[] { -1f, 1f })
@@ -153,6 +157,7 @@ public partial class Alley
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+        RunMotor(dt);
         var cat = _player.GlobalPosition - _tray.GlobalPosition;
         bool over = Mathf.Abs(cat.X) < TrayHalf.X + 0.03f && Mathf.Abs(cat.Z) < TrayHalf.Z + 0.03f && Mathf.Abs(cat.Y) < 0.06f;
         bool on = over && _player.Settled;
@@ -171,6 +176,8 @@ public partial class Alley
         float want = Mathf.Sign(left) * Mathf.Min(on || left > 0f ? 0.55f : Rising, Mathf.Abs(left) * 6f + 0.02f);
         _sinking = Mathf.MoveToward(_sinking, want, dt * (on ? 1.6f : 5f));
         if (Mathf.Abs(left) < 0.0005f) { _sinking = 0f; return; }
+        // It opens: the view goes to see, the tray with the cat on it and the shutter both.
+        if (on && !_jammed && left > 0.02f) _view.Show(_end.ToGlobal(new Vector3(1.15f, 0.8f, 2f)), _end.ToGlobal(new Vector3(1.3f, 0.5f, EndWall)));
         float to = Mathf.Clamp(_sunk + _sinking * dt, 0f, Travel), was = _sunk;
         Place(to);
         if (on) _player.Ride(Vector3.Down * (to - was));
@@ -253,7 +260,7 @@ public partial class Alley
         Color wood = new(0.5f, 0.36f, 0.25f);
         var chair = new Node3D { Name = "Chair", Position = at, RotationDegrees = new Vector3(0f, yaw, 0f) };
         into.AddChild(chair);
-        List<ShaderMaterial> under = [], behind = [];
+        List<ShaderMaterial> under = [];
         StaticBody3D Body(Vector3 middle, Vector3 size, string mark)
         {
             var body = new StaticBody3D { Position = middle };
@@ -272,14 +279,15 @@ public partial class Alley
                 var leg = Body(new Vector3(x, high / 2f, z), new Vector3(Leg, high - 0.002f, Leg), CatController.Leg);
                 leg.SetMeta(CatController.NoClimb, true);
                 _legs.Add(leg);
-                if (z < 0f) behind.Add(Vanishing(Part(chair, new Vector3(x, (Top + High) / 2f, z), new Vector3(Leg, High - Top, Leg), wood * 0.8f)));
+                if (z < 0f) Part(chair, new Vector3(x, (Top + High) / 2f, z), new Vector3(Leg, High - Top, Leg), wood * 0.8f);
             }
-        foreach (float y in new[] { 0.62f, 0.78f }) behind.Add(Vanishing(Part(chair, new Vector3(0f, y, BackAt), new Vector3(0.3f, 0.08f, 0.018f), wood)));
-        behind.Add(Vanishing(Part(chair, new Vector3(0.02f, 0.68f, BackAt + 0.022f), new Vector3(0.26f, 0.43f, 0.012f), Slate, new Vector3(-3f, 0f, 2f))));
+        foreach (float y in new[] { 0.62f, 0.78f }) Part(chair, new Vector3(0f, y, BackAt), new Vector3(0.3f, 0.08f, 0.018f), wood);
+        Part(chair, new Vector3(0.02f, 0.68f, BackAt + 0.022f), new Vector3(0.26f, 0.43f, 0.012f), Slate, new Vector3(-3f, 0f, 2f));
 
         Vector3 seat = new(2f * Half, Thick, 2f * Half), back = new(2f * Half, High - Top, 0.05f);
-        _screens.Add(new Screen(Body(new Vector3(0f, Top - Thick / 2f, 0f), seat, CatController.Seat), new Aabb(-seat / 2f, seat), under) { Furniture = true });
-        _screens.Add(new Screen(Body(new Vector3(0f, (Top + High) / 2f, BackAt), back, CatController.NoClimb), new Aabb(-back / 2f, back), behind) { Furniture = true });
+        // (The seat goes only with the cat under it; the back never: it is small.)
+        _screens.Add(new Screen(Body(new Vector3(0f, Top - Thick / 2f, 0f), seat, CatController.Seat), new Aabb(new Vector3(-Half, Thick / 2f - Top, -Half), new Vector3(2f * Half, Top, 2f * Half)), under) { Furniture = true, OnlyUnder = true, Low = -0.03f });
+        Body(new Vector3(0f, (Top + High) / 2f, BackAt), back, CatController.NoClimb);
         _cushions.Add(chair.ToGlobal(new Vector3(0f, Top, 0.022f)));
     }
 

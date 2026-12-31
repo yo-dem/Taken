@@ -128,6 +128,16 @@ public partial class Alley
     private void Vanishes(Node3D into, Pieces made, Pieces lines, StaticBody3D body, Vector3 size, Color colour) =>
         _screens.Add(new Screen(body, new Aabb(-size / 2f, size), Outlined(into, made, lines, colour)) { Furniture = true });
 
+    /// <summary>
+    /// What is small or thin, or a shelf, never vanishes (the user's wish): it is no great hindrance to seeing the cat. The camera keeps out of
+    /// it, or takes no notice of it if one sees past it anyhow.
+    /// </summary>
+    private void Stays(Node3D into, Pieces made, StaticBody3D body, bool seenPast = false)
+    {
+        made.Into(into, Plain);
+        if (seenPast) _legs.Add(body);
+    }
+
     /// <summary>Draws such a thing, and the lines that are left of it once it is gone.</summary>
     private List<ShaderMaterial> Outlined(Node3D into, Pieces made, Pieces lines, Color colour)
     {
@@ -138,19 +148,6 @@ public partial class Alley
         (outline.Visible, outline.CastShadow) = (false, GeometryInstance3D.ShadowCastingSetting.Off);
         _outlines[looks[0]] = (outline, ink);
         return looks;
-    }
-
-    /// <summary>The same for a wooden crate.</summary>
-    private void VanishingCrate(Vector3 min, Vector3 size)
-    {
-        var (into, own) = (_into, new Node3D { Name = "Crate" });
-        into.AddChild(own);
-        _into = own;
-        Crate(min, size);
-        _into = into;
-        var looks = new List<ShaderMaterial>();
-        foreach (var mesh in own.FindChildren("*", "MeshInstance3D", true, false)) looks.Add(Vanishing((MeshInstance3D)mesh));
-        _screens.Add(new Screen(own.GetChild<StaticBody3D>(0), new Aabb(-size / 2f, size), looks) { Furniture = true });
     }
 
     private readonly Dictionary<ShaderMaterial, (MeshInstance3D Lines, StandardMaterial3D Ink)> _outlines = [];

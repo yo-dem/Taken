@@ -94,13 +94,14 @@ public partial class Alley
         var ground = new Node3D { Position = new Vector3(0f, RoofHigh, 0f) };
         _roof.AddChild(ground);
         Chair(ground, new Vector3(2.75f, 0f, -3.1f), -62f);
-        VanishingCrate(new Vector3(2.55f, RoofHigh, -2.62f), new Vector3(0.46f, 0.3f, 0.42f));
+        Crate(new Vector3(2.55f, RoofHigh, -2.62f), new Vector3(0.46f, 0.3f, 0.42f));
         Bottle(p, new Vector3(2.88f, RoofHigh + 0.3f, -2.36f), GreenGlass, 1.2f);
         p.Turned(new Transform3D(Basis.Identity, new Vector3(2.76f, RoofHigh + 0.3f, -2.3f)), [new(0.022f, 0f), new(0.022f, 0.004f), new(0.004f, 0.008f), new(0.004f, 0.045f), new(0.022f, 0.06f), new(0.024f, 0.09f)], 9, Glass);
         Solid(new Vector3(2.72f, RoofHigh + 0.3f, -2.42f), new Vector3(0.24f, 0.14f, 0.18f));
         LanternBase(p, new Vector3(2.66f, RoofHigh + 0.3f, -2.5f));
         Night.Panel(_roof, new Vector3(2.66f, RoofHigh + 0.405f, -2.5f), new Vector3(0.05f, 0.09f, 0.05f), Warm, 2.2f);
         RoofThings(p, ground);
+        RoofSkirting(p);
         p.Into(_roof, Plain);
 
         // Pots along the parapet.
@@ -206,6 +207,13 @@ public partial class Alley
         Steam(_first.ToGlobal(new Vector3(X + 0.18f, RoofHigh + High + 0.2f, Z + 0.17f)), 0.05f, 0.3f);
     }
 
+    /// <summary>The cat on the stair or one of its landings: the view goes along with it softly there.</summary>
+    private bool OnCellarStair()
+    {
+        var at = _first.ToLocal(_player.GlobalPosition);
+        return at.Y > CellarFloor + 0.01f && at.Y < RoofHigh - 0.01f && at.Z < -1.5f && at.X > CellarLeft && at.X < CellarRight && (at.X > StairRight && at.Z < LandingFront + SlabsRight * Tread || at.Z < CellarBack + FlightWide || at.X < StairLeft);
+    }
+
     // ---- For checking ----
 
     /// <summary>drive=parapet: right round on the parapet, then the other way (gait=; z= from there beside the stair): CORNER, ROUND, DOWN (off it), HELD.
@@ -276,7 +284,7 @@ public partial class Alley
 
     /// <summary>
     /// drive=roof: from the beginning down the stair, through the cellar, out under the shutter, and all the way back up
-    /// (gait= 2 or 3); says each LEG, THERE or LATE. back=&lt;s&gt; turns back for so long, every five seconds.
+    /// (gait= 2 or 3); says each LEG, THERE or LATE. behind=1: the view comes round behind the cat, as a player has it (with bodylog=1: how evenly it goes). back=&lt;s&gt; turns back for so long, every five seconds.
     /// mad=1 (seed=): any way at all, set down in turn on the roof, the stair and in the cellar: STUCK (held there whichever way it is pushed), OUT.
     /// </summary>
     private void WalkRoof()
@@ -321,6 +329,7 @@ public partial class Alley
         _player.Rotation = new Vector3(0f, Mathf.Pi / 2f, 0f);
         _player.Driver = t =>
         {
+            if (Shot.Args.ContainsKey("behind")) _view.Yaw += Mathf.AngleDifference(_view.Yaw, _player.Rotation.Y + Mathf.Pi) * 0.04f;
             if (t < 1f || leg < 0) return (Vector2.Zero, 0, false);
             var at = _first.ToLocal(_player.GlobalPosition);
             var off = route[leg] - at;

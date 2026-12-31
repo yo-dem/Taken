@@ -15,6 +15,9 @@ public partial class CatController
     public readonly System.Collections.Generic.List<Plant> Plants = [];
     public readonly System.Collections.Generic.List<Thing> Things = [];
 
+    /// <summary>Buttons to press.</summary>
+    public readonly System.Collections.Generic.List<WallButton> Buttons = [];
+
     /// <summary>Balls of wool, to bat along and run after.</summary>
     public readonly System.Collections.Generic.List<Wool> Wools = [];
 
@@ -52,11 +55,11 @@ public partial class CatController
         if (_bed is not null || Idle.Asleep && CushionNear(0.13f) is not null) return;
         (_plant, _bowl) = (null, null);
         float best = float.MaxValue;
-        foreach (var plant in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat<IBatted>(Plants, Things), Wools))
+        foreach (var plant in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat<IBatted>(Plants, Things), Wools), Buttons))
         {
             var to = Level(plant.Place - GlobalPosition);
             float far = to.Length(), turn = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(to.X, to.Z)));
-            if (!plant.Stands || far > BatFrom || turn > 2f || Mathf.Abs(plant.Place.Y - GlobalPosition.Y) > SmallStep) continue;
+            if (!plant.Stands || far > BatFrom || turn > 2f || (plant is not WallButton && Mathf.Abs(plant.Place.Y - GlobalPosition.Y) > SmallStep) || Mathf.Abs(plant.Place.Y - GlobalPosition.Y) > 0.25f) continue;
             var eyes = GlobalPosition + Vector3.Up * 0.09f;
             if (Ray(eyes, eyes + to, solid: true) is { Count: > 0 } hit && (Node)hit["collider"] != (Node)plant) continue;
             if (plant is Thing) far = Mathf.Max(0f, far - plant.Reach(Flat(to)) + Plant.Radius); // (long ones, from their side)
@@ -133,6 +136,7 @@ public partial class CatController
                     if (_plant is null) return true; // (it has come down before it, and startled it)
                     if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"PAW {_time:0.00}s tap {_hits} face={face:0.000} cat={GlobalPosition:0.000} plant={_plant.Place:0.000}");
                 }
+            if (_plant is WallButton { Stands: false } && Cat.GestureAt > Gesture.BatHits[0].At + 0.14f) return LetBe(); // pressed: the once is enough
             if (!Cat.Gesturing)
             {
                 if (_plant is not { Stands: true } || !(_batAgain || PawHeld)) return LetBe();
@@ -185,7 +189,7 @@ public partial class CatController
     {
         if (Cat.Gesturing) Cat.Interrupt(0.2f);
         // It has gone over: it looks after it a moment.
-        if (_plant is { Stands: false } gone) (_noticed, _noticing, _noticePitch) = (gone.Place, 0f, gone is Thing ? -32f : -8f);
+        if (_plant is { Stands: false } gone and not WallButton) (_noticed, _noticing, _noticePitch) = (gone.Place, 0f, gone is Thing ? -32f : -8f);
         (_batting, _plant, _bowl) = (false, null, null);
         return false;
     }

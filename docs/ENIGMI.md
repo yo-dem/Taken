@@ -5,7 +5,15 @@
 Il livello comincia sul tetto della casa di chi faceva il vino: un pergolato con la vite e le lampadine, una sedia, un
 cuscino, i vasetti lungo il parapetto, la luna e un monte innevato su una cittadina di case basse, mezza persa nella foschia, dove ogni tanto passa piano un vecchio treno a vapore; guardando giù, le terrazze accese dei vicini. Dal vano con la ringhiera una scala a lastroni scende lungo tre pareti
 fino alla cantina (il tino, il torchio, l'alambicco di rame sulle braci, le botti, le damigiane), e si esce sotto la
-saracinesca rimasta a mezz'aria. Si può sempre tornare su.
+saracinesca, che prima va aperta. Si può sempre tornare su.
+
+**La saracinesca della cantina.** È chiusa. Il pulsante che la apre è lontano da lì, sulla parete di sinistra tra la rastrelliera delle
+bottiglie e la botte dell'alambicco, ad altezza di gatto: lampeggia di arancione, e un tubo lungo i muri lo collega al motore. Da vicino il
+gatto lo guarda a orecchie dritte. Con E ci mette la zampa: il motore sopra l'apertura parte e tira su la saracinesca fino a metà, per sempre; il
+pulsante resta verde.
+
+**Ciò che si apre si vede.** In ogni enigma che apre una porta la visuale va un attimo a guardarla mentre si muove, poi torna dal gatto;
+chi riprende a muoversi la fa tornare subito.
 
 Fuori c'è un primo vicolo, libero fino in fondo: una vetrina accesa lo attira verso l'angolo, dove si svolta a
 sinistra. Lì cominciano le scatole per terra. Poi una baracca di mattoni, costruita dentro il vicolo, lascia poco più di un

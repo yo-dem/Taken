@@ -25,7 +25,7 @@ public partial class Alley
 
     private Node3D _cellar = null!;
     private OmniLight3D _embers = null!;
-    private ShaderMaterial[] _stones = null!;
+    private ShaderMaterial[] _stones = null!, _treads = null!;
 
     /// <summary>The house: its walls, the way in from the lane, the cellar, the stair, the roof.</summary>
     private void WineHouse()
@@ -48,10 +48,10 @@ public partial class Alley
         Box(new Vector3(Left, 0f, Back), new Vector3(OuterWall, RoofHigh, Front - Back), bricks);
         Box(new Vector3(CellarRight, 0f, Back), new Vector3(OuterWall, RoofHigh, Front - Back), bricks);
         Box(new Vector3(CellarLeft, 0f, Back), new Vector3(CellarRight - CellarLeft, RoofHigh, OuterWall), bricks);
-        Shutter(_first, HalfUp);
+        _cellarShutter = Shutter(_first, Shut); // (down, until the button is pressed: Alley.Motor.cs)
         Night.Panel(_first, new Vector3(DoorX + DoorWide / 2f, 2.22f, EndWall + 0.05f), new Vector3(0.12f, 0.1f, 0.1f), Warm, 3f);
         Night.Lamp(_first, new Vector3(DoorX + DoorWide / 2f, 2.05f, 0f), Warm, 0.8f, 3f);
-        _first.AddChild(new OmniLight3D { Position = new Vector3(DoorX + DoorWide / 2f, 0.2f, EndWall + 0.25f), LightColor = Warm, OmniRange = 1.5f, OmniAttenuation = 1.2f, LightEnergy = 1f, LightVolumetricFogEnergy = 0.35f });
+        _first.AddChild(_cellarSpill = new OmniLight3D { Position = new Vector3(DoorX + DoorWide / 2f, 0.2f, EndWall + 0.25f), LightColor = Warm, OmniRange = 1.5f, OmniAttenuation = 1.2f, LightEnergy = 1f, LightVolumetricFogEnergy = 0.35f });
 
         _into = _cellar;
         Cellar();
@@ -79,7 +79,11 @@ public partial class Alley
         var plaster = Night.Rough(new Color(0.5f, 0.42f, 0.37f), 0.12f, 0.14f, 2.5f, 0.26f, 0.002f);
         plaster.SetShaderParameter("age", 0.7f);
         float under = RoofHigh - Deck;
-        Box(new Vector3(Left, -0.5f, Back), new Vector3(Right - Left, 0.5f + Floor, Front - Back), Night.Rough(new Color(0.35f, 0.3f, 0.29f), 0.1f, 0.18f, 1.3f, 0.3f, 0.0015f));
+        // Large tiles of baked clay on the floor, no two quite alike.
+        var flags = Night.Rough(new Color(0.42f, 0.32f, 0.28f), 0.08f, 0.16f, 1.6f, 0.2f, 0.0012f);
+        flags.SetShaderParameter("slab", 0.55f);
+        flags.SetShaderParameter("slab_vary", 0.13f);
+        Box(new Vector3(Left, -0.5f, Back), new Vector3(Right - Left, 0.5f + Floor, Front - Back), flags);
         Box(new Vector3(DoorX, 0f, Front), new Vector3(DoorWide, 0.008f, EndWall - Front), Plain(new Color(0.3f, 0.29f, 0.3f)));
         // Plaster on the walls, inside.
         Box(new Vector3(Left, 0f, Back), new Vector3(Skin, under, Front - Back), plaster, false);
@@ -107,10 +111,11 @@ public partial class Alley
 
         // Everything large vanishes but for a few lines when it comes between the view and the cat. (Each in pieces of its own.)
         var l = new Pieces();
-        void Stands(float x0, float x1, float z0, float z1, float high, Color colour)
+        // (What is small, and the shelves of bottles, stay.)
+        void Remains(StaticBody3D body)
         {
-            var size = new Vector3(x1 - x0, high, z1 - z0);
-            Gather(Solid(new Vector3(x0, 0f, z0), size), size, colour);
+            Stays(_cellar, p, body);
+            (p, l) = (new Pieces(), new Pieces());
         }
         void Gather(StaticBody3D body, Vector3 size, Color colour)
         {
@@ -130,7 +135,7 @@ public partial class Alley
         Rounds(l, new Transform3D(Basis.Identity, vat), Oak, 6, new(VatWide, 0f), new(VatWide * 0.95f, VatHigh));
         Vanishes(_cellar, p, l, round, new Vector3(2f * VatWide, VatHigh, 2f * VatWide), Oak);
         (p, l) = (new Pieces(), new Pieces());
-        VanishingCrate(new Vector3(1.24f, Floor, vat.Z + VatWide + 0.01f), new Vector3(0.52f, 0.38f, 0.4f));
+        Crate(new Vector3(1.24f, Floor, vat.Z + VatWide + 0.01f), new Vector3(0.52f, 0.38f, 0.4f));
 
         // The press, by the wall next to the way in.
         var press = new Vector3(2.05f, Floor, -1.2f);
@@ -174,12 +179,11 @@ public partial class Alley
         foreach (var (x, z, size) in new[] { (0.48f, Back + 0.27f, 1f), (0.06f, Back + 0.25f, 1.1f), (-0.42f, Back + 0.3f, 1.05f), (0.27f, Back + 0.58f, 0.8f), (-0.13f, Back + 0.62f, 0.85f) })
         {
             Demijohn(p, new Vector3(x, Floor, z), size);
-            Rounds(l, new Transform3D(Basis.Identity.Scaled(Vector3.One * size), new Vector3(x, Floor, z)), Wicker, 4, new(0.12f, 0f), new(0.165f, 0.23f), new(0.035f, 0.385f), new(0.035f, 0.46f));
         }
         // (Behind a board on edge: nothing gets in between them.)
         p.Box(new Vector3((Left + 0.8f) / 2f, 0.065f, Back + 0.787f), new Vector3(0.8f - Left - 0.03f, 0.11f, 0.022f), Oak * 0.8f);
         p.Box(new Vector3(0.787f, 0.065f, Back + 0.66f), new Vector3(0.022f, 0.11f, 0.23f), Oak * 0.72f);
-        Stands(Left, 0.8f, Back, Back + 0.8f, 0.6f, Wicker);
+        Remains(Solid(new Vector3(Left, 0f, Back), new Vector3(0.8f - Left, 0.6f, 0.8f)));
 
         // The still, on its hearth, by the wall under the last flight.
         Still(p, l);
@@ -192,19 +196,15 @@ public partial class Alley
         foreach (float y in new[] { 0.32f, 0.74f })
         {
             p.Box(new Vector3(Left + 0.15f, y, RackZ), new Vector3(0.27f, 0.025f, RackLong), Oak);
-            Edges(l, new Vector3(Left + 0.015f, y - 0.0125f, RackZ - RackLong / 2f), new Vector3(0.27f, 0.025f, RackLong), Oak);
             for (int i = 0; i < 8; i++)
                 Bottle(p, new Vector3(Left + 0.1f + 0.09f * (i % 2), y + 0.0125f, RackZ - 0.4f + i * 0.113f), i % 5 == 2 ? Must * 1.4f : i % 3 == 0 ? Glass : GreenGlass, 1.05f + 0.1f * (i * 3 % 4) / 3f);
         }
         foreach (float z in new[] { -1f, 1f })
             foreach (float x in new[] { 0.03f, 0.27f })
-            {
                 p.Box(new Vector3(Left + x, 0.5f, RackZ + z * RackLong / 2f), new Vector3(0.03f, 1f, 0.03f), Oak * 0.8f);
-                l.Rod(new Vector3(Left + x, 0f, RackZ + z * RackLong / 2f), new Vector3(Left + x, 1f, RackZ + z * RackLong / 2f), Line, Oak, 4);
-            }
         // (Open under its lower board.)
         var rackSize = new Vector3(0.3f, 1.02f, 1f);
-        Gather(Solids(new Vector3(Left, 0f, RackZ - 0.5f), rackSize, (new Vector3(Left, 0.305f, RackZ - 0.5f), new Vector3(0.3f, 0.715f, 1f))), rackSize, Oak);
+        Remains(Solids(new Vector3(Left, 0f, RackZ - 0.5f), rackSize, (new Vector3(Left, 0.305f, RackZ - 0.5f), new Vector3(0.3f, 0.715f, 1f))));
         foreach (float z in new[] { -1f, 1f }) foreach (float x in new[] { 0.03f, 0.27f }) Post(new Vector3(Left + x, 0f, RackZ + z * RackLong / 2f), 0.034f, 0.3f);
         CellarThings();
     }
@@ -312,6 +312,8 @@ public partial class Alley
     private void Stair()
     {
         _stones = System.Array.ConvertAll(new[] { 0.45f, 0.41f, 0.48f }, v => Night.Rough(new Color(v, v * 0.96f, v * 0.93f), 0.05f, 0.24f, 1.7f, 0.25f, 0.001f));
+        // Light and dark by turns, plainly (the user's wish): one sees each step.
+        _treads = [Night.Rough(new Color(0.6f, 0.56f, 0.5f), 0.05f, 0.2f, 1.7f, 0.2f, 0.001f), Night.Rough(new Color(0.31f, 0.28f, 0.28f), 0.05f, 0.24f, 1.7f, 0.25f, 0.001f)];
         const float First = CellarFloor + SlabsRight * Rise, Second = First + SlabsBack * Rise;
         float foot = LandingFront + (SlabsRight - 0.5f) * Tread;
         Flight(new Vector3(CellarRight, CellarFloor, foot), Vector3.Forward, Vector3.Left, SlabsRight, FlightWide, built: true);
@@ -342,7 +344,7 @@ public partial class Alley
             var middle = foot + along * (from + to) / 2f + across * (wide + past) / 2f + Vector3.Up * (top - Thick / 2f);
             Vector3 Size(float l, float h, float w) => (along * l).Abs() + (across * w).Abs() + Vector3.Up * h;
             var drawn = Size(to - from + Nosing, Thick, wide + past);
-            Box(middle - along * Nosing / 2f - drawn / 2f, drawn, _stones[i % 2], false);
+            Box(middle - along * Nosing / 2f - drawn / 2f, drawn, _treads[i % 2], false);
             if (built)
             {
                 var wall = Size(to - from, foot.Y + top - Thick, wide - 0.05f);

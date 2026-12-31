@@ -89,19 +89,24 @@ public partial class Alley : Node3D
         if (begins) (_player.Rotation, _player.Sleeps) = (new Vector3(0f, Mathf.Pi / 2f, 0f), !Shot.Args.ContainsKey("onwall"));
         if (Shot.Args.TryGetValue("at", out var place) && place.Split(',') is [var px, var pz]) // at=x,z puts the cat there
             _player.Position = new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0.1f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture));
+        if (Shot.Args.TryGetValue("at", out var high) && high.Split(',') is [var hx, var hy, var hz]) // at=x,y,z: so high up (the roof)
+            _player.Position = new Vector3(float.Parse(hx, System.Globalization.CultureInfo.InvariantCulture), float.Parse(hy, System.Globalization.CultureInfo.InvariantCulture), float.Parse(hz, System.Globalization.CultureInfo.InvariantCulture));
         if (Shot.Args.ContainsKey("drive")) _player.IdleSeed = 7;
         AddChild(_player);
         _player.Crawlways.AddRange(_crawlways);
         _player.Pushables.Add(_cart);
         _player.Plants.AddRange(_plants);
         _player.Things.AddRange(_things);
+        _player.Buttons.Add(_button);
         Wools();
         foreach (var thing in _things) (thing.Striker, thing.Among) = (_player, _things);
         _propped.Cat = _player;
         _propped.Fallen = OpenHollow;
+        _propped.Falls = () => _view.Show(_end.ToGlobal(new Vector3(HoleX + 0.3f, 0.8f, RoomBack + 1.75f)), _end.ToGlobal(new Vector3(HoleX, 0.22f, RoomBack)));
         _player.Bowls.AddRange(_bowls);
         _player.Cushions.AddRange(_cushions);
         _view = new FollowCamera { Name = "View", Target = _player, Yaw = begins ? -Mathf.Pi / 2f : Mathf.Pi, Intro = (!Shot.Args.ContainsKey("drive") && !Shot.Args.ContainsKey("shot")) || Shot.Args.ContainsKey("intro") };
+        _view.Steered = () => _player.SteeredWay;
         if (begins) _view.Pitch = Mathf.DegToRad(-12f); // the bed, the town over the parapet, the sky
         AddChild(_view);
         _view.Ignore(_player);
@@ -125,7 +130,7 @@ public partial class Alley : Node3D
 
         // (No words on the screen, ever: the game tells what it has to tell by its drawings.)
         AddChild(new Life { Name = "Life" });
-        AddChild(new Memory { Player = _player, View = _view, Hung = _drawings, Busy = () => _propped.Unsafe });
+        AddChild(new Memory { Player = _player, View = _view, Hung = _drawings, Busy = () => _propped.Unsafe || _view.Shows });
 
         if (Shot.Args.ContainsKey("coplanar")) CallDeferred(MethodName.PrintCoplanar);
         if (Shot.Args.TryGetValue("unseen", out var unseen)) GetTree().CreateTimer(0.3f).Timeout += () => PrintUnseen(unseen);
@@ -138,6 +143,7 @@ public partial class Alley : Node3D
         if (drive == "first") WalkFirst();
         if (drive == "roof") WalkRoof();
         if (drive == "wake") WakeUp();
+        if (drive == "button") PressButton();
         if (drive == "parapet") WalkParapet();
         if (drive == "wool") PlayWool();
         if (drive == "under") GoUnder();
@@ -305,6 +311,7 @@ public partial class Alley : Node3D
         Ripples();
         Glimmer();
         RestWineHouse();
+        _view.OnStair = OnCellarStair();
         SeePast((float)delta);
         Shelter();
         RestFarCats();

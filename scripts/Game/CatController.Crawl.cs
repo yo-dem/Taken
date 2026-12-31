@@ -221,6 +221,9 @@ public partial class CatController
                 foreach (float side in new[] { -1f, 1f })
                     if (thing.WayFor(thing.Line * side) is { } push)
                         See(thing.FaceFor(push) - push * 0.03f + Vector3.Up * 0.12f, push, LoadFrom, thing);
+            // A button that opens the way on: as a passage does.
+            foreach (var button in Buttons)
+                if (button.Stands) See(button.Place, Level(button.Place - GlobalPosition), NoticeFrom);
             // Food and rest only when it needs them.
             foreach (var bowl in Bowls)
                 if (bowl.Milk > 0f && Life.Food < 0.8f * Life.Most) See(bowl.GlobalPosition + Vector3.Up * 0.045f, Level(bowl.GlobalPosition - GlobalPosition), SmallFrom, bowl);
@@ -302,7 +305,7 @@ public partial class CatController
         bool Sees(Vector3 at)
         {
             var way = Level(at - GlobalPosition);
-            return way.Length() < DrawnFrom && Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(way.X, way.Z))) < 2.1f
+            return way.Length() < DrawnFrom && Hung.SameFloor(GlobalPosition.Y, at.Y) && Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Mathf.Atan2(way.X, way.Z))) < 2.1f
                 && Ray(GlobalPosition with { Y = at.Y }, at - way.Normalized() * 0.05f).Count == 0;
         }
     }

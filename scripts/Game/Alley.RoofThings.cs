@@ -19,14 +19,14 @@ public partial class Alley
     {
         const float H = RoofHigh;
         var random = new RandomNumberGenerator { Seed = 83 };
-        Pieces own = new(), lines = new();
-        // Each large thing in pieces of its own: it vanishes but for a few lines when it hides the cat.
-        void Stands(Vector3 min, Vector3 size, Color colour, bool climb = false)
+        var own = new Pieces();
+        // (Nothing up here is so large that it need vanish before the cat.)
+        void Stands(Vector3 min, Vector3 size, bool climb = false, bool seenPast = false)
         {
             var body = Solid(min, size);
             if (climb) body.RemoveMeta(CatController.NoClimb);
-            Vanishes(_roof, own, lines, body, size, colour);
-            (own, lines) = (new Pieces(), new Pieces());
+            Stays(_roof, own, body, seenPast);
+            own = new Pieces();
         }
 
         Bed(ground, RoofBed with { Y = 0f });
@@ -53,8 +53,7 @@ public partial class Alley
         own.Box(new Vector3(X0 + 0.27f, H + Seat + 0.002f, Z1 - 0.17f), new Vector3(0.6f, 0.006f, 0.32f), OldTeal * 0.9f, new Vector3(0f, 3f, 0f));
         own.Box(new Vector3(X0 - 0.012f, H + 0.24f, Z1 - 0.17f), new Vector3(0.008f, 0.21f, 0.32f), OldTeal * 0.9f, new Vector3(3f, 0f, -2f));
         for (int i = 0; i < 12; i++) own.Box(new Vector3(X0 - 0.017f, H + 0.12f, Z1 - 0.31f + i * 0.026f), new Vector3(0.004f, 0.04f, 0.007f), Cream);
-        Edges(lines, new Vector3(X0, H, Z0), new Vector3(deep, Seat, long_), Oak);
-        Stands(new Vector3(X0, H, Z0), new Vector3(deep, Seat, long_), Oak, climb: true);
+        Stands(new Vector3(X0, H, Z0), new Vector3(deep, Seat, long_), climb: true);
         Solid(new Vector3(CellarRight - 0.2f, H + Seat, Z0), new Vector3(0.2f, 0.2f, long_));
         _cushions.Add(_first.ToGlobal(new Vector3(X0 + 0.24f, H + Seat, -5.2f)));
 
@@ -66,7 +65,6 @@ public partial class Alley
             var foot = eye with { Y = H } + new Vector3(0f, 0f, 0.23f).Rotated(Vector3.Up, 0.5f + i * Mathf.Tau / 3f);
             own.Rod(foot, eye + Vector3.Down * 0.06f, 0.011f, Oak * 1.1f, 6, 0.014f);
             own.Rod(foot, foot.Lerp(eye, 0.08f), 0.013f, Brass, 6);
-            lines.Rod(foot, eye, Line, Brass, 4);
             own.Rod(foot.Lerp(eye, 0.42f), (eye with { Y = H }).Lerp(eye, 0.42f), 0.004f, Brass, 4);
         }
         own.Turned(At(eye + Vector3.Down * 0.09f), [new(0.03f, 0f), new(0.034f, 0.03f), new(0.014f, 0.07f)], 9, Brass);
@@ -76,10 +74,9 @@ public partial class Alley
         own.Turned(tube, [new(0.031f, 0.15f), new(0.031f, 0.46f)], 12, Slate * 0.8f);
         foreach (float at in new[] { 0.15f, 0.3f, 0.45f }) own.Turned(tube, [new(0.034f, at), new(0.034f, at + 0.014f)], 12, Brass * 1.1f);
         own.Turned(tube, [new(0.039f, 0.46f), new(0.041f, 0.54f), new(0.036f, 0.54f), new(0.034f, 0.5f)], 12, Brass);
-        lines.Rod(eye - aim * 0.3f, eye + aim * 0.3f, Line, Brass, 4);
         // (One goes between its legs.)
         for (int i = 0; i < 3; i++) Post((eye with { Y = H }) + new Vector3(0f, 0f, 0.205f).Rotated(Vector3.Up, 0.5f + i * Mathf.Tau / 3f) - Vector3.Up * 0.02f, 0.045f, 0.4f);
-        Stands(new Vector3(eye.X - 0.17f, H + 0.32f, eye.Z - 0.17f), new Vector3(0.34f, 0.56f, 0.34f), Brass);
+        Stands(new Vector3(eye.X - 0.17f, H + 0.32f, eye.Z - 0.17f), new Vector3(0.34f, 0.56f, 0.34f), seenPast: true);
 
         // The lemon tree, in the corner past the stairwell.
         var pot = new Vector3(CellarLeft + 0.216f, H, CellarBack + 0.216f); // right in the corner: no slot behind it
@@ -95,13 +92,11 @@ public partial class Alley
             var lemon = crown + new Vector3(0.25f, 0f, 0f).Rotated(Vector3.Up, i * 2.4f) + Vector3.Up * (0.13f - 0.034f * (i * 7 % 11));
             own.Turned(At(lemon), [new(0.004f, -0.032f), new(0.017f, -0.018f), new(0.021f, 0f), new(0.015f, 0.018f), new(0.004f, 0.026f)], 7, new Color(0.9f, 0.75f, 0.28f));
         }
-        Rounds(lines, At(pot), Foliage, 4, new(0.16f, 0f), new(0.2f, 0.3f));
-        Rounds(lines, At(crown), Foliage, 0, new Vector2(0.27f, 0f));
         Vector3 potMin = pot - new Vector3(0.215f, 0f, 0.215f), potSize = new(0.43f, 1.2f, 0.43f);
         var potBody = Solids(potMin, potSize, (pot + new Vector3(-0.03f, 0.3f, -0.03f), new Vector3(0.06f, 0.7f, 0.06f)));
         Rounded(potBody, pot + Vector3.Up * 0.15f, 0.205f, 0.3f);
-        Vanishes(_roof, own, lines, potBody, potSize, Foliage);
-        (own, lines) = (new Pieces(), new Pieces());
+        Stays(_roof, own, potBody);
+        own = new Pieces();
 
         // A trough of tomatoes and salad by the parapet, their canes tied at the top.
         const float T0 = -4.18f, T1 = -2.08f, Tx = 3.34f, Deep = 0.22f;
@@ -127,8 +122,7 @@ public partial class Alley
                 var out_ = Basis.FromEuler(turn * Mathf.Pi / 180f) * new Vector3(0f, 0.045f, 0.012f);
                 own.Box(new Vector3(soil.X - 0.02f, H + Deep - 0.015f, -2.75f + i * 0.175f) + out_ * (1f - 0.05f * (k % 3)), new Vector3(0.05f, 0.085f, 0.004f), (i % 2 == 0 ? new Color(0.5f, 0.62f, 0.32f) : new Color(0.52f, 0.34f, 0.34f)) * (0.85f + 0.08f * (k % 3)), turn);
             }
-        Edges(lines, new Vector3(Tx, H, T0), new Vector3(CellarRight - Tx, Deep, T1 - T0), Oak);
-        Stands(new Vector3(Tx, H, T0), new Vector3(CellarRight - Tx, 0.55f, T1 - T0), Oak);
+        Stands(new Vector3(Tx, H, T0), new Vector3(CellarRight - Tx, 0.55f, T1 - T0));
         // A coil of hose after it.
         for (int i = 0; i < 4; i++) p.Ring(At(new Vector3(3.45f + 0.006f * (i % 2), H + 0.013f + i * 0.021f, -1.86f)), 0.1f - 0.006f * (i % 2), 0.012f, 0.012f, 18, new Color(0.36f, 0.5f, 0.42f), 6);
         p.Bent(0.011f, new Color(0.36f, 0.5f, 0.42f), new(3.35f, H + 0.075f, -1.86f), new(3.33f, H + 0.05f, -1.78f), new(3.34f, H + 0.012f, -1.7f), new(3.4f, H + 0.012f, -1.63f));
@@ -151,8 +145,7 @@ public partial class Alley
             own.Box(new Vector3(S0 + 0.022f, H + y, Front - 0.22f), new Vector3(0.014f, 0.062f, 0.41f), Oak * 0.82f);
         }
         WateringCan(own, new Vector3(S0 + 0.2f, H + 0.2f, Front - 0.41f));
-        foreach (int k in new[] { 0, 1, 2 }) Edges(lines, new Vector3(S0, H, Front - 0.49f + 0.165f * k), new Vector3(S1 - S0, 0.2f + 0.2f * k, 0.16f), Oak);
-        Stands(new Vector3(S0, H, Front - 0.46f), new Vector3(S1 - S0, 0.75f, 0.46f), Oak);
+        Stands(new Vector3(S0, H, Front - 0.46f), new Vector3(S1 - S0, 0.75f, 0.46f));
 
         // The ladder against the pergola, a basket half full of grapes at its foot.
         Ladder(p, new Vector3(1.68f, H, -1.3f), new Vector3(1.68f, H + 1.68f, -1.765f), 0.32f, 7);

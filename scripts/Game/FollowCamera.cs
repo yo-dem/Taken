@@ -35,7 +35,47 @@ public partial class FollowCamera : Node3D
     /// <summary>The same, close up to something the player looks at (a drawing): it goes before the other.</summary>
     public Transform3D? Study;
 
-    private Transform3D? Other => Study ?? Aside;
+    private Transform3D? Other => Study ?? _shown ?? Aside;
+
+    // What opens is shown: the view goes over to it a moment, and back.
+    private const float ShowMost = 3.4f, ShowLeast = 1.2f, ShowAfter = 0.5f; // no longer than this; steered afresh it goes back, but not before this; and it stays so long after the last of it (seconds)
+    private Transform3D? _shown;
+    private float _showing, _unshown = 99f; // since it began; since it was last asked for
+    private Vector2 _steeredWas;
+    private bool _letBe;                    // enough of it: not again before it has stopped moving
+
+    /// <summary>The way the player steers, to know when they would rather go on.</summary>
+    public System.Func<Vector2>? Steered;
+
+    /// <summary>The view is with something that opens.</summary>
+    public bool Shows => _shown is not null;
+
+    /// <summary>
+    /// A door opens, by whatever cause: told so every frame while it moves, the view goes to look at it, from an eye toward a point (in the world), then back
+    /// to the cat. The way held from before does not count; steered another way, it goes back at once. The cat is free meanwhile.
+    /// </summary>
+    public void Show(Vector3 eye, Vector3 at)
+    {
+        _unshown = 0f;
+        if (_letBe || _shown is not null) return;
+        (_shown, _showing, _steeredWas) = (new Transform3D(Basis.LookingAt(at - eye), eye), 0f, Steered?.Invoke() ?? Vector2.Zero);
+        AsideBy = ((eye - at) with { Y = 0f }).Normalized();
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"SHOWS {at:0.00}");
+    }
+
+    private void StepShow(float dt)
+    {
+        _unshown += dt;
+        if (_unshown > ShowAfter) _letBe = false;
+        if (_shown is null) return;
+        _showing += dt;
+        var way = Steered?.Invoke() ?? Vector2.Zero;
+        if (way == Vector2.Zero) _steeredWas = way; // let go of: from now on any way counts
+        bool afresh = way != Vector2.Zero && (_steeredWas == Vector2.Zero || way.Dot(_steeredWas) < 0.7f);
+        if (_unshown <= ShowAfter && _showing < ShowMost && !(afresh && _showing > ShowLeast)) return;
+        (_shown, _letBe) = (null, _unshown <= ShowAfter);
+        if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"SHOWN {_showing:0.0}s");
+    }
     private bool _studied; // the view it glides to, or back from, is that one
     private float Share => Mathf.SmoothStep(0f, 1f, _aside);
 
@@ -57,7 +97,7 @@ public partial class FollowCamera : Node3D
 
     // The opening glide: down from this much higher, turned this much aside (seconds, metres, degrees). It is never further
     // back from the cat than it ends up: a wall may stand close behind it, as at the lane's beginning.
-    private const float IntroSeconds = 4f, IntroHigh = 3.2f, IntroTurn = 80f;
+    private const float IntroSeconds = 9.4f, IntroHigh = 5.2f, IntroTurn = 80f;
     private float _intro = -1f;
 
     private SpringArm3D _arm = null!;
@@ -86,6 +126,13 @@ public partial class FollowCamera : Node3D
         else _ignored.Remove(body.GetRid());
     }
 
+    /// <summary>On a stair between walls: the view follows more softly, and rather comes nearer than looks down from right over the cat.</summary>
+    public bool OnStair;
+    private float _stair; // how far that is so by now, 0 to 1
+
+    // What only the paws feel (a stair's slabs one by one, a cushion's rim) the view does not: on a stair it goes along the unseen incline the body goes on.
+    private const uint Feels = uint.MaxValue & ~(CatController.SlabLayer | CatController.PawLayer);
+
     private readonly Godot.Collections.Array<Rid> _ignored = [];
     private float _rise;                        // radians: how much higher it looks from, to see over what is in the way
     private readonly SphereShape3D _probe = new() { Radius = 0.03f };
@@ -110,6 +157,7 @@ public partial class FollowCamera : Node3D
             Shape = _probe,
             Transform = new Transform3D(Basis.Identity, From()),
             Motion = along,
+            CollisionMask = Feels,
             Exclude = _ignored,
         };
         var hit = GetWorld3D().DirectSpaceState.CastMotion(query);
@@ -122,7 +170,7 @@ public partial class FollowCamera : Node3D
     /// </summary>
     private void Rise(float dt, float pitch, float yaw, float length)
     {
-        float most = Mathf.DegToRad(-75f), step = Mathf.DegToRad(6f), want = 0f;
+        float most = Mathf.DegToRad(Mathf.Lerp(-75f, -38f, _stair)), step = Mathf.DegToRad(6f), want = 0f;
         for (int k = 0; k <= 10; k++)
         {
             float p = Mathf.Max(pitch - step * k, most);
@@ -132,7 +180,7 @@ public partial class FollowCamera : Node3D
         // Rising is quick, and quicker still when the view is nearly shut (else the camera is pushed
         // right up against the cat); settling back is slow.
         float now = Clear(Mathf.Max(pitch - _rise, most), yaw, length);
-        float rate = want <= _rise ? 2f : now < 0.5f ? 10f : 5f;
+        float rate = Mathf.Lerp(want <= _rise ? 2f : now < 0.5f ? 10f : 5f, 2.5f, _stair);
         _rise += (want - _rise) * (1f - Mathf.Exp(-dt * rate));
     }
 
@@ -171,20 +219,28 @@ public partial class FollowCamera : Node3D
     {
         float dt = (float)delta;
         _dt = dt;
+        StepShow(dt);
         var look = Input.GetVector(Controls.LookLeft, Controls.LookRight, Controls.LookUp, Controls.LookDown);
         if (Other is not null) look = Vector2.Zero;
         Zoom(dt);
         Yaw -= look.X * 2.5f * dt * Finer;
         Pitch -= look.Y * 1.8f * dt * Finer;
         if (_intro >= 0f && (_intro += dt) >= IntroSeconds) _intro = -1f;
-        if (Target is not null) GlobalPosition = GlobalPosition.Lerp(Aim(), 1f - Mathf.Exp(-dt * 10f));
+        _stair = Mathf.MoveToward(_stair, OnStair ? 1f : 0f, dt * 1.5f);
+        if (Target is not null)
+        {
+            // (Up and down more slowly on a stair: each landing begins and ends softly.)
+            Vector3 aim = Aim(), at0 = GlobalPosition;
+            float soon = 1f - Mathf.Exp(-dt * 10f), upDown = 1f - Mathf.Exp(-dt * Mathf.Lerp(10f, 5f, _stair));
+            GlobalPosition = new Vector3(Mathf.Lerp(at0.X, aim.X, soon), Mathf.Lerp(at0.Y, aim.Y, upDown), Mathf.Lerp(at0.Z, aim.Z, soon));
+        }
         Pitch = Mathf.Clamp(Pitch, Mathf.DegToRad(-70f), Mathf.DegToRad(MaxPitch));
         if (_intro < 0f && IsInsideTree()) Rise(dt, Mathf.Min(Pitch, 0f), Yaw, Distance * Closer());
         Place();
         // Aside: over from behind the cat, or back, in an even glide; the arm goes on meanwhile where it would be.
         if (Other is { } at) _asideAt = _aside <= 0f ? at : _asideAt.InterpolateWith(at, 1f - Mathf.Exp(-dt * 9f));
         bool was = _aside > 0f;
-        if (Study is not null) _studied = true;
+        if (Study is not null || _shown is not null) _studied = true;
         else if (!was || Aside is not null) _studied = false;
         if (!was && Other is null) return;
         var own = GlobalTransform * new Transform3D(Basis.FromEuler(_camera.Rotation), Vector3.Back * _reach);
@@ -263,7 +319,9 @@ public partial class FollowCamera : Node3D
         float left = 1f - Mathf.Clamp(_intro / IntroSeconds, 0f, 1f);
         float k = left * left * left; // what is left of the way, easing out
         float low = Mathf.Min(Pitch, 0f);
-        var at = new Vector2(Distance * Mathf.Cos(low), -Distance * Mathf.Sin(low) + IntroHigh * k); // back, and up
+        // (While high up closer over the cat: further back it would come down through the pergola and its vine.)
+        float over = 1f - 0.42f * Mathf.SmoothStep(0.4f, 1.1f, IntroHigh * k);
+        var at = new Vector2(Distance * over * Mathf.Cos(low), -Distance * Mathf.Sin(low) + IntroHigh * k); // back, and up
         return (at.Length(), at.Angle() + low, Mathf.DegToRad(IntroTurn) * k);
     }
 
@@ -309,6 +367,7 @@ public partial class FollowCamera : Node3D
         var up = Vector3.Up * 0.5f; // (a little more than the highest it goes up onto, from its back)
         using var query = PhysicsRayQueryParameters3D.Create(From() + up, at + up);
         query.Exclude = _ignored;
+        query.CollisionMask = Feels;
         return GetWorld3D().DirectSpaceState.IntersectRay(query).Count > 0;
     }
 
@@ -320,6 +379,7 @@ public partial class FollowCamera : Node3D
         {
             Shape = _spot,
             Transform = new Transform3D(Basis.Identity, at),
+            CollisionMask = Feels,
             Exclude = _ignored,
         };
         return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;

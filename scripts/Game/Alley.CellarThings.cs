@@ -15,15 +15,9 @@ public partial class Alley
         const float Left = CellarLeft, Right = CellarRight, Front = CellarFront - 0.015f, Floor = CellarFloor, Beam = RoofHigh - Deck - 0.14f;
         var random = new RandomNumberGenerator { Seed = 29 };
         Pieces p = new(), own = new(), lines = new();
-        void Stands(Vector3 min, Vector3 size, Color colour, bool climb = false)
+        void Remains(StaticBody3D body, bool seenPast = false)
         {
-            var body = Solid(min, size);
-            if (climb) body.RemoveMeta(CatController.NoClimb);
-            Gather(body, size, colour);
-        }
-        void Gather(StaticBody3D body, Vector3 size, Color colour)
-        {
-            Vanishes(_cellar, own, lines, body, size, colour);
+            Stays(_cellar, own, body, seenPast);
             (own, lines) = (new Pieces(), new Pieces());
         }
 
@@ -59,7 +53,9 @@ public partial class Alley
         var topBody = Solid(topMin, topSize);
         topBody.RemoveMeta(CatController.NoClimb);
         topBody.SetMeta(CatController.Seat, true);
-        Gather(topBody, topSize, Oak);
+        // (It goes only with the cat under it: else what stands on it would hang in the air.)
+        _screens.Add(new Screen(topBody, new Aabb(new Vector3(-topSize.X / 2f, 0.055f - High, -topSize.Z / 2f), new Vector3(topSize.X, High, topSize.Z)), Outlined(_cellar, own, lines, Oak)) { Furniture = true, OnlyUnder = true, Low = -0.05f });
+        (own, lines) = (new Pieces(), new Pieces());
         foreach (float x in new[] { T0 + 0.05f, Right - 0.05f }) foreach (float z in new[] { Edge + 0.05f, Front - 0.04f }) Post(new Vector3(x, 0f, z), 0.055f, High - 0.11f);
         Vector3 underMin = new(2.59f, 0f, -1.16f), underSize = new(Right - 2.59f, 0.42f, Front + 1.16f);
         var kept = Solids(underMin, underSize, (new Vector3(3.17f, 0f, -1.155f), new Vector3(Right - 3.17f, 0.42f, Front + 1.155f)));
@@ -67,13 +63,12 @@ public partial class Alley
         {
             var sack = new Vector3(x, Floor, -0.955f);
             Sack(own, sack, lean, Wicker * 1.15f * tone);
-            Rounds(lines, At(sack), Oak, 0, new Vector2(0.12f, 0.1f));
             Rounded(kept, sack + Vector3.Up * 0.2f, 0.125f, 0.42f);
         }
         own.Box(new Vector3(3.38f, Floor + 0.12f, -0.985f), new Vector3(0.38f, 0.02f, 0.32f), Oak);
         foreach (float y in new[] { 0.05f, 0.13f, 0.21f }) own.Box(new Vector3(3.38f, Floor + y, -1.145f), new Vector3(0.4f, 0.055f, 0.014f), Oak * 1.15f);
         for (int i = 0; i < 6; i++) Bottle(own, new Vector3(3.25f + 0.13f * (i % 3), Floor + 0.13f, -1.055f + 0.13f * (i / 3)), i % 2 == 0 ? GreenGlass : Must * 1.3f, 0.95f);
-        Gather(kept, underSize, Oak);
+        Remains(kept);
         // Along the wall what stays: a book of accounts, a rack of glasses, a scale.
         Vector3 On(float x, float z = -0.91f) => new(x, High, z);
         p.Box(On(2.6f) + Vector3.Up * 0.012f, new Vector3(0.27f, 0.02f, 0.18f), Leather, new Vector3(0f, 6f, 0f));
@@ -160,13 +155,12 @@ public partial class Alley
 
         // The ladder, by the way in.
         Ladder(own, new Vector3(1.53f, Floor, -1.34f), new Vector3(1.53f, 2.2f, Front - 0.02f), 0.32f, 9);
-        foreach (float s in new[] { -0.15f, 0.15f }) lines.Rod(new Vector3(1.53f + s, Floor, -1.34f), new Vector3(1.53f + s, 2.2f, Front - 0.02f), Line, Oak, 4);
         // (It leans: one passes behind it, and between its two feet.)
         float leans = Mathf.Atan2(Front - 0.02f + 1.34f, 2.2f - Floor), length = 0.6f;
         var rungs = Solid(new Vector3(1.35f, 0.27f, -1.34f), new Vector3(0.36f, length, 0.045f));
         rungs.Position = new Vector3(1.53f, Floor, -1.34f) + new Vector3(0f, Mathf.Cos(leans), Mathf.Sin(leans)) * (0.26f + length / 2f);
         rungs.Rotation = new Vector3(leans, 0f, 0f);
-        Gather(rungs, new Vector3(0.36f, length, 0.045f), Oak);
+        Remains(rungs, seenPast: true);
         foreach (float s in new[] { -0.16f, 0.16f }) Post(new Vector3(1.53f + s, 0f, -1.31f), 0.045f, 0.28f);
 
         // Crates of grapes just come in, by the stair.
@@ -182,9 +176,8 @@ public partial class Alley
             for (int i = 0; i < 70; i++)
                 Ball(own, new Vector3(x + random.RandfRange(-0.145f, 0.145f), y + 0.168f + 0.022f * random.Randf(), z + random.RandfRange(-0.17f, 0.17f)), 0.019f, (k == 0 ? new[] { Must * 1.8f, Must * 1.45f } : new[] { new Color(0.56f, 0.62f, 0.32f), new Color(0.48f, 0.55f, 0.28f) })[i % 2]);
             Leaves(own, random, new Vector3(x, y + 0.19f, z), new Vector3(0.12f, 0.015f, 0.15f), 7, 0.075f, [Foliage]);
-            Edges(lines, new Vector3(x - 0.18f, y, z - 0.2f), new Vector3(0.36f, 0.2f, 0.4f), Oak);
         }
-        Stands(new Vector3(2.6f, 0f, -3.83f), new Vector3(StairRight - 2.6f, 0.22f, 0.86f), Oak);
+        Remains(Solid(new Vector3(2.6f, 0f, -3.83f), new Vector3(StairRight - 2.6f, 0.22f, 0.86f)));
 
         // From the beams: a hoist with a small cask in its sling, its rope made fast by the stair; herbs, garlic, drying.
         var pulley = new Vector3(2.42f, Beam - 0.08f, -2.8f);
@@ -226,6 +219,7 @@ public partial class Alley
         p.Turned(new Transform3D(Pieces.Upright(top - brush), brush), [new(0.085f, 0f), new(0.06f, 0.14f), new(0.02f, 0.27f)], 9, Mustard * 0.8f);
         p.Turned(new Transform3D(Pieces.Upright(top - brush), brush), [new(0.052f, 0.16f), new(0.045f, 0.18f)], 9, Rust);
         Solid(new Vector3(Left, 0f, -1.08f), new Vector3(0.24f, 0.6f, Front + 1.08f));
+        Motor(p);
         p.Into(_cellar, Plain);
 
         CellarSkirting();

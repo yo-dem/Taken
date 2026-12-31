@@ -27,6 +27,7 @@ uniform float mortar = 0.012;
 uniform float brick_vary = 0.12;   // how different one brick is from the next
 // Slabs (pavements): joints every so many metres (0 none).
 uniform float slab = 0.0;
+uniform float slab_vary = 0.0;    // how different one slab is from the next
 // Walls: how old and neglected (0 clean): dirt splashed up from the ground, streaks run down from
 // the sills, damp stains, patches of new plaster, and on plaster, places fallen away to the bricks.
 uniform float age = 0.0;
@@ -95,6 +96,7 @@ void fragment() {
 		vec2 s = fract(uv / slab) * slab;
 		float edge = min(min(s.x, slab - s.x), min(s.y, slab - s.y));
 		float joint = 1.0 - smoothstep(0.004, 0.008, edge);
+		shade *= 1.0 + slab_vary * (hash(floor(uv / slab)) - 0.5) * 2.0;
 		shade = mix(shade, shade * 0.55, joint);
 		height -= joint * 0.8;
 	}

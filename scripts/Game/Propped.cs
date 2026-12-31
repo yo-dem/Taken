@@ -18,6 +18,9 @@ public partial class Propped : StaticBody3D
     /// <summary>What to do as it begins to come down.</summary>
     public System.Action? Fallen;
 
+    /// <summary>It is about to come down, or does: every frame of it.</summary>
+    public System.Action? Falls;
+
     /// <summary>It has come down, and how long ago (seconds).</summary>
     public float Down { get; private set; } = -1f;
 
@@ -59,7 +62,12 @@ public partial class Propped : StaticBody3D
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        if (_falls) { Come(dt); return; }
+        if (_falls)
+        {
+            if (_taken > 0f && Down < 0.6f) Falls?.Invoke();
+            Come(dt);
+            return;
+        }
         var cat = ToLocal(Cat.GlobalPosition);
         if (Mathf.Abs(cat.X) > 3f || cat.Z > 3f) return;
         bool brushed = Mathf.Abs(cat.X) < Wide / 2f + 0.12f && cat.Z < High * Mathf.Sin(_lean) + 0.29f && Cat.Cat.Speed > 0.05f;
@@ -71,6 +79,7 @@ public partial class Propped : StaticBody3D
             _lean = Leans + (Slips - Leans) * Mathf.Min(1f, Mathf.Floor(_taken * 1.4f) / 5f);
             if (_taken % 1.4f < dt) _rocking += 0.12f;
             float falls = Memory.Shows;
+            if (_taken > falls - Warns) Falls?.Invoke();
             if (_taken > falls - Warns && Under() && (_warned -= dt) <= 0f)
             {
                 _rocking += 0.5f;

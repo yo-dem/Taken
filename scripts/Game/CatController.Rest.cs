@@ -67,9 +67,10 @@ public partial class CatController
         return true;
     }
 
-    /// <summary>It begins asleep, curled up: this once it wakes by itself, as the opening view has come down to it (or before, steered).</summary>
+    /// <summary>It begins asleep, curled up: this once it wakes by itself, while the opening view comes down to it: as that is there it is ready to go.</summary>
     public bool Sleeps;
-    private const float WakesItself = 5f; // seconds
+    private const float WakesItself = 3.3f, FirstEyes = 0.4f; // seconds; its eyes open sooner, that once (the rest takes as long as ever: FollowCamera.IntroSeconds goes by it)
+    private float _eyesFor = EyesOpen;
 
     private float _rousing = -1f; // since it began to wake up
     private const float EyesOpen = 1.1f, StandUp = 1.5f; // seconds: still curled up; getting on its legs
@@ -86,6 +87,7 @@ public partial class CatController
             if (Cat.CurrentPose != CatPose.Curled || Cat.Slumber < 0.4f || Cat.Gesturing || _startled > 0f || _boltFor > 0f) return false;
             bool key = Driver is null && (Input.IsActionJustPressed(Controls.Low) || Controls.PawPressed && CushionNear(0.13f) is null);
             if (way.LengthSquared() < 0.01f && !leap && !key && !(Sleeps && _time > WakesItself)) return false;
+            _eyesFor = Sleeps ? FirstEyes : EyesOpen;
             (_rousing, Cat.Rouses, Sleeps) = (0f, true, false);
             Idle.Wake();
             if (Taken.Tools.Shot.Args.ContainsKey("jumplog")) GD.Print($"ROUSES {_time:0.00}s");
@@ -93,13 +95,13 @@ public partial class CatController
         float was = _rousing;
         _rousing += dt;
         bool startled = _startled > 0f || _boltFor > 0f;
-        if (was < EyesOpen && _rousing >= EyesOpen)
+        if (was < _eyesFor && _rousing >= _eyesFor)
         {
             _roused = 0;
             Cat.Transition(CatPose.Standing, null, StandUp);
         }
         bool done = startled;
-        if (_rousing >= EyesOpen + StandUp && !Cat.Gesturing && !startled)
+        if (_rousing >= _eyesFor + StandUp && !Cat.Gesturing && !startled)
         {
             if (_roused == 0 && !Idle.RoomToStretch) _roused = 1;
             if (_roused < 2) Cat.Play(_roused == 0 ? Gesture.QuickStretch : Gesture.WakeShake);

@@ -100,12 +100,12 @@ public partial class Alley
         foreach (var screen in _screens)
         {
             Vector3 from = screen.Body.ToLocal(eye), to = screen.Body.ToLocal(cat);
-            bool within = screen.Room.Grow(0.08f).HasPoint(from), hides = within || screen.Room.Grow(0.03f).IntersectsSegment(from, to);
+            var (within, hides) = Hides(screen.Body, eye, cat);
             if (screen.OnlyUnder)
             {
                 bool under = screen.Room.Grow(screen.Under ? 0.12f : 0f).HasPoint(to) && to.Y < screen.Low;
                 if (under != screen.Under) _view.Ignore(screen.Body, screen.Under = under);
-                if (!under) (within, hides) = (false, false);
+                if (!under) (within, hides) = (false, false); // (under it, and seen in there: it stays too)
             }
             // Not for a moment only; nor what it is jumping onto, or down from: that it comes up against, and over.
             if (!within && !screen.Gone && !_player.Settled) hides = false;
@@ -115,6 +115,35 @@ public partial class Alley
             screen.Gone = gone;
             foreach (var look in screen.Looks) Gone(look, gone, dt);
         }
+    }
+
+    /// <summary>
+    /// Whether the view is in what is solid of a thing, or that stands between the view and the cat: by its real shapes, not the room it takes up
+    /// (by that, what stood before the cat vanished, right by a vat or under the still's neck). What is ahead of the cat never does: one wants to see it
+    /// (the user's wish); it is for when the view is turned round, and the thing has come behind the cat.
+    /// </summary>
+    private static (bool Within, bool Hides) Hides(StaticBody3D body, Vector3 eye, Vector3 cat)
+    {
+        cat += (eye - cat).Normalized() * 0.06f; // (what it only touches, on its far side, is not between)
+        const float Near = 0.05f, Wide = 0.02f;
+        bool hides = false;
+        foreach (var child in body.GetChildren())
+        {
+            if (child is not CollisionShape3D { Shape: { } shape } solid) continue;
+            Vector3 from = solid.ToLocal(eye), to = solid.ToLocal(cat);
+            if (shape is CylinderShape3D round)
+            {
+                if (Mathf.Abs(from.Y) < round.Height / 2f + Near && new Vector2(from.X, from.Z).Length() < round.Radius + Near) return (true, true);
+                static Vector3 Lying(Vector3 v) => new(v.X, v.Z, v.Y); // (that asks about one lying along z)
+                hides |= Geometry3D.SegmentIntersectsCylinder(Lying(from), Lying(to), round.Height + 2f * Wide, round.Radius + Wide).Length > 0;
+                continue;
+            }
+            if (shape is not BoxShape3D box) continue;
+            var room = new Aabb(-box.Size / 2f, box.Size);
+            if (room.Grow(Near).HasPoint(from)) return (true, true);
+            hides |= room.Grow(Wide).IntersectsSegment(from, to);
+        }
+        return (false, hides);
     }
 
     private static readonly Color[] Cards = [new(0.62f, 0.47f, 0.34f), new(0.55f, 0.41f, 0.3f), new(0.68f, 0.54f, 0.4f), new(0.5f, 0.39f, 0.31f), new(0.6f, 0.52f, 0.44f)];

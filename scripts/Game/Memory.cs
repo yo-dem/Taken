@@ -159,7 +159,7 @@ public partial class Memory : CanvasLayer
         int first = int.MaxValue;
         foreach (var it in Hung)
         {
-            if (Seen.Contains(it.Of)) continue;
+            if (Seen.Contains(it.Of) || !Taken.Game.Hung.SameFloor(Player.GlobalPosition.Y, it.GlobalPosition.Y)) continue;
             // The one it looks at already is let go of less easily.
             bool now = _looking == it;
             float held = now ? 0.12f : 0f;
