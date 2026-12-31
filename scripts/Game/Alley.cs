@@ -310,6 +310,7 @@ public partial class Alley : Node3D
         Sway();
         Ripples();
         Glimmer();
+        StepWindows((float)delta);
         RestWineHouse();
         _view.OnStair = OnCellarStair();
         SeePast((float)delta);
@@ -856,7 +857,9 @@ public partial class Alley : Node3D
             RotationDegrees = new Vector3(0f, -side * 90f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
-        if (kind is 1 or 2) Trim(side, at, size);
+        if (kind is not (1 or 2)) return;
+        Trim(side, at, size);
+        Lives(material, kind == 1, glow, energy);
     }
 
     /// <summary>

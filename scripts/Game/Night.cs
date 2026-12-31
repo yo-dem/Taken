@@ -163,17 +163,19 @@ public static class Night
         OmniAttenuation = 1.4f,
     });
 
-    /// <summary>Bulbs on a wire from a to b, sagging in the middle.</summary>
+    /// <summary>Bulbs on a wire from a to b, sagging in the middle. A few of them, here and there, have burnt out: dark glass (the user's wish).</summary>
     public static void Bulbs(Node3D parent, Vector3 a, Vector3 b, int bulbs, float sag)
     {
         var bulb = new SphereMesh { Radius = 0.025f, Height = 0.05f, RadialSegments = 6, Rings = 3 };
-        bulb.Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.7f, 0.35f) * 5f };
-        var multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = bulb, InstanceCount = bulbs };
+        bulb.Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.7f, 0.35f) * 5f, VertexColorUseAsAlbedo = true };
+        var multimesh = new MultiMesh { UseColors = true, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = bulb, InstanceCount = bulbs };
         for (int i = 0; i < bulbs; i++)
         {
             float t = (i + 0.5f) / bulbs;
             var p = a.Lerp(b, t) + Vector3.Down * sag * 4f * t * (1f - t);
             multimesh.SetInstanceTransform(i, new Transform3D(Basis.Identity, p));
+            float luck = Mathf.PosMod(Mathf.Sin(p.Dot(new Vector3(12.99f, 78.23f, 37.72f))) * 43758.5f, 1f); // (from where it is: the same ones each time)
+            multimesh.SetInstanceColor(i, luck < 0.09f ? new Color(0.0009f, 0.0021f, 0.013f) : Colors.White); // (so little, for the lamp's own colour is some forty times white)
         }
         parent.AddChild(new MultiMeshInstance3D { Multimesh = multimesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }

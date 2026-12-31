@@ -9,6 +9,7 @@ uniform vec3 tiles : source_color = vec3(0.085, 0.085, 0.17);
 uniform vec3 trim : source_color = vec3(0.26, 0.21, 0.24); // the wood round the windows
 uniform vec3 haze : source_color = vec3(0.3, 0.29, 0.4); // the air in between, the same in the sky, the town, the mist
 uniform float flats = 0.0; // 1: a block of flats, a lit gallery on each floor
+uniform float haste = 1.0; // for checking: how many times quicker lights go on and off
 uniform sampler2D noise : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 at;   // on the thing itself, in metres
@@ -113,9 +114,11 @@ void fragment() {
 		c = mix(c, trim * 1.7, rect(m, vec2(-0.12, -0.11) * k, vec2(open.x + 0.12 * k, -0.055 * k), b) * there * near);
 		c = mix(c, trim * 1.45, rect(m, vec2(-0.13 * k, open.y + 0.065 * k), open + vec2(0.13, 0.12) * k, b) * there * near);
 		// Mostly warm lamps, some green-white from a kitchen's tube, a bluish one with the television on.
+		// Behind one window in five somebody comes and goes: every few minutes, each at its own times, its light may have gone on or off.
+		float home = hash(cell * 2.3 + 5.9 + own * 37.0 + side), turn = home < 0.2 ? floor(TIME * haste / mix(110.0, 280.0, home * 5.0) + hash(cell + own * 71.0)) : 0.0;
 		float tone = hash(cell + 7.7 + own * 13.0);
 		vec3 lamp = tone > 0.93 ? vec3(0.35, 0.5, 0.95) * (0.75 + 0.25 * sin(TIME * 5.0 + own * 40.0) * sin(TIME * 2.3)) : tone > 0.72 ? vec3(0.72, 0.9, 0.74) : vec3(1.0, 0.6, 0.28);
-		float lit = step(mix(0.62, 0.66, flats), hash(cell * 1.7 + 3.1 + own * 57.0 + side));
+		float lit = step(mix(0.62, 0.66, flats), hash(cell * 1.7 + 3.1 + own * 57.0 + side + turn * 3.7));
 		vec3 seen = lit > 0.5 ? lamp * 0.62 * (0.6 + 0.5 * tone) : vec3(0.004, 0.0045, 0.01);
 		if (pane > 0.0 && near > 0.0) {
 			vec3 v = to_eye;

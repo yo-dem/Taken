@@ -134,6 +134,18 @@ void sky() {
 			c += tint * smoothstep(0.42, 0.0, r) * twinkle * high * (0.25 + 0.85 * bright * bright);
 		}
 
+		// A few larger and brighter than the rest, no two alike, that sparkle more (the user's wish).
+		p = d * 135.0;
+		cell = floor(p);
+		float shell = abs(length(cell + 0.5) - 135.0); // (only cells the sky goes through the middle of: whole ones)
+		if (shell < 0.15 && hash13(cell + 211.0) > 0.9955 && distance(d, m) > 0.06) {
+			float large = hash13(cell + 223.0), pace = mix(1.2, 4.5, hash13(cell + 227.0)), phase = hash13(cell + 229.0) * TAU;
+			float r = length(fract(p) - 0.5) / mix(0.34, 0.48, large);
+			float wave = 0.5 * sin(TIME * pace + phase) + 0.3 * sin(TIME * pace * 1.73 + phase * 2.3) + 0.2 * sin(TIME * pace * 3.1 + phase * 4.1);
+			vec3 tint = mix(vec3(0.72, 0.83, 1.0), vec3(1.0, 0.88, 0.74), smoothstep(0.5, 1.0, hash13(cell + 233.0)));
+			c += tint * (smoothstep(1.0, 0.0, r) + 0.8 * smoothstep(0.5, 0.0, r)) * (0.75 + 0.5 * wave) * high * (1.2 + 0.9 * large);
+		}
+
 		// A falling star, now and then, each time elsewhere.
 		float turn = floor(TIME / 23.0), t = fract(TIME / 23.0) * 23.0 / 0.7;
 		if (t < 1.0) {
