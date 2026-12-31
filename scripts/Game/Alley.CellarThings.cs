@@ -222,11 +222,20 @@ public partial class Alley
 
         // A broom leaning in the corner.
         Vector3 brush = new(-0.58f, Floor, -0.98f), top = new(-0.62f, 1.18f, Front - 0.02f);
-        p.Rod(brush + Vector3.Up * 0.24f, top, 0.01f, Wicker * 1.1f);
+        p.Rod(brush + (top - brush).Normalized() * 0.24f, top, 0.01f, Wicker * 1.1f); // (out of the middle of the brush, that leans as it does)
         p.Turned(new Transform3D(Pieces.Upright(top - brush), brush), [new(0.085f, 0f), new(0.06f, 0.14f), new(0.02f, 0.27f)], 9, Mustard * 0.8f);
         p.Turned(new Transform3D(Pieces.Upright(top - brush), brush), [new(0.052f, 0.16f), new(0.045f, 0.18f)], 9, Rust);
         Solid(new Vector3(Left, 0f, -1.08f), new Vector3(0.24f, 0.6f, Front + 1.08f));
         p.Into(_cellar, Plain);
+
+        // On the floor two small jugs, under a cask's tap and where the still drips: to bat about, as the plants. (Clear of the cask: what it touches at first it would go through.)
+        Loose(_cellar, "TapJug", new Vector3(1.9f, Floor, CellarBack + 0.66f), new Vector3(0.065f, 0.075f, 0.065f), true, q => q.Turned(At(Vector3.Zero), [new(0.045f, 0f), new(0.065f, 0.05f), new(0.05f, 0.11f), new(0.035f, 0.13f), new(0.042f, 0.15f)], 10, Slate));
+        Loose(_cellar, "StillJug", new Vector3(Left + 0.665f, Floor, -3.75f), new Vector3(0.055f, 0.0675f, 0.055f), true, q => q.Turned(At(Vector3.Zero), [new(0.04f, 0f), new(0.055f, 0.05f), new(0.04f, 0.1f), new(0.03f, 0.12f), new(0.036f, 0.135f)], 10, Cream * 0.9f));
+
+        // The story's first drawing, on the wall at the stair's foot: one cannot but go by. (Not seen from the stair yet.)
+        var first = Picture(_cellar, new Vector3(Right - 0.015f, 0.6f, -1.72f), Drawing.Together);
+        first.RotationDegrees = new Vector3(0f, -90f, Drawing.Together.Tilt);
+        first.Aside = 0.6f;
     }
 
     private void Flame(Vector3 at, float size)

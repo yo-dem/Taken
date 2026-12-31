@@ -194,8 +194,15 @@ public partial class Thing : RigidBody3D, IBatted
         }
         _speed = Mathf.Max(0f, _speed - Drag * dt);
         var from = Middle with { Y = _from + 0.03f };
-        if (Ray(from, from + Vector3.Down * 0.2f) is not null)
+        if (Ray(from, from + Vector3.Down * 0.2f) is { } on)
         {
+            // On the floor, down a doorstep as it goes.
+            float lower = _from - on.Y;
+            if (lower is > 0.001f and < 0.03f)
+            {
+                GlobalPosition += Vector3.Down * lower;
+                _from -= lower;
+            }
             if (_speed <= 0f) SetPhysicsProcess(false);
             return;
         }

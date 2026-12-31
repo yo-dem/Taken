@@ -86,7 +86,7 @@ ci si ferma lì, e si torna indietro. La porta col lucchetto resta una falsa pis
 
 ## I disegni
 
-Raccontano la storia. Per ora sono tre: nel garage il padrone col gatto, e il padrone che sale su
+Raccontano la storia. Per ora sono tre: in cantina, ai piedi della scala, il padrone col gatto; nel garage il padrone che sale su
 una nave mentre il gatto resta sul molo; dietro quest'ultimo, nell'intercapedine, la strada per il porto. Appena il gattino si avvicina, la visuale va
 sul quadro e attorno si fa buio e sfocato: con E, o con un click in qualsiasi punto, una copia vola nella memoria. Se ce n'è più
 d'uno vicino si passa subito al successivo, nell'ordine della storia; allontanandosi si lascia perdere. La memoria si

@@ -147,7 +147,7 @@ public partial class Alley
         foreach (float a in new[] { 0.5f, 2.6f, 4.7f }) Post(press + new Vector3(0f, 0f, 0.215f).Rotated(Vector3.Up, a), 0.045f, 0.2f);
         Gather(pressed, pressSize, Oak);
 
-        // Casks lying along the back wall under the second flight, each on its cradle; a jug under a tap.
+        // Casks lying along the back wall under the second flight, each on its cradle. (The jug under a tap: CellarThings.)
         foreach (float x in new[] { 2.62f, 1.9f, 1.18f })
         {
             float x0 = x == 1.18f ? 0.8f : x - 0.36f, x1 = x == 2.62f ? StairRight : x + 0.36f;
@@ -163,13 +163,11 @@ public partial class Alley
             p.Rod(new Vector3(x, 0.23f, face), new Vector3(x, 0.23f, face + 0.07f), 0.012f, Mustard * 0.8f, 8);
             p.Rod(new Vector3(x, 0.23f, face + 0.055f), new Vector3(x, 0.185f, face + 0.055f), 0.008f, Mustard * 0.8f, 8);
             p.Box(new Vector3(x, 0.255f, face + 0.045f), new Vector3(0.045f, 0.01f, 0.012f), Mustard * 0.8f);
-            if (x == 1.9f) p.Turned(new Transform3D(Basis.Identity, new Vector3(1.9f, Floor, Back + 0.66f)), [new(0.045f, 0f), new(0.065f, 0.05f), new(0.05f, 0.11f), new(0.035f, 0.13f), new(0.042f, 0.15f)], 10, Slate);
             Rounds(l, lying, Oak, 4, new(0.264f, 0f), new(0.3f, 0.28f), new(0.264f, 0.56f));
             var size = new Vector3(x1 - x0, 0.8f, 0.76f);
             var cask = Solids(new Vector3(x0, 0f, Back), size, (new Vector3(x0, 0f, Back), new Vector3(x1 - x0, 0.8f, 0.535f)));
             Rounded(cask, new Vector3(x, 0.42f, Back + 0.31f), 0.3f, 0.56f, lying: true);
             Gather(cask, size, Oak);
-            if (x == 1.9f) Post(new Vector3(x, 0f, Back + 0.66f), 0.11f, 0.16f);
         }
 
         // Demijohns in their wicker, in the corner under the landing.
@@ -188,7 +186,6 @@ public partial class Alley
         // (The hearth, and the cask; between them one walks under the neck.)
         Vector3 stillMin = new(Left, 0f, -5.5f), stillSize = new(StairLeft - 0.03f - Left, 1.28f, 2.3f);
         Gather(Solids(stillMin, stillSize, (new Vector3(Left, 0f, -5.31f), new Vector3(0.645f, 1.28f, 0.72f)), (new Vector3(Left, 0f, -4.01f), new Vector3(0.59f, 0.8f, 0.52f))), stillSize, Copper);
-        Post(new Vector3(Left + 0.64f, 0f, -3.75f), 0.09f, 0.14f);
 
         // Bottles on two boards, under the top of the stair.
         const float RackZ = -2.35f, RackLong = 0.95f;
@@ -297,14 +294,13 @@ public partial class Alley
         p.Turned(upright, [new(0.135f, 0.355f), new(0.145f, 0.365f), new(0.145f, 0.385f), new(0.13f, 0.395f)], 16, Mustard * 0.8f);
         p.Turned(upright, [new(0.12f, 0.39f), new(0.17f, 0.47f), new(0.155f, 0.56f), new(0.07f, 0.63f), new(0.04f, 0.68f)], 16, Copper * 1.12f);
         for (int i = 0; i < 12; i++) p.Disc(pot + new Vector3(0f, 0.19f, 0.281f).Rotated(Vector3.Up, i * Mathf.Tau / 12f), new Vector3(0f, 0f, 1f).Rotated(Vector3.Up, i * Mathf.Tau / 12f), 0.009f, 0.006f, Mustard * 0.8f, 6);
-        // The neck, over and down; the cask, the end of the coil out of it low down, the jug.
+        // The neck, over and down; the cask, the end of the coil out of it low down. (The jug under it: CellarThings.)
         Vector3 V(float y, float z) => new(X, y, z);
         p.Bent(0.03f, Copper * 1.05f, pot + Vector3.Up * 0.67f, V(1.19f, HearthZ + 0.06f), V(1.24f, HearthZ + 0.2f), V(1.2f, HearthZ + 0.4f), V(0.98f, CaskZ - 0.12f), V(0.7f, CaskZ - 0.06f));
         l.Bent(Line, Copper, pot + Vector3.Up * 0.67f, V(1.19f, HearthZ + 0.06f), V(1.24f, HearthZ + 0.2f), V(1.2f, HearthZ + 0.4f), V(0.98f, CaskZ - 0.12f), V(0.7f, CaskZ - 0.06f));
         BarrelShape(p, new Transform3D(Basis.Identity, V(CellarFloor + 0.14f, CaskZ)), 0.25f, 0.62f, 16);
         p.Box(V(CellarFloor + 0.07f, CaskZ), new Vector3(0.5f, 0.13f, 0.5f), Oak * 0.6f);
         p.Bent(0.012f, Copper, new Vector3(X + 0.2f, 0.32f, CaskZ), new Vector3(X + 0.3f, 0.32f, CaskZ), new Vector3(X + 0.315f, 0.27f, CaskZ));
-        p.Turned(new Transform3D(Basis.Identity, new Vector3(X + 0.33f - 0.02f, CellarFloor, CaskZ)), [new(0.04f, 0f), new(0.055f, 0.05f), new(0.04f, 0.1f), new(0.03f, 0.12f), new(0.036f, 0.135f)], 10, Cream * 0.9f);
     }
 
     // ---- The stair ----

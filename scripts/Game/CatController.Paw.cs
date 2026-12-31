@@ -5,7 +5,7 @@ namespace Taken.Game;
 
 /// <summary>
 /// The paw key: near a potted plant the cat goes up to it, squarely, and bats at it with a front paw, a few
-/// quick taps that send it along; held, or pressed again, it goes on after it. With nothing near it bats at the air.
+/// quick taps that send it along; held, or pressed again, it goes on after it. With nothing near it does nothing.
 /// Near another cat they are fond of each other (<see cref="Cuddle"/>); lying low, it pounces on it (<see cref="Scuffle"/>).
 /// Near a bowl with milk in it, it goes up to that instead and drinks. Steered away, or Space, and it lets it be.
 /// </summary>
@@ -91,7 +91,7 @@ public partial class CatController
             (_low, _runUp, _rung) = (false, 0f, -1);
             return;
         }
-        if (_plant is null && _bowl is null && (Cat.Speed > 0.05f || Cat.CurrentPose == CatPose.Curled)) return;
+        if (_plant is null && _bowl is null) return; // nothing near: it does nothing (batting at the air was taken out)
         Idle.Wake();
         (_low, _runUp) = (false, 0f);
         (_batting, _tapping, _batAgain, _batFor) = (true, false, false, 0f);
